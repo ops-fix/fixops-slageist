@@ -1,0 +1,7 @@
+packages:
+  # Applications
+  - 'apps/*'
+  # Shared packages
+  - 'packages/*'
+  # Core governance platform
+  - 'root-system-core'

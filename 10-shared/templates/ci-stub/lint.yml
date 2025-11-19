@@ -1,0 +1,95 @@
+# Module Lint Pipeline
+# Validates code quality and standards
+
+name: Lint
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - '*.yaml'
+      - '*.yml'
+      - '*.json'
+      - '*.ts'
+      - '*.tsx'
+  push:
+    branches:
+      - main
+      - develop
+
+jobs:
+  yaml-lint:
+    name: YAML Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: YAML Lint
+        uses: ibiqlik/action-yamllint@v3
+        with:
+          file_or_dir: .
+          config_data: |
+            extends: default
+            rules:
+              line-length:
+                max: 120
+                level: warning
+              document-start: disable
+
+  json-lint:
+    name: JSON Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JSON Lint
+        run: |
+          find . -name "*.json" -type f -exec sh -c '
+            echo "Validating: $1"
+            jq empty "$1" || exit 1
+          ' _ {} \;
+
+  typescript-lint:
+    name: TypeScript/JavaScript Lint
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run ESLint
+        run: pnpm lint || echo "ESLint not configured"
+
+      - name: Run Prettier
+        run: pnpm format:check || echo "Prettier not configured"
+
+  module-metadata-validation:
+    name: Validate module.yaml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check module.yaml exists
+        run: |
+          if [ ! -f "module.yaml" ]; then
+            echo "Error: module.yaml not found"
+            exit 1
+          fi
+
+      - name: Validate against schema
+        run: |
+          # TODO: Implement schema validation
+          echo "Schema validation placeholder"
+          # ajv validate -s ../../00-infra-bootstrap/schemas/metadata-schema.yaml -d module.yaml

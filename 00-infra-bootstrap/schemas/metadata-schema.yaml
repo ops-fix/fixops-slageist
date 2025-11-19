@@ -1,0 +1,289 @@
+# Global Metadata Schema
+# 所有模組的 module.yaml 必須符合此 schema
+
+$schema: "http://json-schema.org/draft-07/schema#"
+$id: "https://regulatory-agency-proxy/schemas/module-metadata/v1"
+
+title: "Module Metadata Schema"
+description: "Standard metadata schema for all modules in the system"
+type: "object"
+
+required:
+  - name
+  - version
+  - owner
+  - semantic-versioning-policy
+  - sbom-enabled
+  - security-level
+
+properties:
+  name:
+    type: string
+    description: "Unique module name (kebab-case)"
+    pattern: "^[a-z0-9-]+$"
+    examples:
+      - "core-governance"
+      - "intelligence-ai-validator"
+      - "platform-kubernetes"
+
+  version:
+    type: string
+    description: "Semantic version (semver)"
+    pattern: "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
+    examples:
+      - "1.0.0"
+      - "2.1.0-beta.1"
+      - "1.0.0+build.123"
+
+  owner:
+    type: string
+    description: "Team or individual owner"
+    examples:
+      - "platform-team"
+      - "governance-team"
+      - "ai-team"
+
+  contact:
+    type: string
+    format: email
+    description: "Contact email for the owner"
+    examples:
+      - "platform-team@example.com"
+
+  description:
+    type: string
+    description: "Brief description of the module"
+    maxLength: 500
+
+  semantic-versioning-policy:
+    type: string
+    enum:
+      - "strict"      # Must follow semver strictly
+      - "relaxed"     # Allow minor deviations
+      - "custom"      # Custom versioning scheme
+    description: "Versioning policy for this module"
+
+  sbom-enabled:
+    type: boolean
+    description: "Whether SBOM generation is enabled"
+    default: true
+
+  security-level:
+    type: string
+    enum:
+      - "low"         # Internal tools, no sensitive data
+      - "medium"      # Standard business logic
+      - "high"        # Customer data, PII
+      - "critical"    # Core security, authentication
+    description: "Security classification of this module"
+
+  dependencies:
+    type: array
+    description: "List of module dependencies"
+    items:
+      type: object
+      required:
+        - name
+        - version
+        - type
+      properties:
+        name:
+          type: string
+          description: "Dependency module name"
+        version:
+          type: string
+          description: "Required version (semver range)"
+          examples:
+            - "^1.0.0"
+            - ">=2.0.0 <3.0.0"
+        type:
+          type: string
+          enum:
+            - "required"    # Must be present
+            - "optional"    # Can be missing
+            - "development" # Only for dev/test
+          description: "Dependency type"
+        scope:
+          type: string
+          enum:
+            - "runtime"
+            - "build"
+            - "test"
+          description: "When this dependency is needed"
+
+  governance-policies:
+    type: array
+    description: "List of governance policies that apply to this module"
+    items:
+      type: string
+      pattern: "^policy-[0-9]{3}-[a-z-]+$"
+      examples:
+        - "policy-001-naming-conventions"
+        - "policy-002-security-scanning"
+        - "policy-003-sbom-required"
+
+  contracts:
+    type: array
+    description: "API and service contracts"
+    items:
+      type: object
+      required:
+        - type
+        - version
+        - spec
+      properties:
+        type:
+          type: string
+          enum:
+            - "api"
+            - "event"
+            - "data"
+            - "deployment"
+          description: "Contract type"
+        version:
+          type: string
+          description: "Contract version"
+        spec:
+          type: string
+          description: "Path to contract specification file"
+          examples:
+            - "./contracts/api-v1.yaml"
+            - "./contracts/events.json"
+
+  lifecycle-stage:
+    type: string
+    enum:
+      - "experimental"   # Early development
+      - "alpha"         # Feature complete, unstable
+      - "beta"          # Feature complete, mostly stable
+      - "stable"        # Production ready
+      - "deprecated"    # Being phased out
+      - "retired"       # No longer maintained
+    description: "Current lifecycle stage"
+    default: "experimental"
+
+  tags:
+    type: array
+    description: "Classification tags"
+    items:
+      type: string
+    examples:
+      - ["governance", "policy", "opa"]
+      - ["ai", "ml", "validator"]
+      - ["platform", "kubernetes", "operators"]
+
+  maintainers:
+    type: array
+    description: "List of maintainers"
+    items:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - "lead"
+            - "contributor"
+            - "reviewer"
+
+  observability:
+    type: object
+    description: "Observability configuration"
+    properties:
+      metrics-enabled:
+        type: boolean
+        default: true
+      logging-level:
+        type: string
+        enum: ["debug", "info", "warn", "error"]
+        default: "info"
+      tracing-enabled:
+        type: boolean
+        default: false
+      dashboard-path:
+        type: string
+        description: "Path to Grafana dashboard JSON"
+
+  ci-cd:
+    type: object
+    description: "CI/CD configuration"
+    properties:
+      auto-deploy:
+        type: boolean
+        default: false
+      require-approval:
+        type: boolean
+        default: true
+      test-coverage-threshold:
+        type: number
+        minimum: 0
+        maximum: 100
+        default: 80
+      static-analysis-enabled:
+        type: boolean
+        default: true
+
+  compliance:
+    type: object
+    description: "Compliance requirements"
+    properties:
+      pci-dss:
+        type: boolean
+        default: false
+      hipaa:
+        type: boolean
+        default: false
+      gdpr:
+        type: boolean
+        default: false
+      sox:
+        type: boolean
+        default: false
+
+additionalProperties: false
+
+examples:
+  - name: "core-governance"
+    version: "1.0.0"
+    owner: "governance-team"
+    contact: "governance@example.com"
+    description: "Core governance engine with policy evaluation"
+    semantic-versioning-policy: "strict"
+    sbom-enabled: true
+    security-level: "critical"
+    dependencies:
+      - name: "core-identity"
+        version: "^1.0.0"
+        type: "required"
+        scope: "runtime"
+    governance-policies:
+      - "policy-001-naming"
+      - "policy-002-security"
+    contracts:
+      - type: "api"
+        version: "v1"
+        spec: "./contracts/governance-api-v1.yaml"
+    lifecycle-stage: "stable"
+    tags: ["governance", "policy", "core"]
+    maintainers:
+      - name: "John Doe"
+        email: "john@example.com"
+        role: "lead"
+    observability:
+      metrics-enabled: true
+      logging-level: "info"
+      tracing-enabled: true
+    ci-cd:
+      auto-deploy: false
+      require-approval: true
+      test-coverage-threshold: 90
+    compliance:
+      pci-dss: true
+      gdpr: true

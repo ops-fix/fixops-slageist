@@ -1,0 +1,52 @@
+name: "infra-bootstrap"
+version: "1.0.0"
+owner: "platform-infrastructure-team"
+contact: "platform@example.com"
+description: "Infrastructure bootstrap layer providing templates, schemas, and initialization for the entire system"
+
+semantic-versioning-policy: "strict"
+sbom-enabled: true
+security-level: "critical"
+
+dependencies: []
+
+governance-policies:
+  - "policy-001-naming-conventions"
+  - "policy-002-security-scanning"
+  - "policy-003-sbom-required"
+
+contracts:
+  - type: "data"
+    version: "v1"
+    spec: "./schemas/metadata-schema.yaml"
+
+lifecycle-stage: "stable"
+
+tags:
+  - "infrastructure"
+  - "bootstrap"
+  - "templates"
+  - "schemas"
+  - "foundation"
+
+maintainers:
+  - name: "Platform Team"
+    email: "platform@example.com"
+    role: "lead"
+
+observability:
+  metrics-enabled: false
+  logging-level: "info"
+  tracing-enabled: false
+
+ci-cd:
+  auto-deploy: false
+  require-approval: true
+  test-coverage-threshold: 0  # No code, just templates
+  static-analysis-enabled: false
+
+compliance:
+  pci-dss: false
+  hipaa: false
+  gdpr: true
+  sox: false

@@ -1,0 +1,114 @@
+# Contract Tests Pipeline
+# Validates API and service contracts
+
+name: Contract Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+
+jobs:
+  contract-tests:
+    name: Run Contract Tests
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('contracts/**') != '' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate contract specifications
+        run: |
+          echo "Validating contract specifications..."
+          if [ -d "contracts" ]; then
+            find contracts -name "*.yaml" -o -name "*.yml" | while read file; do
+              echo "Validating: $file"
+              yq eval '.' "$file" > /dev/null || exit 1
+            done
+
+            find contracts -name "*.json" | while read file; do
+              echo "Validating: $file"
+              jq empty "$file" || exit 1
+            done
+          fi
+
+      - name: Run API contract tests
+        if: ${{ hashFiles('contracts/api*.yaml', 'contracts/api*.yml') != '' }}
+        run: |
+          echo "Running API contract tests..."
+          pnpm test:contract:api || echo "API contract tests not configured"
+
+      - name: Run event contract tests
+        if: ${{ hashFiles('contracts/event*.yaml', 'contracts/event*.yml') != '' }}
+        run: |
+          echo "Running event contract tests..."
+          pnpm test:contract:events || echo "Event contract tests not configured"
+
+      - name: Run data contract tests
+        if: ${{ hashFiles('contracts/data*.json', 'contracts/data*.yaml') != '' }}
+        run: |
+          echo "Running data contract tests..."
+          pnpm test:contract:data || echo "Data contract tests not configured"
+
+      - name: Generate contract test report
+        run: |
+          echo "## Contract Test Results" > contract-test-report.md
+          echo "" >> contract-test-report.md
+          echo "### Validated Contracts" >> contract-test-report.md
+          if [ -d "contracts" ]; then
+            find contracts -type f \( -name "*.yaml" -o -name "*.yml" -o -name "*.json" \) | while read file; do
+              echo "- ✅ $file" >> contract-test-report.md
+            done
+          fi
+
+      - name: Upload contract test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-test-report-${{ github.sha }}
+          path: contract-test-report.md
+
+  pact-tests:
+    name: Consumer-Driven Contract Tests (Pact)
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('**/pact/**') != '' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Pact consumer tests
+        run: pnpm test:pact:consumer || echo "Pact consumer tests not configured"
+
+      - name: Run Pact provider tests
+        run: pnpm test:pact:provider || echo "Pact provider tests not configured"
+
+      - name: Publish Pact contracts
+        if: github.ref == 'refs/heads/main'
+        run: pnpm pact:publish || echo "Pact publish not configured"

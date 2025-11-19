@@ -1,0 +1,86 @@
+# Module Metadata Template
+# Copy this file to your module root and fill in the values
+
+# ============================================================================
+# REQUIRED FIELDS
+# ============================================================================
+
+name: "your-module-name"  # REQUIRED: kebab-case, unique across system
+version: "1.0.0"           # REQUIRED: semantic version (semver)
+owner: "your-team-name"    # REQUIRED: team or individual owner
+contact: "team@example.com"  # REQUIRED: contact email
+
+semantic-versioning-policy: "strict"  # REQUIRED: strict/relaxed/custom
+sbom-enabled: true                     # REQUIRED: enable SBOM generation
+security-level: "medium"               # REQUIRED: low/medium/high/critical
+
+# ============================================================================
+# OPTIONAL BUT RECOMMENDED FIELDS
+# ============================================================================
+
+description: "Brief description of what this module does"
+
+dependencies:
+  - name: "dependency-module-name"
+    version: "^1.0.0"
+    type: "required"  # required/optional/development
+    scope: "runtime"  # runtime/build/test
+
+governance-policies:
+  - "policy-001-naming-conventions"
+  - "policy-002-security-scanning"
+
+contracts:
+  - type: "api"  # api/event/data/deployment
+    version: "v1"
+    spec: "./contracts/api-v1.yaml"
+
+lifecycle-stage: "experimental"  # experimental/alpha/beta/stable/deprecated/retired
+
+tags:
+  - "category1"
+  - "category2"
+
+maintainers:
+  - name: "Maintainer Name"
+    email: "maintainer@example.com"
+    role: "lead"  # lead/contributor/reviewer
+
+# ============================================================================
+# OBSERVABILITY CONFIGURATION
+# ============================================================================
+
+observability:
+  metrics-enabled: true
+  logging-level: "info"  # debug/info/warn/error
+  tracing-enabled: false
+  dashboard-path: "./observability/dashboards/main.json"
+
+# ============================================================================
+# CI/CD CONFIGURATION
+# ============================================================================
+
+ci-cd:
+  auto-deploy: false
+  require-approval: true
+  test-coverage-threshold: 80  # percentage
+  static-analysis-enabled: true
+
+# ============================================================================
+# COMPLIANCE REQUIREMENTS
+# ============================================================================
+
+compliance:
+  pci-dss: false
+  hipaa: false
+  gdpr: false
+  sox: false
+
+# ============================================================================
+# NOTES
+# ============================================================================
+# - All paths are relative to the module root
+# - Version must follow semantic versioning (semver)
+# - Security level affects audit requirements and access controls
+# - Governance policies are enforced automatically in CI/CD
+# - Contracts are validated in pipeline
