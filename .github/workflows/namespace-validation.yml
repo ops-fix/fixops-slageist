@@ -1,0 +1,75 @@
+name: Namespace Governance Validation
+
+on:
+  push:
+    branches:
+      - main
+      - 'copilot/**'
+    paths:
+      - 'governance-artifacts/**'
+      - 'core/governance/namespace-resolver.ts'
+      - 'package.json'
+      - '.github/workflows/namespace-validation.yml'
+  pull_request:
+    paths:
+      - 'governance-artifacts/**'
+      - 'core/governance/namespace-resolver.ts'
+      - 'package.json'
+
+jobs:
+  validate-namespace-artifacts:
+    name: Validate Namespace Artifacts
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: read
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yamllint
+      
+      - name: Install Node dependencies
+        run: npm ci
+      
+      - name: Validate YAML files
+        run: |
+          yamllint -d relaxed governance-artifacts/*.yaml
+      
+      - name: Validate JSON files
+        run: |
+          for file in governance-artifacts/*.json; do
+            echo "Validating $file..."
+            python3 -m json.tool "$file" > /dev/null
+          done
+      
+      - name: Run namespace validation
+        run: npm run namespace:validate
+      
+      - name: Generate compliance report
+        run: npm run namespace:report
+      
+      - name: Type check namespace resolver
+        run: npx tsc --noEmit core/governance/namespace-resolver.ts
+      
+      - name: Summary
+        run: |
+          echo "✅ Namespace artifacts validated successfully"
+          echo "✅ YAML files are valid"
+          echo "✅ JSON files are valid"
+          echo "✅ TypeScript compilation successful"
