@@ -1,0 +1,42 @@
+type: bilingual-doc-governance
+doc_id: features-canonical
+title_zh: Canonical 模組
+title_en: Canonical Module
+responsibility_zh: canonical 模組的功能邏輯
+responsibility_en: Functional logic for canonical module
+category: module
+version: 1.0.0
+content:
+  overview_zh: Canonical 模組提供的核心功能與治理邏輯。
+  overview_en: Core features and governance logic provided by the Canonical module.
+  features_zh: |-
+    - 功能待補充
+    - 請根據實際代碼分析補充
+  features_en: |-
+    - Features to be added
+    - Please supplement based on actual code analysis
+relationships:
+  depends_on: []
+  conflicts_with: []
+  extends: []
+  supersedes: []
+sbom:
+  authors:
+    - architecture-team
+  last_modified: '2025-11-01'
+  source_file: src/features/canonical/README.md
+  template_source: governance/modules/doc-governance/templates/bilingual-module.md.template
+  generated: true
+validation:
+  max_length: 10000
+  required_sections:
+    - 概述 / Overview
+    - 核心功能 / Core Features
+  forbidden_patterns:
+    - TODO(?!:)
+    - FIXME
+    - XXX
+tags:
+  - module
+  - typescript
+status: draft

@@ -1,0 +1,223 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fixops-slageist-sla-check
+  namespace: default
+  labels:
+    app: fixops-slageist
+    component: sla-monitor
+spec:
+  # 每 5 分鐘執行一次 SLA 檢查
+  schedule: '*/5 * * * *'
+
+  # 保留歷史記錄
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+
+  # 並發策略：禁止並發執行（如果上一個 Job 還在運行，跳過這次執行）
+  concurrencyPolicy: Forbid
+
+  jobTemplate:
+    metadata:
+      labels:
+        app: fixops-slageist
+        component: sla-monitor
+    spec:
+      # 如果超時 10 分鐘，終止 Job
+      activeDeadlineSeconds: 600
+
+      # 最多重試 2 次
+      backoffLimit: 2
+
+      template:
+        metadata:
+          labels:
+            app: fixops-slageist
+            component: sla-monitor
+        spec:
+          restartPolicy: OnFailure
+
+          # 使用 ServiceAccount 進行 Kubernetes API 訪問
+          serviceAccountName: fixops-slageist
+
+          containers:
+            - name: sla-check
+              image: ops-core/fixops-slageist-l1:1.0.0
+              imagePullPolicy: IfNotPresent
+
+              command: ['/bin/bash']
+              args:
+                - '-c'
+                - |
+                  set -euo pipefail
+                  echo "==================================="
+                  echo "FixOps SLAgeist - SLA Check"
+                  echo "Time: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+                  echo "==================================="
+                  cd /app
+                  source .env 2>/dev/null || true
+                  bash ./01-core/triggers/check__sla.sh
+                  echo "==================================="
+                  echo "SLA Check completed successfully"
+                  echo "==================================="
+
+              # 環境變量配置
+              env:
+                # Prometheus URL
+                - name: PROMETHEUS_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: fixops-slageist-config
+                      key: prometheus_url
+
+                # Slack Webhook URL（從 Secret 讀取）
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: fixops-slageist-secrets
+                      key: slack-webhook-url
+                      optional: true
+
+                # Slack 頻道
+                - name: SLACK_CHANNEL
+                  value: '#sla-alerts'
+
+                # PagerDuty Integration Key（從 Secret 讀取）
+                - name: PAGERDUTY_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: fixops-slageist-secrets
+                      key: pagerduty-key
+                      optional: true
+
+                # Kubernetes 配置
+                - name: KUBE_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+
+                # 環境標識
+                - name: ENVIRONMENT
+                  value: 'production'
+
+                # 日誌級別
+                - name: LOG_LEVEL
+                  value: 'info'
+
+                # 啟用自動修復
+                - name: AUTO_REMEDIATION_ENABLED
+                  value: 'true'
+
+                # 是否需要人工批准
+                - name: REQUIRE_APPROVAL
+                  value: 'false'
+
+                # Dry Run 模式（設為 true 則不執行實際操作）
+                - name: DRY_RUN
+                  value: 'false'
+
+              # 資源限制
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+
+              # 安全上下文
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1001
+                readOnlyRootFilesystem: false
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+
+---
+# ConfigMap 用於非敏感配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fixops-slageist-config
+  namespace: default
+  labels:
+    app: fixops-slageist
+data:
+  # Prometheus URL（集群內部地址）
+  prometheus_url: 'http://prometheus.monitoring.svc.cluster.local:9090'
+
+  # SLA 檢查間隔（秒）
+  check_interval: '300'
+
+  # 環境
+  environment: 'production'
+
+---
+# ServiceAccount 用於訪問 Kubernetes API
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fixops-slageist
+  namespace: default
+  labels:
+    app: fixops-slageist
+
+---
+# Role 定義權限
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: fixops-slageist
+  namespace: default
+  labels:
+    app: fixops-slageist
+rules:
+  # 允許讀取和更新 Deployments（用於自動擴容）
+  - apiGroups: ['apps']
+    resources: ['deployments', 'deployments/scale']
+    verbs: ['get', 'list', 'watch', 'update', 'patch']
+
+  # 允許讀取 Pods 狀態
+  - apiGroups: ['']
+    resources: ['pods']
+    verbs: ['get', 'list', 'watch']
+
+  # 允許讀取 Services
+  - apiGroups: ['']
+    resources: ['services']
+    verbs: ['get', 'list', 'watch']
+
+  # 允許讀取 ConfigMaps（用於配置）
+  - apiGroups: ['']
+    resources: ['configmaps']
+    verbs: ['get', 'list', 'watch']
+
+  # 允許讀取 Secrets（用於敏感配置）
+  - apiGroups: ['']
+    resources: ['secrets']
+    verbs: ['get', 'list']
+
+  # 允許創建 Events（用於審計日誌）
+  - apiGroups: ['']
+    resources: ['events']
+    verbs: ['create', 'patch']
+
+---
+# RoleBinding 綁定 ServiceAccount 和 Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: fixops-slageist
+  namespace: default
+  labels:
+    app: fixops-slageist
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: fixops-slageist
+subjects:
+  - kind: ServiceAccount
+    name: fixops-slageist
+    namespace: default
