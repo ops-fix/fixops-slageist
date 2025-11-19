@@ -1,0 +1,635 @@
+# Level 1: Embryonic (胚胎期) - 默认配置
+# 版本: 2.0.0
+
+# ============================================
+# 全局配置
+# ============================================
+global:
+  # 治理级别
+  governanceLevel: 'L1'
+  governanceMode: 'embryonic'
+
+  # 命名空间
+  namespace: governance-embryo
+
+  # 镜像仓库
+  imageRegistry: docker.io
+  imageOrganization: governance-platform
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+  # 资源标签
+  labels:
+    app.kubernetes.io/part-of: 'governance-organism'
+    app.kubernetes.io/managed-by: 'helm'
+    governance.platform/level: 'L1'
+    governance.platform/stage: 'embryonic'
+
+# ============================================
+# Level 1 胚胎核心配置
+# ============================================
+embryo:
+  # 单细胞初始配置
+  initialCells:
+    core:
+      replicas: 1
+      resources:
+        requests:
+          cpu: '200m'
+          memory: '256Mi'
+        limits:
+          cpu: '1000m'
+          memory: '1Gi'
+
+    policy:
+      replicas: 1
+      resources:
+        requests:
+          cpu: '100m'
+          memory: '128Mi'
+        limits:
+          cpu: '500m'
+          memory: '512Mi'
+
+# ============================================
+# Canonical Engine (规范转换引擎)
+# ============================================
+canonicalEngine:
+  enabled: true
+  name: canonical-engine
+  replicas: 2
+
+  image:
+    repository: governance-platform/canonical-engine
+    tag: '2.1.0'
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    http:
+      port: 8080
+      targetPort: 8080
+    metrics:
+      port: 8081
+      targetPort: 8081
+
+  resources:
+    requests:
+      cpu: '200m'
+      memory: '256Mi'
+    limits:
+      cpu: '1000m'
+      memory: '1Gi'
+
+  # DNA 基因表达
+  dna:
+    enabled: true
+    genes:
+      - name: 'canonical-transformation'
+        sequence: 'Q0FOT05JQ0FMLVRSQU5TRk9STUFUSU9O'
+        priority: 'high'
+      - name: 'idempotency-verification'
+        sequence: 'SURFTVBPVEVOVU9OLVZFUklGSUNBVElPTg=='
+        priority: 'critical'
+
+  # 缓存配置
+  cache:
+    enabled: true
+    strategy: 'lru'
+    ttl: '3600s'
+    maxSize: '1000'
+
+  # 性能配置
+  performance:
+    workers: 16
+    batchSize: 100
+    queueSize: 1000
+    maxLatencyP99Ms: 50
+
+  # 健康检查
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8080
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8080
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# ============================================
+# Schema Validator (模式验证器)
+# ============================================
+schemaValidator:
+  enabled: true
+  name: schema-validator
+  replicas: 2
+
+  image:
+    repository: governance-platform/schema-validator
+    tag: '2.0.0'
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    http:
+      port: 8082
+      targetPort: 8082
+    metrics:
+      port: 8083
+      targetPort: 8083
+
+  resources:
+    requests:
+      cpu: '100m'
+      memory: '128Mi'
+    limits:
+      cpu: '500m'
+      memory: '512Mi'
+
+  # Schema 框架
+  framework:
+    strictMode: true
+    allowAdditionalProperties: false
+    validateDefaults: true
+
+  # DNA 基因表达
+  dna:
+    enabled: true
+    genes:
+      - name: 'schema-validation'
+        sequence: 'U0NIRU1BLVZBTElEQVRJT04='
+        priority: 'critical'
+
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8082
+    initialDelaySeconds: 20
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8082
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# ============================================
+# Policy Enforcer (策略执行器)
+# ============================================
+policyEnforcer:
+  enabled: true
+  name: policy-enforcer
+  replicas: 2
+
+  image:
+    repository: governance-platform/policy-enforcer
+    tag: '2.0.0'
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    http:
+      port: 8083
+      targetPort: 8083
+    metrics:
+      port: 8084
+      targetPort: 8084
+
+  resources:
+    requests:
+      cpu: '200m'
+      memory: '256Mi'
+    limits:
+      cpu: '1000m'
+      memory: '1Gi'
+
+  # OPA 集成
+  opa:
+    enabled: true
+    endpoint: 'http://opa-service:8181'
+    timeout: '5s'
+
+  # 策略配置
+  policies:
+    enforcementMode: 'strict' # strict | permissive
+    denyByDefault: true
+    auditMode: false
+
+  # DNA 基因表达
+  dna:
+    enabled: true
+    genes:
+      - name: 'policy-execution'
+        sequence: 'UE9MSUNZLUVSRUNUT0lPTg=='
+        priority: 'critical'
+
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8083
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8083
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# ============================================
+# Gate Execution Engine (Gate 执行引擎)
+# ============================================
+gateExecutionEngine:
+  enabled: true
+  name: gate-execution-engine
+  replicas: 2
+
+  image:
+    repository: governance-platform/gate-execution-engine
+    tag: '2.0.0'
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    http:
+      port: 8084
+      targetPort: 8084
+    metrics:
+      port: 8085
+      targetPort: 8085
+
+  resources:
+    requests:
+      cpu: '300m'
+      memory: '512Mi'
+    limits:
+      cpu: '1500m'
+      memory: '2Gi'
+
+  # Gate 拓扑配置
+  gates:
+    - name: 'security-gate'
+      priority: 1
+      validators:
+        - 'vulnerability-scan'
+        - 'secret-detection'
+        - 'sbom-check'
+      timeout: '30s'
+      failurePolicy: 'fail'
+
+    - name: 'compliance-gate'
+      priority: 2
+      validators:
+        - 'policy-check'
+        - 'license-check'
+        - 'audit-log'
+      timeout: '20s'
+      failurePolicy: 'fail'
+
+    - name: 'performance-gate'
+      priority: 3
+      validators:
+        - 'resource-limits-check'
+        - 'replica-count-check'
+      timeout: '10s'
+      failurePolicy: 'warn'
+
+    - name: 'supply-chain-gate'
+      priority: 4
+      validators:
+        - 'provenance-check'
+        - 'signature-verification'
+        - 'attestation-check'
+      timeout: '30s'
+      failurePolicy: 'fail'
+
+  # 并行执行配置
+  execution:
+    parallelGates: true
+    maxConcurrency: 4
+    timeout: '60s'
+
+  # DNA 基因表达
+  dna:
+    enabled: true
+    genes:
+      - name: 'gate-topology'
+        sequence: 'R0FURS1UT1BPTE9HWS1FWEVDVVRJT04='
+        priority: 'critical'
+
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8084
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8084
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# ============================================
+# Provenance Manager (来源管理器)
+# ============================================
+provenanceManager:
+  enabled: true
+  name: provenance-manager
+  replicas: 2
+
+  image:
+    repository: governance-platform/provenance-manager
+    tag: '2.0.0'
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    http:
+      port: 8085
+      targetPort: 8085
+    metrics:
+      port: 8086
+      targetPort: 8086
+
+  resources:
+    requests:
+      cpu: '100m'
+      memory: '256Mi'
+    limits:
+      cpu: '500m'
+      memory: '1Gi'
+
+  # in-toto 配置
+  inToto:
+    enabled: true
+    layoutVersion: '1.0'
+    requireAttestation: true
+
+  # Cosign 配置
+  cosign:
+    enabled: true
+    publicKeyPath: '/keys/cosign.pub'
+    verifySignatures: true
+
+  # SBOM 配置
+  sbom:
+    format: 'spdx-2.3'
+    includeFiles: true
+    includePackages: true
+
+  # DNA 基因表达
+  dna:
+    enabled: true
+    genes:
+      - name: 'supply-chain-integrity'
+        sequence: 'U1VQUExZLUNIQUlOLUlOVEVHUklUWQ=='
+        priority: 'high'
+
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8085
+    initialDelaySeconds: 20
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8085
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+# ============================================
+# DNA Repository (DNA 基因库)
+# ============================================
+dnaRepository:
+  enabled: true
+  name: dna-repository
+
+  # DNA 初始基因
+  initialGenes:
+    - name: 'basic-security-policy'
+      sequence: 'R0VORS1CQVNJQy1TRUNVUklUWS1QT0xJQ1k6CiAgLSByZXF1aXJlX25vbl9yb290CiAgLSByZXF1aXJlX3JlYWRfb25seV9yb290X2ZpbGVzeXN0ZW0KICAtIGRyb3BfYWxsX2NhcGFiaWxpdGllcw=='
+      priority: 'critical'
+      version: '1.0.0'
+
+    - name: 'resource-quota-management'
+      sequence: 'R0VORS1SRVNPVVJDRS1RVU9UQS1NR01UOgogIC0gY3B1X2xpbWl0czogcmVxdWlyZWQKICAtIG1lbW9yeV9saW1pdHM6IHJlcXVpcmVkCiAgLSBzdG9yYWdlX2xpbWl0czogcmVjb21tZW5kZWQ='
+      priority: 'high'
+      version: '1.0.0'
+
+    - name: 'network-policy-baseline'
+      sequence: 'R0VORS1ORVRXT1JLLVBPTElDWToKICAtIGRlZmF1bHRfZGVueV9hbGwKICAtIGV4cGxpY2l0X2FsbG93X3J1bGVzCiAgLSBuYW1lc3BhY2VfaXNvbGF0aW9u'
+      priority: 'critical'
+      version: '1.0.0'
+
+  # 基因库存储
+  storage:
+    type: 'configmap' # configmap | etcd | database
+    backupEnabled: true
+    backupSchedule: '0 2 * * *'
+
+# ============================================
+# 监控与可观测性
+# ============================================
+monitoring:
+  enabled: true
+
+  # Prometheus
+  prometheus:
+    enabled: true
+    scrapeInterval: '30s'
+    scrapeTimeout: '10s'
+    serviceMonitor:
+      enabled: true
+      interval: '30s'
+
+  # Grafana Dashboards
+  grafana:
+    enabled: true
+    dashboards:
+      - name: 'embryo-health'
+        title: 'Level 1 Embryo Health'
+        panels:
+          - 'cell_health_score'
+          - 'dna_integrity'
+          - 'gate_execution_latency'
+          - 'policy_success_rate'
+
+      - name: 'cell-activity'
+        title: 'Cell Activity Monitor'
+        panels:
+          - 'request_rate'
+          - 'error_rate'
+          - 'resource_usage'
+
+      - name: 'gene-expression'
+        title: 'DNA Gene Expression'
+        panels:
+          - 'gene_activation_count'
+          - 'gene_mutation_rate'
+          - 'protein_synthesis_rate'
+
+  # 日志
+  logging:
+    enabled: true
+    level: 'info' # debug | info | warn | error
+    format: 'json'
+    output: 'stdout'
+
+# ============================================
+# 存储配置
+# ============================================
+storage:
+  # 持久化卷
+  persistence:
+    enabled: true
+    storageClass: 'standard'
+    accessMode: ReadWriteOnce
+    size: '10Gi'
+
+  # DNA 基因库存储
+  dnaStorage:
+    size: '5Gi'
+
+  # 事件历史存储
+  eventStorage:
+    size: '20Gi'
+    retention: '30d'
+
+# ============================================
+# 安全配置
+# ============================================
+security:
+  # Zero-Trust mTLS
+  mtls:
+    enabled: true
+    mode: 'STRICT'
+    certificateProvider: 'cert-manager' # cert-manager | istio | manual
+    autoRotation: true
+    rotationPeriod: '90d'
+
+  # JWT 验证
+  jwt:
+    enabled: true
+    issuer: 'https://governance-platform.example.com'
+    audience: 'governance-api'
+    algorithm: 'RS256'
+
+  # RBAC
+  rbac:
+    create: true
+    rules:
+      - apiGroups: ['']
+        resources: ['pods', 'services', 'configmaps', 'secrets']
+        verbs: ['get', 'list', 'watch', 'create', 'update', 'patch']
+      - apiGroups: ['apps']
+        resources: ['deployments', 'statefulsets']
+        verbs: ['get', 'list', 'watch']
+
+  # Pod Security
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 2000
+    seccompProfile:
+      type: RuntimeDefault
+
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+
+# ============================================
+# 自动扩缩容
+# ============================================
+autoscaling:
+  enabled: false # Level 1 默认不启用，Level 2 启用
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# ============================================
+# 服务网格（为 Level 2 准备）
+# ============================================
+serviceMesh:
+  enabled: false # Level 1 不启用，Level 2 启用
+  provider: 'istio'
+  version: '1.20+'
+  injection: 'automatic'
+
+# ============================================
+# 备份与恢复
+# ============================================
+backup:
+  enabled: true
+  schedule: '0 3 * * *' # 每天凌晨 3 点
+  retention: '30d'
+  destinations:
+    - type: 's3'
+      bucket: 'governance-backups'
+      path: '/l1-embryo'
+    - type: 'local'
+      path: '/var/backups/governance'
+
+# ============================================
+# 升级配置
+# ============================================
+upgrade:
+  # 滚动更新策略
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  # 升级前检查
+  preUpgradeChecks:
+    enabled: true
+    healthScoreThreshold: 0.95
+    minUptimeHours: 72
+
+  # 升级到 Level 2 的准备
+  level2Readiness:
+    checkEnabled: true
+    requirements:
+      - name: 'stability'
+        threshold: '72h'
+      - name: 'health_score'
+        threshold: 0.95
+      - name: 'event_processing_rate'
+        threshold: 100 # events/sec
+      - name: 'gate_execution_p99'
+        threshold: 100 # ms
+
+# ============================================
+# 测试配置
+# ============================================
+tests:
+  enabled: true
+  smoke:
+    enabled: true
+    timeout: '5m'
+  integration:
+    enabled: true
+    timeout: '15m'
+  performance:
+    enabled: true
+    duration: '10m'
+    targetRPS: 100
