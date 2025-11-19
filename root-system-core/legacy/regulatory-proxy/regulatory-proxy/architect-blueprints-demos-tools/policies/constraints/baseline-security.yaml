@@ -1,0 +1,46 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequireSecurityContext
+metadata:
+  name: baseline-security-context
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  parameters:
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sBlockLoadBalancer
+metadata:
+  name: block-unapproved-loadbalancer
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Service']
+  parameters:
+    exemptions:
+      - namespace: ingress-nginx
+      - annotation: 'security.architect.gov.dev/approved'
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sContainerLimits
+metadata:
+  name: require-container-limits
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  parameters:
+    cpu:
+      max: '2'
+      min: '10m'
+    memory:
+      max: '2Gi'
+      min: '64Mi'

@@ -1,0 +1,165 @@
+# 平台治理监控中心 - 部署管理配置
+# 遵循单一责任原则和完整契约设计
+
+type: deployment-management
+version: '1.0.0'
+created_at: '2024-01-01T00:00:00Z'
+updated_at: '2024-01-01T00:00:00Z'
+
+# CI/CD 配置
+ci_cd:
+  pipeline_timeout: '30m'
+  auto_approval_enabled: false
+  quality_gates:
+    - name: 'code_coverage'
+      threshold: 80
+    - name: 'security_scan'
+      required: true
+    - name: 'performance_test'
+      threshold: 'p95 < 500ms'
+
+# 部署策略配置
+deployment:
+  strategy: 'rolling'
+  rollback_enabled: true
+  blue_green_enabled: false
+  canary_enabled: true
+  canary_traffic_percentage: 10
+  max_surge: '25%'
+  max_unavailable: 0
+
+# 健康检查配置
+health_checks:
+  liveness_probe:
+    path: '/health'
+    initial_delay: 30
+    period: 10
+    timeout: 5
+    failure_threshold: 3
+  readiness_probe:
+    path: '/ready'
+    initial_delay: 5
+    period: 5
+    timeout: 3
+    failure_threshold: 3
+  startup_probe:
+    path: '/startup'
+    initial_delay: 0
+    period: 5
+    timeout: 3
+    failure_threshold: 30
+
+# 自动扩缩容配置
+autoscaling:
+  enabled: true
+  min_replicas: 2
+  max_replicas: 10
+  target_cpu_utilization: 70
+  target_memory_utilization: 80
+  scaling_policies:
+    - type: 'cpu'
+      value: 70
+    - type: 'memory'
+      value: 80
+    - type: 'custom'
+      metric: 'http_requests_per_second'
+      value: 100
+
+# 生命周期管理
+lifecycle:
+  deployment_hooks:
+    pre_deploy:
+      - name: 'validate_deployment_strategy'
+        script: './scripts/validate-deployment.sh'
+        args: ['${DEPLOYMENT_STRATEGY}']
+      - name: 'check_resource_availability'
+        script: './scripts/check-resources.sh'
+        args: ['${MIN_REPLICAS}', '${MAX_REPLICAS}']
+      - name: 'backup_current_deployment'
+        script: './scripts/backup-deployment.sh'
+        condition: 'production_environment'
+    deploy:
+      - name: 'execute_deployment'
+        script: './scripts/deploy.sh'
+        args: ['${DEPLOYMENT_STRATEGY}']
+        timeout: '${CI_PIPELINE_TIMEOUT}'
+    post_deploy:
+      - name: 'verify_health_checks'
+        script: './scripts/verify-health.sh'
+        args: ['${HEALTH_CHECK_ENDPOINT}']
+        required: true
+      - name: 'run_smoke_tests'
+        script: './scripts/smoke-tests.sh'
+        timeout: '10m'
+
+# 审计追踪
+audit_log:
+  deployment_metrics:
+    enabled: true
+    successful_deployments: 847
+    failed_deployments: 12
+    rollbacks_performed: 3
+    average_deployment_time: '8m 23s'
+    last_deployment:
+      timestamp: '2024-01-01T14:30:00Z'
+      strategy: 'rolling'
+      duration: '6m 45s'
+      success: true
+      version: 'v1.2.3'
+
+# 性能追踪
+performance_tracking:
+  deployment_speed:
+    rolling: '6m 45s avg'
+    blue_green: '12m 30s avg'
+    canary: '25m 15s avg'
+  success_rates:
+    rolling: '98.5%'
+    blue_green: '99.2%'
+    canary: '97.8%'
+
+# 失败处理策略
+fail_action:
+  on_deployment_failure:
+    action: 'auto_rollback'
+    notification: 'platform-team@company.com'
+    preserve_logs: true
+    create_incident: true
+  on_health_check_failure:
+    action: 'stop_deployment'
+    rollback_timeout: '5m'
+    escalation: 'on-call-engineer'
+  on_resource_shortage:
+    action: 'scale_down_non_critical'
+    priority_services: ['auth', 'payment', 'user-management']
+
+# 修复指引
+remediation:
+  deployment_guidance: |
+    部署配置修复步骤：
+    1. 检查部署策略设定是否适合应用类型
+    2. 验证副本数设定符合资源限制
+    3. 确认健康检查端点可正常访问
+    4. 验证金丝雀部署流量百分比设定
+    5. 运行部署预检：./scripts/deployment-preflight.sh
+  auto_fix:
+    enabled: true
+    strategies:
+      - issue: 'replica_mismatch'
+        fix: 'adjust_to_resource_limits'
+        safe: true
+      - issue: 'invalid_health_endpoint'
+        fix: 'use_default_health_endpoint'
+        safe: false
+  recovery_procedures:
+    - name: '快速回滚'
+      steps:
+        - 'kubectl rollout undo deployment/${APP_NAME}'
+        - 'kubectl rollout status deployment/${APP_NAME}'
+        - 'verify health checks'
+    - name: '流量切换'
+      condition: 'blue_green_deployment'
+      steps:
+        - 'switch traffic to stable version'
+        - 'monitor metrics for 5 minutes'
+        - 'confirm rollback success'

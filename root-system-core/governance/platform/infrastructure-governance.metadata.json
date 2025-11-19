@@ -1,0 +1,53 @@
+{
+  "type": "doc-governance",
+  "doc_id": "platform-infrastructure-governance",
+  "title": "Platform Infrastructure Governance",
+  "responsibility": "Defines Kubernetes platform-level governance including multi-tenant management, resource quotas, network policies, security policies, and admission control for cloud-native infrastructure.",
+  "category": "platform",
+  "version": "2.0.0",
+  "relationships": {
+    "depends_on": ["governance/enterprise-governance", "security/security-policies"],
+    "conflicts_with": [],
+    "extends": ["governance/enterprise-governance"],
+    "supersedes": ["platform-governance/README.md"]
+  },
+  "sbom": {
+    "authors": ["platform-team", "governance-team"],
+    "last_modified": "2025-01-01T00:00:00Z",
+    "source_file": "platform-governance/infrastructure-governance.md",
+    "template_source": "governance/modules/doc-governance/templates/module-readme.md.template",
+    "generated": true,
+    "checksum": "37487299bd64361362adb252438c1606690b3424af3f78a28989ebe4320d59d1"
+  },
+  "validation": {
+    "max_length": 18000,
+    "required_sections": [
+      "概述",
+      "核心功能",
+      "多租户管理",
+      "资源治理",
+      "安全策略",
+      "配置指南",
+      "最佳实践"
+    ],
+    "forbidden_patterns": ["TODO|FIXME"],
+    "link_validation": true
+  },
+  "metadata": {
+    "refactored_from": "platform-governance/README.md",
+    "refactor_reason": "Separated platform infrastructure governance from enterprise governance",
+    "scope": "kubernetes-platform",
+    "distinguishing_features": [
+      "多租户隔离",
+      "资源配额管理",
+      "网络策略",
+      "Admission Control (Gatekeeper, Kyverno)"
+    ]
+  },
+  "tags": ["platform", "kubernetes", "governance", "multi-tenant", "infrastructure"],
+  "status": "approved",
+  "module_overview": "Platform Infrastructure Governance provides Kubernetes-native governance capabilities\nfor multi-tenant environments, resource management, and policy enforcement.\n",
+  "core_features": "## 1. Multi-Tenant Management\n- Namespace isolation\n- Resource quota allocation\n- Tenant self-service\n- Cost chargeback\n\n## 2. Resource Governance\n- CPU and memory quotas\n- Storage limits\n- Pod count restrictions\n- QoS classes\n\n## 3. Security Policies\n- Pod Security Standards\n- Network Policies\n- RBAC configuration\n- Image security\n\n## 4. Admission Control\n- Gatekeeper constraints\n- Kyverno policies\n- Validation webhooks\n- Mutation webhooks\n",
+  "usage_guide": "### Create Tenant Namespace\n```yaml\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: tenant-a\n  labels:\n    tenant: tenant-a\n---\napiVersion: v1\nkind: ResourceQuota\nmetadata:\n  name: tenant-a-quota\n  namespace: tenant-a\nspec:\n  hard:\n    requests.cpu: \"10\"\n    requests.memory: 20Gi\n```\n\n### Define Network Policy\n```yaml\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: default-deny\nspec:\n  podSelector: {}\n  policyTypes:\n  - Ingress\n  - Egress\n```\n",
+  "best_practices": "1. **Logical Isolation**: Use namespaces for tenant isolation\n2. **Resource Fairness**: Set appropriate quotas per tenant\n3. **Network Segmentation**: Implement default-deny network policies\n4. **RBAC Principle**: Apply least-privilege access control\n5. **Policy as Code**: Version control all policies\n"
+}

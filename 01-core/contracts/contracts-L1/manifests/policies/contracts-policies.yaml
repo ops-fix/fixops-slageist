@@ -1,0 +1,50 @@
+# Contracts Service L1 Policies - API Contract Validation
+# L1 (Standalone) policies for API contract management
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: contracts-l1-policies
+  namespace: ops-core
+  labels:
+    app: contracts
+    tier: L1-standalone
+    component: policies
+data:
+  contract-validation.rego: |
+    package contracts.l1
+
+    # Basic API contract validation
+    deny[msg] {
+      input.kind == "ConfigMap"
+      input.metadata.name == "api-contracts"
+      data := input.data
+      not data["openapi_version"]
+      msg := "API contracts must specify OpenAPI version"
+    }
+
+    # Contract versioning validation
+    deny[msg] {
+      input.kind == "ConfigMap"
+      input.metadata.name == "api-contracts"
+      data := input.data
+      version := data["contract_version"]
+      not valid_version_format(version)
+      msg := "API contract version must follow semver format (x.y.z)"
+    }
+
+    valid_version_format(version) {
+      regex.match(`^\d+\.\d+\.\d+$`, version)
+    }
+
+  schema-config.yaml: |
+    # L1 Schema validation rules
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: schema-validation-rules
+    data:
+      openapi_version: "3.0.3"
+      contract_validation_enabled: "true"
+      schema_registry_url: "http://contracts:8080/schemas"
+      backward_compatibility: "strict"
