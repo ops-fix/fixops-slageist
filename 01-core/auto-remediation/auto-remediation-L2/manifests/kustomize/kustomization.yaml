@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: auto-remediation-l2
+namespace: 01-core-auto-remediation
+commonLabels:
+  app.kubernetes.io/name: auto-remediation
+  app.kubernetes.io/part-of: 01-core
+  app.kubernetes.io/layer: L2
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

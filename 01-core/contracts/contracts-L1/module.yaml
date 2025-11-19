@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: contracts
+  tier: L1
+  description: Basic API contract validation with OpenAPI schemas
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:contracts
+    - tier:L1
+spec:
+  moduleId: core.contracts@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - contract-validate
+
+  capabilities:
+    - openapi_validation
+    - schema_enforcement
+    - basic_testing
+
+  dependencies:
+    - core.identity@L1
+    - core.eventing@L1
+
+  provides:
+    api:
+      - contract_api
+      - validation_endpoint
+
+  deployment:
+    runtime: nodejs
+    port: 3400
+    healthCheck: /health
+    readinessCheck: /ready

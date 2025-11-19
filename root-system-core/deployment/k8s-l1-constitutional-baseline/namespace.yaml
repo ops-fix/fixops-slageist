@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intelligent-hyperautomation-baseline
+  labels:
+    namespace.io/team: platform-governance
+    namespace.io/domain: constitutional-baseline
+    namespace.io/environment: production
+    namespace.io/lifecycle: active
+    baseline.level: L1
+    baseline.version: v1.0.0
+    governance.io/constitutional: 'true'
+    governance.io/layer: 'L1'
+  annotations:
+    baseline.io/description: 'L1 Constitutional Baseline - Platform Governance'
+    contact: 'platform-governance@example.com'
+    lifecycle.state: 'active'
+    lifecycle.review-date: '2026-12-31'
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-architect-baseline
+  labels:
+    namespace.io/team: ai-architect
+    namespace.io/domain: intelligent-automation
+    namespace.io/environment: production
+    namespace.io/lifecycle: active
+    baseline.level: L1
+    baseline.version: v1.0.0
+    governance.io/constitutional: 'true'
+    governance.io/layer: 'L1'
+  annotations:
+    baseline.io/description: 'L1 Constitutional Baseline - AI Architect'
+    contact: 'ai-architect@example.com'
+    lifecycle.state: 'active'
+    lifecycle.review-date: '2026-12-31'
