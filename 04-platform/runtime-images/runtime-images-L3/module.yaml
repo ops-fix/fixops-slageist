@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: runtime-images
+  tier: L3
+  description: Enterprise runtime images with security hardening
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:platform
+    - component:runtime-images
+    - tier:L3
+spec:
+  moduleId: platform.runtime-images@L3
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - container_images
+        - runtime_environments
+        - image_optimization
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3042
+    healthCheck: /health
+    readinessCheck: /ready

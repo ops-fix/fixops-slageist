@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: heart
+  tier: L2
+  description: Kubernetes-native vital functions orchestration with distributed heartbeat coordination
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:heart
+    - tier:L2
+spec:
+  moduleId: core.heart@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - heartbeat-validate
+    - contract-tests
+  
+  capabilities:
+    - distributed_vital_functions
+    - coordinated_heartbeats
+    - system_rhythm_management
+    - health_aggregation
+    - failover_detection
+    - pulse_correlation
+  
+  dependencies:
+    - core.eventing@L2
+    - core.heartbeat@L2
+    - infrastructure.redis@L2
+  
+  provides:
+    api:
+      - heart_api
+      - pulse_endpoint
+      - health_endpoint
+      - vitals_endpoint
+      - rhythm_endpoint
+      - coordination_endpoint
+    events:
+      - system.heart.pulse
+      - system.heart.healthy
+      - system.heart.unhealthy
+      - system.heart.rhythm_changed
+      - system.heart.failover
+    
+  deployment:
+    runtime: nodejs
+    port: 3011
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

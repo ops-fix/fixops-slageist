@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: fixops-slageist
+  tier: L2
+  description: Kubernetes-native SLA management with advanced monitoring and automated reporting
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:fixops-slageist
+    - tier:L2
+spec:
+  moduleId: core.fixops-slageist@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - sla-validate
+    - contract-tests
+  
+  capabilities:
+    - advanced_sla_monitoring
+    - multi_tier_tracking
+    - automated_reporting
+    - trend_analysis
+    - service_level_objectives
+    - incident_correlation
+  
+  dependencies:
+    - core.eventing@L2
+    - observability.telemetry@L2
+    - observability.monitoring@L2
+  
+  provides:
+    api:
+      - sla_api
+      - metrics_endpoint
+      - status_endpoint
+      - alert_endpoint
+      - report_endpoint
+      - slo_endpoint
+    events:
+      - system.sla.measured
+      - system.sla.violated
+      - system.sla.alert
+      - system.sla.reported
+      - system.sla.incident
+    
+  deployment:
+    runtime: nodejs
+    port: 3010
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

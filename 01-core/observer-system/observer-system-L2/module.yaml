@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: observer-system
+  tier: L2
+  description: Kubernetes-native system observation with container and pod monitoring
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:observer-system
+    - tier:L2
+    - monitoring:system-wide
+    - kubernetes:enabled
+spec:
+  moduleId: core.observer-system@L2
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - integration-tests
+  
+  capabilities:
+    - kubernetes_native_observation
+    - container_monitoring
+    - pod_health_tracking
+    - cross_module_event_correlation
+    - prometheus_integration
+  
+  dependencies:
+    - core.heartbeat@L2
+    - core.eventing@L2
+    - core.observer-self@L2
+  
+  provides:
+    api:
+      - observer_api
+      - health_aggregation_api
+      - monitoring_api
+    dashboard:
+      - unified_status_view
+      - kubernetes_metrics_view
+    kubernetes:
+      - deployment
+      - service
+      - configmap
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3032
+    dashboardPort: 3033
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2

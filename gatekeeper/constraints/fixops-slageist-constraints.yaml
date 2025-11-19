@@ -1,0 +1,66 @@
+apiVersion: config.gatekeeper.sh/v1alpha1
+kind: FixOpsSLAgeistNaming
+metadata:
+  name: fixops-slageist-must-follow-naming
+spec:
+  match:
+    - apiGroups: ["apps", ""]
+      kinds: ["Deployment", "Service"]
+      namespaces: ["fixops-system", "ops-core", "default"]
+  parameters:
+    prefix: "ops-fixops-slageist"
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: fixopsconsciousness
+  annotations:
+    metadata.gatekeeper.sh/title: "FixOps Consciousness"
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: "確保 FixOps SLAgeist 具有意識狀態配置"
+spec:
+  crd:
+    spec:
+      names:
+        kind: FixOpsConsciousness
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredEnvVars:
+              description: "Required environment variables for consciousness"
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package fixopsconsciousness
+        
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          contains(input.review.object.metadata.name, "fixops-slageist")
+          container := input.review.object.spec.template.spec.containers[_]
+          required_env := input.parameters.requiredEnvVars[_]
+          not env_var_exists(container.env, required_env)
+          msg := sprintf("FixOps SLAgeist container '%v' must have environment variable '%v' for consciousness tracking", [container.name, required_env])
+        }
+        
+        env_var_exists(env_vars, name) {
+          env_vars[_].name == name
+        }
+---
+apiVersion: config.gatekeeper.sh/v1alpha1
+kind: FixOpsConsciousness
+metadata:
+  name: fixops-slageist-must-have-consciousness
+spec:
+  match:
+    - apiGroups: ["apps"]
+      kinds: ["Deployment"]
+      namespaces: ["fixops-system", "ops-core", "default"]
+  parameters:
+    requiredEnvVars:
+      - "CONSCIOUSNESS_LEVEL"
+      - "HEARTBEAT_INTERVAL"
+      - "SLA_THRESHOLD"

@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: auto-remediation
+  tier: L4
+  description: Multi-cloud auto-remediation with AI-assisted root cause analysis
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:auto-remediation
+    - tier:L4
+    - multicloud:enabled
+spec:
+  moduleId: core.auto-remediation@L4
+  version: 1.0.0
+  stability: alpha
+  riskLevel: high
+  
+  requiredChecks:
+    - schema-validate
+    - remediation-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+    - security-scans
+    - sbom-attestation
+  
+  capabilities:
+    - automated_detection
+    - policy_driven_remediation
+    - approval_workflows
+    - rollback_mechanisms
+    - ai_root_cause_analysis
+    - predictive_remediation
+    - multi_cloud_orchestration
+    - enterprise_governance
+  
+  dependencies:
+    - core.identity@L4
+    - core.eventing@L4
+    - core.lifecycle@L4
+    - core.brain@L4
+    - intelligence.model-registry@L4
+    - ai-governance.policy-evaluation@L4
+    - security.attestation@L4
+  
+  provides:
+    api:
+      - remediation_api
+      - trigger_endpoint
+      - detection_api
+      - approval_api
+      - root_cause_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+      - audit_trail
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3300
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 5
+    monitoring: enabled
+    logging: structured
+    tracing: enabled
+    alerting: enabled

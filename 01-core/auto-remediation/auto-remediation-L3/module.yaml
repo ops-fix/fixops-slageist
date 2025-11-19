@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: auto-remediation
+  tier: L3
+  description: Enterprise auto-remediation with policy-driven fixes and approval workflows
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:auto-remediation
+    - tier:L3
+    - enterprise:enabled
+spec:
+  moduleId: core.auto-remediation@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - remediation-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+  
+  capabilities:
+    - predefined_fix_scripts
+    - automated_detection
+    - policy_driven_remediation
+    - approval_workflows
+    - rollback_mechanisms
+    - enterprise_governance
+  
+  dependencies:
+    - core.identity@L3
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - ai-governance.policy-evaluation@L3
+  
+  provides:
+    api:
+      - remediation_api
+      - trigger_endpoint
+      - detection_api
+      - approval_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+      - audit_trail
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3300
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: metadata-schemas
+  tier: L2
+  description: Kubernetes-native schema management with versioning and compatibility checks
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:metadata-schemas
+    - tier:L2
+spec:
+  moduleId: core.metadata-schemas@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - multi_format_validation
+    - schema_versioning
+    - compatibility_checking
+    - schema_migration
+    - avro_support
+    - protobuf_support
+  
+  dependencies:
+    - core.eventing@L2
+    - infrastructure.redis@L2
+  
+  provides:
+    api:
+      - schema_api
+      - validate_endpoint
+      - registry_endpoint
+      - compatibility_endpoint
+      - migration_endpoint
+    events:
+      - system.schema.registered
+      - system.schema.validated
+      - system.schema.migrated
+      - system.schema.incompatible
+    
+  deployment:
+    runtime: nodejs
+    port: 3007
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

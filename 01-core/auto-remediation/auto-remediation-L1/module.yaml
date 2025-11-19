@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: auto-remediation
+  tier: L1
+  description: Basic automated remediation with predefined fix scripts
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:auto-remediation
+    - tier:L1
+spec:
+  moduleId: core.auto-remediation@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - remediation-validate
+  
+  capabilities:
+    - predefined_fix_scripts
+    - basic_alerting
+    - manual_trigger
+  
+  dependencies:
+    - core.identity@L1
+    - core.eventing@L1
+  
+  provides:
+    api:
+      - remediation_api
+      - trigger_endpoint
+    
+  deployment:
+    runtime: nodejs
+    port: 3300
+    healthCheck: /health
+    readinessCheck: /ready
