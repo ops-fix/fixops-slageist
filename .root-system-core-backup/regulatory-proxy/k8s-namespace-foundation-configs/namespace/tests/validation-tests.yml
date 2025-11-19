@@ -1,0 +1,398 @@
+# 基礎驗證測試配置
+validation_tests:
+  yaml_syntax_test:
+    name: "YAML Syntax Validation"
+    description: "Validate YAML syntax correctness"
+    type: "syntax"
+    enabled: true
+    timeout: 30
+    configuration:
+      strict_mode: true
+      check_indentation: true
+      validate_anchors: true
+      check_duplicates: true
+      allow_tabs: false
+      max_line_length: 120
+      check_trailing_spaces: true
+    test_cases:
+      - name: "valid_yaml_syntax"
+        description: "Test valid YAML syntax"
+        input: "test-data/valid.yml"
+        expected: "pass"
+        assertions:
+          - type: "syntax_valid"
+          - type: "parseable"
+        
+      - name: "invalid_indentation"
+        description: "Test detection of invalid indentation"
+        input: "test-data/invalid-indent.yml"
+        expected: "fail"
+        error_type: "IndentationError"
+        assertions:
+          - type: "error_contains"
+            message: "indentation"
+        
+      - name: "duplicate_keys"
+        description: "Test detection of duplicate keys"
+        input: "test-data/duplicate-keys.yml"
+        expected: "fail"
+        error_type: "DuplicateKeyError"
+        assertions:
+          - type: "error_contains"
+            message: "duplicate"
+            
+      - name: "invalid_yaml_structure"
+        description: "Test invalid YAML structure"
+        input: "test-data/invalid-structure.yml"
+        expected: "fail"
+        error_type: "SyntaxError"
+        
+      - name: "tab_characters"
+        description: "Test detection of tab characters"
+        input: "test-data/with-tabs.yml"
+        expected: "fail"
+        error_type: "TabCharacterError"
+
+  schema_validation_test:
+    name: "Schema Validation"
+    description: "Validate against predefined JSON schemas"
+    type: "schema"
+    enabled: true
+    timeout: 60
+    configuration:
+      schema_files:
+        - path: "schemas/namespace-schema-v1.json"
+          name: "namespace"
+          version: "v1.0.0"
+        - path: "schemas/pipeline-schema.json"
+          name: "pipeline"
+          version: "v1.0.0"
+        - path: "schemas/config-schema.json"
+          name: "config"
+          version: "v1.0.0"
+        - path: "schemas/deployment-schema.json"
+          name: "deployment"
+          version: "v1.0.0"
+      strict_validation: true
+      allow_additional_properties: false
+      validate_formats: true
+      check_required_fields: true
+    test_cases:
+      - name: "valid_namespace_config"
+        description: "Validate correct namespace configuration"
+        input: "examples/kubernetes-namespace-example.json"
+        schema: "schemas/namespace-schema-v1.json"
+        expected: "pass"
+        assertions:
+          - type: "schema_compliant"
+          - type: "all_required_fields_present"
+        
+      - name: "valid_pipeline_config"
+        description: "Validate correct pipeline configuration"
+        input: "test-data/pipeline.yml"
+        schema: "schemas/pipeline-schema.json"
+        expected: "pass"
+        assertions:
+          - type: "schema_compliant"
+          - type: "valid_stage_definitions"
+        
+      - name: "missing_required_field"
+        description: "Test detection of missing required fields"
+        input: "test-data/incomplete-config.yml"
+        schema: "schemas/config-schema.json"
+        expected: "fail"
+        error_type: "RequiredFieldMissing"
+        assertions:
+          - type: "error_contains"
+            message: "required"
+            
+      - name: "invalid_data_type"
+        description: "Test detection of invalid data types"
+        input: "test-data/wrong-type.yml"
+        schema: "schemas/namespace-schema-v1.json"
+        expected: "fail"
+        error_type: "DataTypeError"
+        assertions:
+          - type: "error_contains"
+            message: "type"
+            
+      - name: "additional_properties_not_allowed"
+        description: "Test detection of extra properties"
+        input: "test-data/extra-fields.yml"
+        schema: "schemas/config-schema.json"
+        expected: "fail"
+        error_type: "AdditionalPropertiesError"
+        
+      - name: "invalid_format"
+        description: "Test detection of invalid format (e.g., date, UUID)"
+        input: "test-data/invalid-format.yml"
+        schema: "schemas/namespace-schema-v1.json"
+        expected: "fail"
+        error_type: "FormatError"
+
+  structure_integrity_test:
+    name: "Structure Integrity Test"
+    description: "Verify structural consistency and integrity"
+    type: "structure"
+    enabled: true
+    timeout: 45
+    configuration:
+      check_references: true
+      validate_paths: true
+      verify_imports: true
+      check_circular_dependencies: true
+      validate_inheritance: true
+      max_depth: 10
+    test_cases:
+      - name: "valid_references"
+        description: "Test valid reference resolution"
+        input: "test-data/with-references.yml"
+        expected: "pass"
+        assertions:
+          - type: "all_references_resolved"
+          - type: "no_circular_references"
+        
+      - name: "broken_reference"
+        description: "Test detection of broken references"
+        input: "test-data/broken-ref.yml"
+        expected: "fail"
+        error_type: "ReferenceError"
+        assertions:
+          - type: "error_contains"
+            message: "reference"
+            
+      - name: "circular_dependency"
+        description: "Test detection of circular dependencies"
+        input: "test-data/circular-dep.yml"
+        expected: "fail"
+        error_type: "CircularDependencyError"
+        
+      - name: "invalid_path"
+        description: "Test detection of invalid file paths"
+        input: "test-data/invalid-path.yml"
+        expected: "fail"
+        error_type: "PathNotFoundError"
+        
+      - name: "deep_nesting"
+        description: "Test handling of deeply nested structures"
+        input: "test-data/deep-nested.yml"
+        expected: "pass"
+        assertions:
+          - type: "max_depth_not_exceeded"
+            value: 10
+
+  naming_convention_test:
+    name: "Naming Convention Validation"
+    description: "Validate naming conventions compliance"
+    type: "convention"
+    enabled: true
+    timeout: 30
+    configuration:
+      patterns:
+        namespace: "^[a-z][a-z0-9-]*$"
+        resource: "^[a-z][a-z0-9-]*$"
+        label_key: "^[a-zA-Z][a-zA-Z0-9._-]*$"
+        label_value: "^[a-zA-Z0-9._-]*$"
+        annotation_key: "^[a-zA-Z][a-zA-Z0-9._/-]*$"
+      max_length:
+        namespace: 63
+        resource: 63
+        label_key: 63
+        label_value: 63
+      reserved_names:
+        - "kube-system"
+        - "kube-public"
+        - "kube-node-lease"
+        - "default"
+    test_cases:
+      - name: "valid_namespace_name"
+        description: "Test valid namespace naming"
+        input: "test-data/valid-names.yml"
+        expected: "pass"
+        assertions:
+          - type: "naming_compliant"
+          - type: "length_within_limits"
+        
+      - name: "invalid_namespace_name"
+        description: "Test detection of invalid namespace names"
+        input: "test-data/invalid-names.yml"
+        expected: "fail"
+        error_type: "NamingConventionError"
+        
+      - name: "reserved_name_usage"
+        description: "Test detection of reserved name usage"
+        input: "test-data/reserved-names.yml"
+        expected: "fail"
+        error_type: "ReservedNameError"
+        
+      - name: "name_too_long"
+        description: "Test detection of names exceeding max length"
+        input: "test-data/long-names.yml"
+        expected: "fail"
+        error_type: "NameLengthError"
+
+  label_annotation_test:
+    name: "Label and Annotation Validation"
+    description: "Validate labels and annotations"
+    type: "metadata"
+    enabled: true
+    timeout: 30
+    configuration:
+      required_labels:
+        - "app.kubernetes.io/name"
+        - "app.kubernetes.io/instance"
+        - "app.kubernetes.io/version"
+        - "app.kubernetes.io/component"
+        - "app.kubernetes.io/part-of"
+        - "app.kubernetes.io/managed-by"
+      recommended_labels:
+        - "environment"
+        - "team"
+        - "cost-center"
+      required_annotations:
+        - "description"
+        - "owner"
+      validate_label_format: true
+      max_labels: 100
+      max_annotations: 100
+    test_cases:
+      - name: "all_required_labels_present"
+        description: "Test presence of all required labels"
+        input: "test-data/complete-labels.yml"
+        expected: "pass"
+        assertions:
+          - type: "has_required_labels"
+          - type: "label_format_valid"
+        
+      - name: "missing_required_labels"
+        description: "Test detection of missing required labels"
+        input: "test-data/missing-labels.yml"
+        expected: "fail"
+        error_type: "MissingLabelError"
+        
+      - name: "invalid_label_format"
+        description: "Test detection of invalid label format"
+        input: "test-data/invalid-label-format.yml"
+        expected: "fail"
+        error_type: "LabelFormatError"
+        
+      - name: "too_many_labels"
+        description: "Test detection of excessive labels"
+        input: "test-data/excessive-labels.yml"
+        expected: "fail"
+        error_type: "LabelCountExceededError"
+
+  kubernetes_resource_test:
+    name: "Kubernetes Resource Validation"
+    description: "Validate Kubernetes resource definitions"
+    type: "kubernetes"
+    enabled: true
+    timeout: 45
+    configuration:
+      api_versions:
+        - "v1"
+        - "apps/v1"
+        - "networking.k8s.io/v1"
+        - "policy/v1"
+      validate_api_version: true
+      validate_kind: true
+      validate_metadata: true
+      validate_spec: true
+      check_deprecated_apis: true
+    test_cases:
+      - name: "valid_namespace_resource"
+        description: "Test valid Namespace resource"
+        input: "00-namespace.yaml"
+        expected: "pass"
+        assertions:
+          - type: "api_version_valid"
+          - type: "kind_valid"
+          - type: "metadata_complete"
+        
+      - name: "valid_resourcequota"
+        description: "Test valid ResourceQuota"
+        input: "10-resourcequota.yaml"
+        expected: "pass"
+        
+      - name: "valid_limitrange"
+        description: "Test valid LimitRange"
+        input: "20-limitrange.yaml"
+        expected: "pass"
+        
+      - name: "valid_networkpolicy"
+        description: "Test valid NetworkPolicy"
+        input: "30-networkpolicy-deny-all.yaml"
+        expected: "pass"
+        
+      - name: "deprecated_api_version"
+        description: "Test detection of deprecated API version"
+        input: "test-data/deprecated-api.yml"
+        expected: "fail"
+        error_type: "DeprecatedAPIError"
+        
+      - name: "invalid_kind"
+        description: "Test detection of invalid kind"
+        input: "test-data/invalid-kind.yml"
+        expected: "fail"
+        error_type: "InvalidKindError"
+
+  security_validation_test:
+    name: "Security Configuration Validation"
+    description: "Validate security-related configurations"
+    type: "security"
+    enabled: true
+    timeout: 60
+    configuration:
+      check_rbac: true
+      validate_security_context: true
+      check_network_policies: true
+      validate_pod_security_standards: true
+      check_secrets_encryption: true
+    test_cases:
+      - name: "valid_rbac_config"
+        description: "Test valid RBAC configuration"
+        input: "test-data/rbac-valid.yml"
+        expected: "pass"
+        
+      - name: "valid_security_context"
+        description: "Test valid security context"
+        input: "test-data/secure-pod.yml"
+        expected: "pass"
+        assertions:
+          - type: "runs_as_non_root"
+          - type: "no_privilege_escalation"
+          - type: "read_only_root_filesystem"
+        
+      - name: "missing_network_policy"
+        description: "Test detection of missing network policy"
+        input: "test-data/no-netpol.yml"
+        expected: "fail"
+        error_type: "MissingNetworkPolicyError"
+        
+      - name: "insecure_pod_config"
+        description: "Test detection of insecure pod configuration"
+        input: "test-data/insecure-pod.yml"
+        expected: "fail"
+        error_type: "InsecureConfigurationError"
+
+# 全域測試設定
+test_configuration:
+  fail_fast: false
+  verbose: true
+  show_full_diff: true
+  color_output: true
+  generate_report: true
+  report_format: ["junit", "html", "json"]
+  
+# 測試資料來源
+data_sources:
+  valid_data: "test-data/valid/"
+  invalid_data: "test-data/invalid/"
+  security_data: "test-data/security/"
+  performance_data: "test-data/performance/"
+  
+# 預期結果資料庫
+expected_results:
+  database: "test-results.db"
+  baseline_version: "v1.0.0"
+  update_baseline: false
