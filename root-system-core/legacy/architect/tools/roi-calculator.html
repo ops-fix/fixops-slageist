@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Architect ROI 計算器 - 立即計算您的投資回報</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .header {
+        text-align: center;
+        color: white;
+        margin-bottom: 40px;
+      }
+
+      .header h1 {
+        font-size: 48px;
+        margin-bottom: 10px;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      .header p {
+        font-size: 20px;
+        opacity: 0.9;
+      }
+
+      .calculator-card {
+        background: white;
+        border-radius: 20px;
+        padding: 40px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        margin-bottom: 30px;
+      }
+
+      .section-title {
+        font-size: 24px;
+        color: #333;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 3px solid #667eea;
+      }
+
+      .input-group {
+        margin-bottom: 25px;
+      }
+
+      .input-group label {
+        display: block;
+        font-size: 16px;
+        font-weight: 600;
+        color: #555;
+        margin-bottom: 8px;
+      }
+
+      .input-group input,
+      .input-group select {
+        width: 100%;
+        padding: 15px;
+        font-size: 16px;
+        border: 2px solid #e0e0e0;
+        border-radius: 10px;
+        transition: all 0.3s;
+      }
+
+      .input-group input:focus,
+      .input-group select:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      }
+
+      .slider-container {
+        margin-top: 10px;
+      }
+
+      .slider {
+        width: 100%;
+        height: 8px;
+        border-radius: 5px;
+        background: #e0e0e0;
+        outline: none;
+        -webkit-appearance: none;
+      }
+
+      .slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #667eea;
+        cursor: pointer;
+      }
+
+      .slider::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #667eea;
+        cursor: pointer;
+      }
+
+      .calculate-btn {
+        width: 100%;
+        padding: 20px;
+        font-size: 20px;
+        font-weight: bold;
+        color: white;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 15px;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-top: 30px;
+      }
+
+      .calculate-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+      }
+
+      .results {
+        display: none;
+        animation: fadeIn 0.5s;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .result-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 40px;
+        border-radius: 20px;
+        margin-bottom: 20px;
+      }
+
+      .big-number {
+        font-size: 72px;
+        font-weight: bold;
+        margin: 20px 0;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      .result-label {
+        font-size: 24px;
+        opacity: 0.9;
+      }
+
+      .comparison-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+      }
+
+      .comparison-table th,
+      .comparison-table td {
+        padding: 15px;
+        text-align: left;
+        border-bottom: 1px solid #e0e0e0;
+      }
+
+      .comparison-table th {
+        background: #f5f5f5;
+        font-weight: 600;
+        color: #333;
+      }
+
+      .savings {
+        color: #10b981;
+        font-weight: bold;
+      }
+
+      .cost {
+        color: #ef4444;
+      }
+
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin: 30px 0;
+      }
+
+      .metric-card {
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        text-align: center;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+
+      .metric-value {
+        font-size: 36px;
+        font-weight: bold;
+        color: #667eea;
+        margin: 10px 0;
+      }
+
+      .metric-label {
+        font-size: 14px;
+        color: #666;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+
+      .cta-section {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+        padding: 40px;
+        border-radius: 20px;
+        text-align: center;
+        margin-top: 30px;
+      }
+
+      .cta-section h2 {
+        font-size: 32px;
+        margin-bottom: 20px;
+      }
+
+      .cta-btn {
+        display: inline-block;
+        padding: 15px 40px;
+        font-size: 18px;
+        font-weight: bold;
+        color: #10b981;
+        background: white;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        text-decoration: none;
+        margin: 10px;
+        transition: all 0.3s;
+      }
+
+      .cta-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      .recommendation-box {
+        background: #f0f9ff;
+        border-left: 5px solid #667eea;
+        padding: 20px;
+        margin: 20px 0;
+        border-radius: 10px;
+      }
+
+      .recommendation-box h3 {
+        color: #667eea;
+        margin-bottom: 10px;
+      }
+
+      @media (max-width: 768px) {
+        .header h1 {
+          font-size: 32px;
+        }
+        .big-number {
+          font-size: 48px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>💰 Architect ROI 計算器</h1>
+        <p>立即計算您能節省多少成本，多快回本</p>
+      </div>
+
+      <div class="calculator-card">
+        <h2 class="section-title">📊 告訴我們您的現況</h2>
+
+        <div class="input-group">
+          <label>集群規模</label>
+          <select id="clusterSize">
+            <option value="small">小型 (10-50 節點)</option>
+            <option value="medium" selected>中型 (50-200 節點)</option>
+            <option value="large">大型 (200-1000 節點)</option>
+            <option value="enterprise">超大型 (1000+ 節點)</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>當前合規工程師人數: <span id="engineersValue">2</span> 人</label>
+          <input type="range" id="engineers" class="slider" min="0" max="10" value="2" step="1" />
+        </div>
+
+        <div class="input-group">
+          <label>年度合規審核費用 (USD): $<span id="auditValue">150000</span></label>
+          <input
+            type="range"
+            id="auditCost"
+            class="slider"
+            min="0"
+            max="500000"
+            value="150000"
+            step="10000"
+          />
+        </div>
+
+        <div class="input-group">
+          <label>每月平均故障停機時間 (小時): <span id="downtimeValue">12</span> 小時</label>
+          <input type="range" id="downtime" class="slider" min="0" max="100" value="12" step="1" />
+        </div>
+
+        <div class="input-group">
+          <label>每小時停機損失 (USD): $<span id="hourlyLossValue">5000</span></label>
+          <input
+            type="range"
+            id="hourlyLoss"
+            class="slider"
+            min="0"
+            max="50000"
+            value="5000"
+            step="500"
+          />
+        </div>
+
+        <div class="input-group">
+          <label>當前安全工具年度訂閱費用 (USD): $<span id="toolCostValue">120000</span></label>
+          <input
+            type="range"
+            id="toolCost"
+            class="slider"
+            min="0"
+            max="300000"
+            value="120000"
+            step="10000"
+          />
+        </div>
+
+        <div class="input-group">
+          <label>行業類型</label>
+          <select id="industry">
+            <option value="fintech">金融科技</option>
+            <option value="healthcare">醫療健康</option>
+            <option value="ecommerce">電子商務</option>
+            <option value="manufacturing">製造業</option>
+            <option value="saas">SaaS 平台</option>
+            <option value="other">其他</option>
+          </select>
+        </div>
+
+        <button class="calculate-btn" onclick="calculateROI()">🚀 立即計算我的投資回報</button>
+      </div>
+
+      <div id="results" class="results">
+        <div class="result-card">
+          <p class="result-label">💰 您每年可以節省</p>
+          <div class="big-number" id="annualSavings">$0</div>
+          <p class="result-label">
+            投資回收期僅需
+            <span id="paybackPeriod" style="font-size: 48px; font-weight: bold">0</span> 天
+          </p>
+        </div>
+
+        <div class="calculator-card">
+          <h2 class="section-title">📊 詳細成本對比</h2>
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>成本項目</th>
+                <th>現況 (年度)</th>
+                <th>使用 Architect</th>
+                <th>節省</th>
+              </tr>
+            </thead>
+            <tbody id="costBreakdown"></tbody>
+            <tfoot>
+              <tr style="font-weight: bold; font-size: 18px">
+                <td>總計</td>
+                <td class="cost" id="totalCurrent">$0</td>
+                <td class="savings" id="totalArchitect">$0</td>
+                <td class="savings" id="totalSavings">$0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="calculator-card">
+          <h2 class="section-title">🎯 關鍵指標</h2>
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <p class="metric-label">投資回報率 (ROI)</p>
+              <div class="metric-value" id="roiPercent">0%</div>
+            </div>
+            <div class="metric-card">
+              <p class="metric-label">3年總節省</p>
+              <div class="metric-value" id="threeYearSavings">$0</div>
+            </div>
+            <div class="metric-card">
+              <p class="metric-label">5年總節省</p>
+              <div class="metric-value" id="fiveYearSavings">$0</div>
+            </div>
+            <div class="metric-card">
+              <p class="metric-label">效率提升</p>
+              <div class="metric-value" id="efficiencyGain">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="recommendation-box" id="recommendation"></div>
+
+        <div class="cta-section">
+          <h2>🎉 準備好開始節省成本了嗎？</h2>
+          <p style="font-size: 18px; margin-bottom: 30px">立即開始 30 天免費試用，無需信用卡</p>
+          <a href="https://architect-platform.io/trial" class="cta-btn">開始免費試用</a>
+          <a href="https://architect-platform.io/demo" class="cta-btn">預約產品演示</a>
+          <a href="mailto:sales@architect-platform.io" class="cta-btn">聯繫銷售團隊</a>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // 更新滑桿顯示值
+      document.getElementById('engineers').oninput = function () {
+        document.getElementById('engineersValue').textContent = this.value;
+      };
+      document.getElementById('auditCost').oninput = function () {
+        document.getElementById('auditValue').textContent = parseInt(this.value).toLocaleString();
+      };
+      document.getElementById('downtime').oninput = function () {
+        document.getElementById('downtimeValue').textContent = this.value;
+      };
+      document.getElementById('hourlyLoss').oninput = function () {
+        document.getElementById('hourlyLossValue').textContent = parseInt(
+          this.value
+        ).toLocaleString();
+      };
+      document.getElementById('toolCost').oninput = function () {
+        document.getElementById('toolCostValue').textContent = parseInt(
+          this.value
+        ).toLocaleString();
+      };
+
+      function calculateROI() {
+        // 獲取輸入值
+        const clusterSize = document.getElementById('clusterSize').value;
+        const engineers = parseInt(document.getElementById('engineers').value);
+        const auditCost = parseInt(document.getElementById('auditCost').value);
+        const downtime = parseInt(document.getElementById('downtime').value);
+        const hourlyLoss = parseInt(document.getElementById('hourlyLoss').value);
+        const toolCost = parseInt(document.getElementById('toolCost').value);
+        const industry = document.getElementById('industry').value;
+
+        // 計算當前成本
+        const engineerCost = engineers * 90000; // 每人年薪 $90K
+        const downtimeLoss = downtime * 12 * hourlyLoss; // 月度停機 * 12 月
+        const operationCost = 200000; // 基礎運維成本
+
+        const totalCurrentCost = engineerCost + auditCost + downtimeLoss + toolCost + operationCost;
+
+        // 根據集群大小選擇 Architect 方案
+        let architectPlan, architectCost;
+        switch (clusterSize) {
+          case 'small':
+            architectPlan = 'L1 基礎版';
+            architectCost = 25000;
+            break;
+          case 'medium':
+            architectPlan = 'L2 專業版';
+            architectCost = 65000;
+            break;
+          case 'large':
+            architectPlan = 'L3 企業版';
+            architectCost = 150000;
+            break;
+          case 'enterprise':
+            architectPlan = 'L4 定制版';
+            architectCost = 250000;
+            break;
+        }
+
+        // 計算使用 Architect 後的成本
+        const newEngineerCost = Math.max(engineers * 0.25, 0.5) * 90000; // 減少 75%
+        const newAuditCost = auditCost * 0.1; // 減少 90%
+        const newDowntimeLoss = downtimeLoss * 0.15; // 減少 85%
+        const newToolCost = toolCost * 0.2; // 減少 80%
+        const newOperationCost = operationCost * 0.4; // 減少 60%
+
+        const totalArchitectCost =
+          architectCost +
+          newEngineerCost +
+          newAuditCost +
+          newDowntimeLoss +
+          newToolCost +
+          newOperationCost;
+
+        // 計算節省
+        const annualSavings = totalCurrentCost - totalArchitectCost;
+        const roi = (annualSavings / architectCost) * 100;
+        const paybackDays = Math.ceil((architectCost / annualSavings) * 365);
+
+        // 顯示結果
+        document.getElementById('annualSavings').textContent =
+          '$' + Math.round(annualSavings).toLocaleString();
+        document.getElementById('paybackPeriod').textContent = paybackDays;
+        document.getElementById('roiPercent').textContent = Math.round(roi) + '%';
+        document.getElementById('threeYearSavings').textContent =
+          '$' + Math.round(annualSavings * 3).toLocaleString();
+        document.getElementById('fiveYearSavings').textContent =
+          '$' + Math.round(annualSavings * 5).toLocaleString();
+        document.getElementById('efficiencyGain').textContent =
+          Math.round((1 - totalArchitectCost / totalCurrentCost) * 100) + '%';
+
+        // 填充對比表
+        const breakdown = [
+          ['合規工程師', engineerCost, newEngineerCost, engineerCost - newEngineerCost],
+          ['審核費用', auditCost, newAuditCost, auditCost - newAuditCost],
+          ['停機損失', downtimeLoss, newDowntimeLoss, downtimeLoss - newDowntimeLoss],
+          ['安全工具', toolCost, newToolCost, toolCost - newToolCost],
+          ['運維成本', operationCost, newOperationCost, operationCost - newOperationCost],
+          ['Architect 訂閱', 0, architectCost, -architectCost],
+        ];
+
+        let tableHTML = '';
+        breakdown.forEach(row => {
+          const savingsClass = row[3] > 0 ? 'savings' : 'cost';
+          const savingsSign = row[3] > 0 ? '⬇️ ' : '⬆️ ';
+          tableHTML += `<tr>
+                    <td>${row[0]}</td>
+                    <td class="cost">$${Math.round(row[1]).toLocaleString()}</td>
+                    <td>$${Math.round(row[2]).toLocaleString()}</td>
+                    <td class="${savingsClass}">${savingsSign}$${Math.abs(Math.round(row[3])).toLocaleString()}</td>
+                </tr>`;
+        });
+        document.getElementById('costBreakdown').innerHTML = tableHTML;
+
+        document.getElementById('totalCurrent').textContent =
+          '$' + Math.round(totalCurrentCost).toLocaleString();
+        document.getElementById('totalArchitect').textContent =
+          '$' + Math.round(totalArchitectCost).toLocaleString();
+        document.getElementById('totalSavings').textContent =
+          '⬇️ $' + Math.round(annualSavings).toLocaleString();
+
+        // 生成建議
+        let recommendation = `
+                <h3>💡 為您推薦: ${architectPlan}</h3>
+                <p><strong>為什麼選擇這個方案：</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">`;
+
+        if (clusterSize === 'medium' || clusterSize === 'large') {
+          recommendation += `<li>✅ 包含四細胞智能架構，實現 <strong>自動化修復</strong></li>`;
+          recommendation += `<li>✅ AI 驅動的優化建議，持續降低成本</li>`;
+        }
+
+        if (industry === 'fintech' || industry === 'healthcare') {
+          recommendation += `<li>✅ 完整的合規支持 (PCI-DSS/HIPAA)，審核時間縮短 <strong>90%</strong></li>`;
+        }
+
+        if (downtimeLoss > 500000) {
+          recommendation += `<li>✅ <strong>&lt;50ms</strong> 自動修復，故障恢復時間減少 <strong>99%</strong></li>`;
+        }
+
+        recommendation += `</ul>
+                <p style="margin-top: 15px;"><strong>預期效果：</strong></p>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>📈 第一年 ROI: <strong>${Math.round(roi)}%</strong></li>
+                    <li>⏰ 投資回收期: <strong>${paybackDays} 天</strong></li>
+                    <li>💰 5年總節省: <strong>$${Math.round(annualSavings * 5).toLocaleString()}</strong></li>
+                </ul>`;
+
+        document.getElementById('recommendation').innerHTML = recommendation;
+
+        // 顯示結果
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    </script>
+  </body>
+</html>
