@@ -1,0 +1,141 @@
+# Metadata Schemas Service L4 Policies - Production Schema Management
+# L4 (Production) policies for HA schema registry and supply chain security
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: metadata-schemas-production-security
+  annotations:
+    policies.kyverno.io/title: Metadata Schemas Production Security
+    policies.kyverno.io/category: Production, Security
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-schema-signing
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Production schemas must be cryptographically signed"
+      pattern:
+        metadata:
+          annotations:
+            "security.ops-core.io/signed": "true"
+            "security.ops-core.io/signature-verified": "true"
+            "security.ops-core.io/signer": "*"
+        data:
+          schema_signature: "*"
+          signature_algorithm: "RSA-PSS|ECDSA"
+
+  - name: require-schema-sbom
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Production schemas must include SBOM information"
+      pattern:
+        metadata:
+          annotations:
+            "sbom.ops-core.io/included": "true"
+            "sbom.ops-core.io/format": "spdx-json|cyclone-dx"
+        data:
+          schema_dependencies: "*"
+          supply_chain_verified: "true"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: metadataschemasproductionsecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: MetadataSchemasProductionSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireSigning:
+              type: boolean
+            allowedSigners:
+              type: array
+              items:
+                type: string
+            requireSBOM:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package metadataschemas.l4.production
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          input.parameters.requireSigning == true
+          
+          # Check for valid schema signing
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          signer := object.get(annotations, "security.ops-core.io/signer", "")
+          
+          signer != ""
+          not signer in input.parameters.allowedSigners
+          
+          msg := sprintf("Schema signer '%v' not in allowed signers: %v", 
+            [signer, input.parameters.allowedSigners])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "metadata-schemas"
+          
+          # Check for high availability configuration
+          replicas := object.get(input.review.object.spec, "replicas", 1)
+          replicas < 2
+          
+          msg := "Metadata schemas service must have at least 2 replicas for production"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          input.parameters.requireSBOM == true
+          
+          # Check for SBOM information
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["sbom.ops-core.io/included"]
+          
+          msg := "Production schema must include SBOM information"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: MetadataSchemasProductionSecurity
+metadata:
+  name: metadata-schemas-production-l4
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requireSigning: true
+    allowedSigners: ["ops-core-ca", "github-actions", "release-automation"]
+    requireSBOM: true

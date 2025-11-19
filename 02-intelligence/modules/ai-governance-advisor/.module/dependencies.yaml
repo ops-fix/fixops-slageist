@@ -1,0 +1,164 @@
+apiVersion: governance.platform/v1
+kind: DependencyDeclaration
+
+module:
+  name: "ai-governance-advisor"
+  version: "1.0.0"
+
+# 模組依賴
+module_dependencies:
+  - name: "01-core/eventing"
+    version: ">=1.0.0"
+    required: true
+    capabilities_used:
+      - "webhook-ingestion:v1"
+      - "event-routing:v1"
+    reason: "Receives events from external systems"
+    fallback: null
+
+  - name: "01-core/identity"
+    version: ">=1.0.0"
+    required: true
+    capabilities_used:
+      - "authentication:v1"
+      - "authorization:v1"
+    reason: "User authentication and access control"
+    fallback: null
+
+  - name: "07-security/supply-chain-service"
+    version: ">=1.0.0"
+    required: false
+    capabilities_used:
+      - "sbom-analysis:v1"
+      - "attestation:v1"
+    reason: "Supply chain data integration"
+    fallback: "local-supply-chain-cache"
+
+# 基礎設施依賴
+infrastructure_dependencies:
+  - type: "database"
+    provider: "postgresql"
+    version: ">=14.0"
+    required: true
+    configuration:
+      min_connections: 10
+      max_connections: 100
+      storage: "50Gi"
+    alternatives:
+      - provider: "mysql"
+        version: ">=8.0"
+
+  - type: "vector-database"
+    provider: "qdrant"
+    version: ">=1.7.0"
+    required: true
+    configuration:
+      collection_size: "100GB"
+      replicas: 3
+    alternatives:
+      - provider: "milvus"
+        version: ">=2.3.0"
+      - provider: "pgvector"
+        version: ">=0.5.0"
+
+  - type: "message-bus"
+    provider: "nats"
+    version: ">=2.9"
+    required: true
+    configuration:
+      jetstream: true
+      replicas: 3
+    alternatives:
+      - provider: "kafka"
+        version: ">=3.0"
+
+  - type: "cache"
+    provider: "redis"
+    version: ">=7.0"
+    required: false
+    configuration:
+      max_memory: "2Gi"
+      eviction_policy: "allkeys-lru"
+    alternatives:
+      - provider: "memcached"
+        version: ">=1.6"
+
+  - type: "object-storage"
+    provider: "minio"
+    version: ">=2023"
+    required: false
+    configuration:
+      bucket: "ai-advisor-data"
+      storage: "100Gi"
+    alternatives:
+      - provider: "s3"
+      - provider: "gcs"
+
+# 外部服務依賴
+external_dependencies:
+  - name: "openai-api"
+    endpoint: "https://api.openai.com/v1"
+    required: false
+    authentication:
+      type: "bearer-token"
+      secret_ref: "openai-api-key"
+    rate_limits:
+      requests_per_minute: 60
+      tokens_per_minute: 90000
+    fallback:
+      type: "local-llm"
+      endpoint: "http://ollama:11434"
+    reason: "LLM for decision generation"
+
+  - name: "github-api"
+    endpoint: "https://api.github.com"
+    required: false
+    authentication:
+      type: "oauth-app"
+      secret_ref: "github-app-credentials"
+    rate_limits:
+      requests_per_hour: 5000
+    reason: "GitHub integration for PR/Issue analysis"
+
+# 依賴健康檢查
+health_checks:
+  - dependency: "postgresql"
+    check_type: "tcp"
+    endpoint: "${DATABASE_HOST}:5432"
+    interval: "30s"
+    timeout: "5s"
+    retries: 3
+
+  - dependency: "qdrant"
+    check_type: "http"
+    endpoint: "${VECTOR_DB_URL}/health"
+    interval: "30s"
+    timeout: "5s"
+
+  - dependency: "nats"
+    check_type: "tcp"
+    endpoint: "${NATS_URL}"
+    interval: "30s"
+    timeout: "5s"
+
+# 啟動順序
+startup_order:
+  - stage: 1
+    dependencies:
+      - "postgresql"
+      - "qdrant"
+      - "nats"
+    wait_for: "healthy"
+    timeout: "5m"
+
+  - stage: 2
+    dependencies:
+      - "01-core/identity"
+      - "01-core/eventing"
+    wait_for: "ready"
+    timeout: "2m"
+
+  - stage: 3
+    services:
+      - "ai-advisor-api"
+    start_after: "stage-2"

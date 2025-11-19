@@ -1,0 +1,195 @@
+# Metadata Schemas Service L5 Policies - Autonomous Schema Evolution
+# L5 (Autonomous) policies for self-evolving schema governance
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: metadata-schemas-autonomous-governance
+  annotations:
+    policies.kyverno.io/title: Metadata Schemas Autonomous Governance
+    policies.kyverno.io/category: Autonomous, Schema Evolution
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-autonomous-schema-evolution
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "metadata-schemas"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Metadata schemas service must support autonomous evolution"
+      pattern:
+        spec:
+          template:
+            metadata:
+              annotations:
+                "autonomous.ops-core.io/schema-evolution": "enabled"
+                "autonomous.ops-core.io/ai-validation": "true"
+                "autonomous.ops-core.io/predictive-compatibility": "enabled"
+            spec:
+              containers:
+              - name: metadata-schemas
+                env:
+                - name: AUTONOMOUS_SCHEMA_VALIDATION
+                  value: "true"
+                - name: AI_POWERED_EVOLUTION
+                  value: "enabled"
+                - name: PREDICTIVE_BREAKING_CHANGES
+                  value: "true"
+                - name: SELF_HEALING_SCHEMAS
+                  value: "enabled"
+
+  - name: require-schema-provenance-tracking
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Autonomous schemas must have complete provenance tracking"
+      pattern:
+        metadata:
+          annotations:
+            "provenance.slsa.dev/schema-evolution": "tracked"
+            "provenance.slsa.dev/ai-generated": "*"
+            "provenance.slsa.dev/validation-chain": "complete"
+        data:
+          autonomous_evolution: "enabled"
+          provenance_chain: "complete"
+          ai_validation_history: "*"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: metadataschemasautonomoussecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: MetadataSchemasAutonomousSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireAIValidation:
+              type: boolean
+            maxEvolutionRate:
+              type: string
+            requireSelfHealing:
+              type: boolean
+            minValidationConfidence:
+              type: number
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package metadataschemas.l5.autonomous
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "metadata-schemas"
+          input.parameters.requireAIValidation == true
+          
+          # Check for AI-powered schema validation
+          containers := input.review.object.spec.template.spec.containers
+          schemas_container := containers[_]
+          schemas_container.name == "metadata-schemas"
+          
+          env_vars := object.get(schemas_container, "env", [])
+          not any_ai_validation_env(env_vars)
+          
+          msg := "Metadata schemas service must have AI validation for autonomous operation"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          input.parameters.requireSelfHealing == true
+          
+          # Check for self-healing capabilities
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["autonomous.ops-core.io/self-healing"]
+          
+          msg := "Schema must support autonomous self-healing capabilities"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          
+          # Check AI validation confidence
+          data := input.review.object.data
+          confidence := to_number(object.get(data, "ai_validation_confidence", "0"))
+          min_confidence := input.parameters.minValidationConfidence
+          
+          confidence < min_confidence
+          msg := sprintf("Schema AI validation confidence %v below minimum %v", 
+            [confidence, min_confidence])
+        }
+
+        any_ai_validation_env(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "AI_POWERED_EVOLUTION"
+          env_var.value == "enabled"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: MetadataSchemasAutonomousSecurity
+metadata:
+  name: metadata-schemas-autonomous-l5
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requireAIValidation: true
+    maxEvolutionRate: "3%/day"
+    requireSelfHealing: true
+    minValidationConfidence: 0.9
+
+---
+# Autonomous Schema Quality Assurance
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: schema-autonomous-quality
+spec:
+  validationFailureAction: enforce
+  rules:
+  - name: require-autonomous-quality-metrics
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Autonomous schema must include quality metrics"
+      pattern:
+        metadata:
+          annotations:
+            "quality.ops-core.io/autonomous-score": "*"
+            "quality.ops-core.io/evolution-safety": "*"
+        data:
+          quality_score: "*"
+          evolution_safety_rating: "*"
+          autonomous_validation_passed: "true"
