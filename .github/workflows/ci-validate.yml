@@ -1,0 +1,56 @@
+name: Namespace CI - validate kustomize & yamllint
+
+on:
+  push:
+    paths:
+      - 'regulatory-agency-proxy/k8s-namespace-foundation-configs/namespace/**'
+  pull_request:
+    paths:
+      - 'regulatory-agency-proxy/k8s-namespace-foundation-configs/namespace/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ensure Python & pip
+        run: |
+          python3 --version || sudo apt-get update && sudo apt-get install -y python3 python3-pip
+
+      - name: Install yamllint
+        run: |
+          python3 -m pip install --upgrade pip
+          pip3 install yamllint
+
+      - name: Install kubeval
+        run: |
+          KUBEVAL_VERSION="0.16.1"
+          wget -q "https://github.com/instrumenta/kubeval/releases/download/v${KUBEVAL_VERSION}/kubeval-linux-amd64.tar.gz"
+          tar xf kubeval-linux-amd64.tar.gz
+          sudo mv kubeval /usr/local/bin/
+          rm -f kubeval-linux-amd64.tar.gz
+          kubeval --version
+
+      - name: Install kustomize
+        run: |
+          set -e
+          VERSION="4.5.7"
+          curl -sLo kustomize.tar.gz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v${VERSION}/kustomize_v${VERSION}_linux_amd64.tar.gz"
+          tar -xzf kustomize.tar.gz
+          sudo mv kustomize /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Make ci-validate.sh executable
+        run: |
+          chmod +x regulatory-agency-proxy/k8s-namespace-foundation-configs/namespace/ci-validate.sh
+          ls -l regulatory-agency-proxy/k8s-namespace-foundation-configs/namespace/ci-validate.sh
+
+      - name: Run validation script
+        working-directory: regulatory-agency-proxy/k8s-namespace-foundation-configs/namespace
+        run: |
+          ./ci-validate.sh
