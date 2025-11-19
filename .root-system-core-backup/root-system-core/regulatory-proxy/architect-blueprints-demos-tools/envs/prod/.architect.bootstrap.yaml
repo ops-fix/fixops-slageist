@@ -1,0 +1,63 @@
+# Bootstrap Configuration
+# 初始化順序與依賴
+
+apiVersion: architect.gov.dev/v1alpha1
+kind: BootstrapConfig
+metadata:
+  name: prod-bootstrap
+  namespace: architect-system
+spec:
+  # 初始化順序
+  initializationOrder:
+    - level: 1
+      name: bootstrap
+      script: L1-10-bootstrap.sh
+      dependencies: []
+    - level: 2
+      name: network
+      script: L2-20-network.sh
+      dependencies: ['bootstrap']
+    - level: 3
+      name: secrets
+      script: L3-30-secrets.sh
+      dependencies: ['network']
+    - level: 4
+      name: policy-sync
+      script: L4-40-policy-sync.sh
+      dependencies: ['secrets']
+    - level: 5
+      name: gitops-bind
+      script: L5-50-gitops-bind.sh
+      dependencies: ['policy-sync']
+    - level: 6
+      name: observability
+      script: L6-60-observability.sh
+      dependencies: ['gitops-bind']
+    - level: 7
+      name: self-healing
+      script: L7-70-self-healing.sh
+      dependencies: ['observability']
+    - level: 8
+      name: supply-chain
+      script: L8-80-supply-chain.sh
+      dependencies: ['self-healing']
+    - level: 9
+      name: compliance
+      script: L9-90-compliance.sh
+      dependencies: ['supply-chain']
+    - level: 10
+      name: tenant
+      script: L10-100-tenant.sh
+      dependencies: ['compliance']
+
+  # 依賴驗證
+  dependencyValidation:
+    enabled: true
+    failOnMissing: true
+    timeout: 300s
+
+  # 重試策略
+  retryPolicy:
+    maxRetries: 3
+    backoff: exponential
+    initialDelay: 5s

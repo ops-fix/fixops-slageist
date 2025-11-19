@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: memory
+  tier: L3
+  description: Enterprise state management with policy-driven persistence, audit trails, and compliance
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:memory
+    - tier:L3
+spec:
+  moduleId: core.memory@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - memory-validate
+    - contract-tests
+    - e2e-tests
+    - policy-scan
+
+  capabilities:
+    - enterprise_state_management
+    - policy_driven_persistence
+    - audit_trails
+    - compliance_tracking
+    - data_governance
+    - encryption_at_rest
+    - access_control
+
+  dependencies:
+    - core.eventing@L3
+    - infrastructure.redis@L3
+    - ai-governance.policy-evaluation@L3
+    - security.encryption@L3
+
+  provides:
+    api:
+      - memory_api
+      - cache_endpoint
+      - state_endpoint
+      - storage_endpoint
+      - session_endpoint
+      - invalidation_endpoint
+      - policy_endpoint
+      - audit_endpoint
+    events:
+      - system.memory.stored
+      - system.memory.retrieved
+      - system.memory.expired
+      - system.memory.invalidated
+      - system.memory.replicated
+      - system.memory.policy_violated
+      - system.memory.audited
+
+  deployment:
+    runtime: nodejs
+    port: 3012
+    replicas: 3
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 1Gi
+        cpu: 1000m
