@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: runtime-images
+  tier: L2
+  description: Kubernetes-optimized runtime images
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:platform
+    - component:runtime-images
+    - tier:L2
+spec:
+  moduleId: platform.runtime-images@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - container_images
+      - runtime_environments
+      - image_optimization
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3042
+    healthCheck: /health
+    readinessCheck: /ready
