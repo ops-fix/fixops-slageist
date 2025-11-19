@@ -1,0 +1,176 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: slamonitors.fixops.io
+  annotations:
+    description: "FixOpsSLAgeist SLA Monitor - AI-powered SLA tracking"
+spec:
+  group: fixops.io
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: ["target", "threshold", "window"]
+              properties:
+                target:
+                  type: object
+                  description: "Target to monitor"
+                  required: ["type", "selector"]
+                  properties:
+                    type:
+                      type: string
+                      enum: ["deployment", "service", "pod", "custom"]
+                    selector:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    namespace:
+                      type: string
+                      default: "default"
+
+                threshold:
+                  type: object
+                  description: "SLA threshold configuration"
+                  required: ["metric", "value", "comparison"]
+                  properties:
+                    metric:
+                      type: string
+                      enum: ["availability", "latency", "errorRate", "cpu", "memory", "custom"]
+                    value:
+                      type: number
+                      description: "Threshold value (e.g., 99.9 for 99.9% availability)"
+                    comparison:
+                      type: string
+                      enum: ["greaterThan", "lessThan", "equals"]
+                      default: "greaterThan"
+                    unit:
+                      type: string
+                      description: "Unit of measurement (ms, percent, count, etc.)"
+
+                window:
+                  type: string
+                  description: "Time window for SLA calculation (5m, 1h, 24h, 7d, 30d)"
+                  pattern: '^[0-9]+[smhd]$'
+
+                aiAnalysis:
+                  type: object
+                  description: "AI-powered analysis configuration"
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: true
+                    model:
+                      type: string
+                      enum: ["gpt-4", "gpt-3.5-turbo", "claude-3-sonnet"]
+                      default: "gpt-4"
+                    autoRemediation:
+                      type: boolean
+                      default: false
+                      description: "Enable automatic remediation"
+                    remediationApproval:
+                      type: string
+                      enum: ["automatic", "manual", "notify"]
+                      default: "manual"
+
+                alerting:
+                  type: object
+                  properties:
+                    channels:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                            enum: ["slack", "email", "pagerduty", "webhook"]
+                          config:
+                            type: object
+                            additionalProperties: true
+                    severity:
+                      type: string
+                      enum: ["P1", "P2", "P3", "P4"]
+                      default: "P2"
+
+            status:
+              type: object
+              properties:
+                currentValue:
+                  type: number
+                  description: "Current metric value"
+                compliance:
+                  type: boolean
+                  description: "Whether currently meeting SLA"
+                complianceRate:
+                  type: number
+                  description: "SLA compliance percentage"
+                lastBreach:
+                  type: string
+                  format: date-time
+                breachCount:
+                  type: integer
+                  description: "Number of breaches in current window"
+                aiInsights:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      timestamp:
+                        type: string
+                        format: date-time
+                      analysis:
+                        type: string
+                      recommendation:
+                        type: string
+                      confidence:
+                        type: number
+                        minimum: 0
+                        maximum: 100
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Target
+          type: string
+          jsonPath: .spec.target.type
+        - name: Metric
+          type: string
+          jsonPath: .spec.threshold.metric
+        - name: Threshold
+          type: number
+          jsonPath: .spec.threshold.value
+        - name: Current
+          type: number
+          jsonPath: .status.currentValue
+        - name: Compliant
+          type: boolean
+          jsonPath: .status.compliance
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+  scope: Namespaced
+  names:
+    plural: slamonitors
+    singular: slamonitor
+    kind: SLAMonitor
+    shortNames:
+      - slam
+      - sla

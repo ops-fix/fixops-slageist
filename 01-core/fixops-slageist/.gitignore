@@ -1,0 +1,50 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+02-evidence/logs/*
+*.log
+
+# Temporary files
+.tmp
+/tmp
+*.swp
+*.swo
+*~
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.code-workspace
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Node (if using)
+node_modules/
+package-lock.json
+
+# Python (if using)
+__pycache__/
+*.py[cod]
+venv/
+
+# Test coverage
+coverage/
+.coverage
+
+# Keep these files
+!.github/
+!.gitkeep
+
+# 保留所有重要的 YAML 和配置文件
+!01-core/**
+!02-engines/**
+!04-dashboards/**
+!config.yaml
+!README.md
