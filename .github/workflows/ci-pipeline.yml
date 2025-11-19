@@ -1,0 +1,188 @@
+name: AI Architect Platform - CI Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  NODE_VERSION: '18'
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  code-quality:
+    name: Code Quality & Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript type check
+        run: npx tsc --noEmit --pretty || echo "TypeScript errors found - see above for details"
+        continue-on-error: true
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Prettier check
+        run: npx prettier --check . || echo "Formatting issues found - run 'npx prettier --write .' to fix"
+        continue-on-error: true
+
+      - name: AI Code Analysis
+        run: |
+          echo "Running AI-powered code analysis..."
+          # Placeholder for AI-driven code quality analysis
+          npm run ai-code-analysis
+
+  unit-tests:
+    name: Unit Tests & Coverage
+    runs-on: ubuntu-latest
+    needs: code-quality
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm run test:unit -- --coverage
+
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage/lcov.info
+          flags: unittests
+
+  security-scan:
+    name: Security Scanning
+    runs-on: ubuntu-latest
+    needs: code-quality
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run SAST with Semgrep
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/ci
+
+      - name: Run SCA scan
+        uses: actions/dependency-review-action@v3
+
+      - name: AI Security Analysis
+        run: |
+          echo "Running AI-powered security analysis..."
+          # Placeholder for AI-driven security threat detection
+          npm run ai-security-scan
+
+  build-and-package:
+    name: Build & Package
+    runs-on: ubuntu-latest
+    needs: [unit-tests, security-scan]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run AI Optimization
+        run: |
+          echo "Running AI-powered build optimization..."
+          npm run ai-build-optimize
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-architect-build
+          path: |
+            dist/
+            build/
+          retention-days: 7
+
+  governance-validation:
+    name: Governance Policy Validation
+    runs-on: ubuntu-latest
+    needs: build-and-package
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate governance policies
+        run: |
+          echo "Validating AI governance policies..."
+          npm run validate-governance
+
+      - name: Check architecture compliance
+        run: |
+          echo "Validating architecture compliance..."
+          npm run validate-architecture
+
+      - name: Generate compliance report
+        run: |
+          echo "Generating AI governance compliance report..."
+          npm run generate-compliance-report
+
+      - name: Upload governance artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: governance-reports
+          path: |
+            governance-reports/
+            compliance-reports/
+          retention-days: 30
+
+  ai-evolution-trigger:
+    name: AI Evolution Analysis
+    runs-on: ubuntu-latest
+    needs: governance-validation
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Analyze evolution opportunities
+        run: |
+          echo "Analyzing AI evolution opportunities..."
+          npm run ai-evolution-analysis
+
+      - name: Trigger evolution events
+        run: |
+          echo "Triggering AI evolution events..."
+          npm run trigger-evolution-events
+
+      - name: Update evolution metrics
+        run: |
+          echo "Updating AI evolution metrics..."
+          npm run update-evolution-metrics

@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-l2-baseline
+  labels:
+    namespace.io/team: platform-governance
+    namespace.io/domain: platform-baseline
+    namespace.io/environment: production
+    namespace.io/lifecycle: active
+    baseline.level: L2
+    baseline.version: v2.0.0
+    governance.io/platform: "true"
+    governance.io/layer: "L2"
+  annotations:
+    baseline.io/description: "L2 Platform Baseline - Platform Governance Services"
+    contact: "platform-ops@example.com"
+    lifecycle.state: "active"
+    lifecycle.review-date: "2026-12-31"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-platform-baseline
+  labels:
+    namespace.io/team: ai-platform
+    namespace.io/domain: ai-platform-services
+    namespace.io/environment: production
+    namespace.io/lifecycle: active
+    baseline.level: L2
+    baseline.version: v2.0.0
+    governance.io/platform: "true"
+    governance.io/layer: "L2"
+  annotations:
+    baseline.io/description: "L2 Platform Baseline - AI Platform Services"
+    contact: "ai-platform@example.com"
+    lifecycle.state: "active"
+    lifecycle.review-date: "2026-12-31"
