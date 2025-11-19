@@ -1,0 +1,529 @@
+---
+kind: RBACRoleMap
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-rbac-roles
+  namespace: architect-system
+  version: '1.0.0'
+  created_at: '2025-11-02T00:00:00Z'
+
+spec:
+  description: '企業級 AI 治理平台 RBAC 角色與權限定義 - 零信任授權模型'
+
+  authorization_model:
+    type: 'RBAC + ABAC Hybrid'
+    enforcement_point: 'API Gateway + OPA'
+    default_policy: 'deny_all'
+    principle: 'least_privilege'
+
+  roles:
+    # Tier 1: 架構者層級
+    - name: 'enterprise_architect'
+      display_name: '企業架構師'
+      tier: 1
+      description: '最高權限角色 - 完整治理平台配置與策略管理'
+      scope: 'cluster'
+      permissions:
+        - resource: 'governance'
+          verbs: ['*']
+          scope: '*'
+        - resource: 'policy'
+          verbs: ['create', 'read', 'update', 'delete', 'publish']
+          scope: '*'
+        - resource: 'gate'
+          verbs: ['*']
+          scope: '*'
+        - resource: 'module'
+          verbs: ['register', 'unregister', 'update', 'activate', 'deactivate']
+          scope: '*'
+        - resource: 'provenance'
+          verbs: ['read', 'query', 'export']
+          scope: '*'
+        - resource: 'fitness'
+          verbs: ['read', 'configure', 'override']
+          scope: '*'
+        - resource: 'risk'
+          verbs: ['read', 'configure', 'override']
+          scope: '*'
+        - resource: 'compliance'
+          verbs: ['read', 'configure', 'audit', 'export']
+          scope: '*'
+        - resource: 'tenant'
+          verbs: ['create', 'read', 'update', 'delete']
+          scope: '*'
+      constraints:
+        require_mfa: true
+        require_approval_for:
+          - 'policy:delete:prod'
+          - 'governance:config:prod'
+          - 'tenant:delete:*'
+        audit_level: 'detailed'
+        session_timeout: '4h'
+      conditions:
+        - type: 'time_based'
+          allowed_hours: 'business_hours' # 08:00-20:00 UTC
+        - type: 'ip_whitelist'
+          cidrs: ['10.0.0.0/8', '172.16.0.0/12']
+
+    - name: 'security_architect'
+      display_name: '安全架構師'
+      tier: 1
+      description: '安全策略與威脅模型管理'
+      scope: 'cluster'
+      permissions:
+        - resource: 'policy'
+          verbs: ['create', 'read', 'update', 'publish']
+          scope: 'security,compliance'
+        - resource: 'gate'
+          verbs: ['read', 'configure']
+          scope: 'security-gate,supply-chain-gate'
+        - resource: 'provenance'
+          verbs: ['read', 'query', 'export', 'verify']
+          scope: '*'
+        - resource: 'compliance'
+          verbs: ['read', 'audit', 'export', 'configure']
+          scope: '*'
+        - resource: 'threat_model'
+          verbs: ['*']
+          scope: '*'
+        - resource: 'vulnerability'
+          verbs: ['read', 'remediate', 'suppress']
+          scope: '*'
+      constraints:
+        require_mfa: true
+        audit_level: 'detailed'
+
+    # Tier 2: 平台工程師層級
+    - name: 'platform_engineer'
+      display_name: '平台工程師'
+      tier: 2
+      description: '執行治理流程與觀測平台狀態'
+      scope: 'namespace'
+      permissions:
+        - resource: 'gate'
+          verbs: ['execute', 'read', 'status']
+          scope: '*'
+        - resource: 'policy'
+          verbs: ['evaluate', 'read']
+          scope: '*'
+        - resource: 'provenance'
+          verbs: ['read', 'query']
+          scope: 'tenant_scoped'
+        - resource: 'fitness'
+          verbs: ['read', 'status']
+          scope: '*'
+        - resource: 'observability'
+          verbs: ['read', 'query', 'dashboard']
+          scope: '*'
+        - resource: 'module'
+          verbs: ['read', 'status']
+          scope: '*'
+        - resource: 'deployment'
+          verbs: ['create', 'read', 'update']
+          scope: 'non_prod'
+      constraints:
+        require_mfa: false
+        audit_level: 'standard'
+        session_timeout: '8h'
+
+    - name: 'sre_engineer'
+      display_name: 'SRE 工程師'
+      tier: 2
+      description: '可靠性工程與自我修復管理'
+      scope: 'namespace'
+      permissions:
+        - resource: 'fitness'
+          verbs: ['read', 'configure', 'trigger_healing']
+          scope: '*'
+        - resource: 'observability'
+          verbs: ['*']
+          scope: '*'
+        - resource: 'gate'
+          verbs: ['read', 'execute', 'bypass']
+          scope: 'performance-gate'
+        - resource: 'healing'
+          verbs: ['read', 'trigger', 'rollback']
+          scope: '*'
+        - resource: 'shadow_environment'
+          verbs: ['read', 'simulate']
+          scope: '*'
+      constraints:
+        require_mfa: true
+        audit_level: 'detailed'
+
+    # Tier 3: 審計與合規層級
+    - name: 'compliance_officer'
+      display_name: '合規官'
+      tier: 3
+      description: '合規審計與證據收集'
+      scope: 'cluster'
+      permissions:
+        - resource: 'compliance'
+          verbs: ['read', 'audit', 'export', 'report']
+          scope: '*'
+        - resource: 'provenance'
+          verbs: ['read', 'query', 'export', 'verify']
+          scope: '*'
+        - resource: 'audit_log'
+          verbs: ['read', 'query', 'export']
+          scope: '*'
+        - resource: 'policy'
+          verbs: ['read', 'audit']
+          scope: '*'
+        - resource: 'gate'
+          verbs: ['read', 'audit']
+          scope: '*'
+      constraints:
+        require_mfa: true
+        audit_level: 'detailed'
+        read_only: true
+
+    - name: 'security_auditor'
+      display_name: '安全審計員'
+      tier: 3
+      description: '安全審計與威脅分析'
+      scope: 'cluster'
+      permissions:
+        - resource: 'provenance'
+          verbs: ['read', 'query', 'export', 'verify']
+          scope: '*'
+        - resource: 'audit_log'
+          verbs: ['read', 'query', 'export']
+          scope: 'security,access'
+        - resource: 'vulnerability'
+          verbs: ['read', 'export']
+          scope: '*'
+        - resource: 'threat_model'
+          verbs: ['read', 'export']
+          scope: '*'
+        - resource: 'policy'
+          verbs: ['read', 'audit']
+          scope: 'security,compliance'
+      constraints:
+        require_mfa: true
+        audit_level: 'detailed'
+        read_only: true
+
+    # Tier 4: 開發與唯讀層級
+    - name: 'developer'
+      display_name: '應用開發者'
+      tier: 4
+      description: '應用部署與基本觀測'
+      scope: 'namespace'
+      permissions:
+        - resource: 'gate'
+          verbs: ['execute']
+          scope: 'tenant_scoped'
+        - resource: 'policy'
+          verbs: ['evaluate']
+          scope: 'tenant_scoped'
+        - resource: 'observability'
+          verbs: ['read', 'query']
+          scope: 'tenant_scoped'
+        - resource: 'deployment'
+          verbs: ['create', 'read', 'update', 'delete']
+          scope: 'dev,staging'
+      constraints:
+        require_mfa: false
+        audit_level: 'standard'
+        tenant_isolation: true
+
+    - name: 'readonly_observer'
+      display_name: '唯讀觀測者'
+      tier: 4
+      description: '僅觀測與監控'
+      scope: 'namespace'
+      permissions:
+        - resource: '*'
+          verbs: ['read']
+          scope: 'tenant_scoped'
+      constraints:
+        require_mfa: false
+        audit_level: 'minimal'
+        read_only: true
+
+  service_accounts:
+    - name: 'gate-executor'
+      description: 'Gate 執行引擎服務帳號'
+      permissions:
+        - resource: 'gate'
+          verbs: ['execute', 'read', 'status']
+        - resource: 'policy'
+          verbs: ['evaluate']
+        - resource: 'provenance'
+          verbs: ['create', 'read']
+      constraints:
+        use_workload_identity: true
+        namespace_scoped: true
+
+    - name: 'healing-engine'
+      description: '自我修復引擎服務帳號'
+      permissions:
+        - resource: 'fitness'
+          verbs: ['read', 'update']
+        - resource: 'healing'
+          verbs: ['execute', 'rollback']
+        - resource: 'shadow_environment'
+          verbs: ['create', 'delete', 'simulate']
+      constraints:
+        use_workload_identity: true
+
+    - name: 'provenance-recorder'
+      description: '證據鏈記錄器服務帳號'
+      permissions:
+        - resource: 'provenance'
+          verbs: ['create', 'read']
+        - resource: 'attestation'
+          verbs: ['sign', 'verify']
+      constraints:
+        use_workload_identity: true
+        require_hardware_key: true
+
+  permission_definitions:
+    # Governance Resources
+    - resource: 'governance'
+      description: '治理配置管理'
+      verbs:
+        - name: '*'
+          description: '所有操作'
+        - name: 'read'
+          description: '讀取配置'
+        - name: 'update'
+          description: '更新配置'
+        - name: 'config'
+          description: '修改治理策略'
+
+    # Policy Resources
+    - resource: 'policy'
+      description: '策略管理'
+      verbs:
+        - name: 'create'
+          description: '創建新策略'
+        - name: 'read'
+          description: '讀取策略'
+        - name: 'update'
+          description: '更新策略'
+        - name: 'delete'
+          description: '刪除策略'
+        - name: 'publish'
+          description: '發布策略到生產環境'
+        - name: 'evaluate'
+          description: '執行策略評估'
+        - name: 'audit'
+          description: '審計策略合規性'
+
+    # Gate Resources
+    - resource: 'gate'
+      description: 'Gate 執行管理'
+      verbs:
+        - name: 'execute'
+          description: '執行 Gate 決策'
+        - name: 'read'
+          description: '讀取 Gate 配置'
+        - name: 'configure'
+          description: '配置 Gate 策略'
+        - name: 'bypass'
+          description: '緊急繞過 Gate（需審批）'
+        - name: 'audit'
+          description: '審計 Gate 執行歷史'
+
+    # Provenance Resources
+    - resource: 'provenance'
+      description: '證據鏈與追溯'
+      verbs:
+        - name: 'create'
+          description: '創建證據記錄'
+        - name: 'read'
+          description: '讀取證據'
+        - name: 'query'
+          description: '查詢證據鏈'
+        - name: 'export'
+          description: '導出審計證據'
+        - name: 'verify'
+          description: '驗證簽名與完整性'
+
+  multi_tenancy:
+    enabled: true
+    isolation_model: 'namespace + RBAC'
+    tenant_identification: 'jwt.tenant_id'
+
+    tenant_roles:
+      - name: 'tenant_admin'
+        description: '租戶管理員'
+        scope: 'tenant'
+        inherits_from: 'platform_engineer'
+        additional_permissions:
+          - resource: 'tenant_config'
+            verbs: ['read', 'update']
+          - resource: 'tenant_users'
+            verbs: ['create', 'read', 'update', 'delete']
+
+      - name: 'tenant_user'
+        description: '租戶一般用戶'
+        scope: 'tenant'
+        inherits_from: 'developer'
+        constraints:
+          tenant_isolation: true
+
+    cross_tenant_access:
+      enabled: false
+      exceptions:
+        - role: 'enterprise_architect'
+          reason: 'Platform-wide governance'
+        - role: 'security_auditor'
+          reason: 'Security audit across tenants'
+        - role: 'compliance_officer'
+          reason: 'Compliance audit'
+
+  abac_attributes:
+    - name: 'environment'
+      source: 'resource.labels.environment'
+      values: ['prod', 'staging', 'dev']
+      enforcement: 'required'
+
+    - name: 'sensitivity_level'
+      source: 'resource.labels.sensitivity'
+      values: ['public', 'internal', 'confidential', 'restricted']
+      enforcement: 'required'
+      policies:
+        - condition: "sensitivity == 'restricted'"
+          requires: 'tier <= 2 AND mfa == true'
+
+    - name: 'data_classification'
+      source: 'resource.annotations.data_classification'
+      values: ['public', 'pii', 'phi', 'pci']
+      policies:
+        - condition: "data_classification IN ['pii', 'phi', 'pci']"
+          requires: 'compliance_training_completed == true'
+
+  delegation_rules:
+    - from_role: 'enterprise_architect'
+      to_role: 'platform_engineer'
+      permissions: ['gate:execute:*', 'policy:evaluate:*']
+      conditions:
+        - "environment != 'prod'"
+      duration: '24h'
+      require_approval: true
+
+    - from_role: 'security_architect'
+      to_role: 'sre_engineer'
+      permissions: ['gate:bypass:performance-gate']
+      conditions:
+        - "incident_severity >= 'P1'"
+      duration: '1h'
+      require_approval: false
+      audit_level: 'critical'
+
+  emergency_access:
+    enabled: true
+    break_glass_accounts:
+      - name: 'emergency_admin'
+        description: '緊急管理帳號'
+        permissions: ['*']
+        activation:
+          require_approval: true
+          approvers_count: 2
+          approval_timeout: '15m'
+        session:
+          max_duration: '1h'
+          require_reason: true
+          audit_level: 'critical'
+          notification:
+            - 'security_team@enterprise.com'
+            - 'ciso@enterprise.com'
+
+  approval_workflows:
+    - name: 'prod_policy_change'
+      trigger:
+        resource: 'policy'
+        verb: 'publish'
+        environment: 'prod'
+      approvers:
+        required_count: 2
+        roles: ['enterprise_architect', 'security_architect']
+      timeout: '24h'
+      rejection_behavior: 'deny'
+
+    - name: 'gate_bypass'
+      trigger:
+        resource: 'gate'
+        verb: 'bypass'
+      approvers:
+        required_count: 1
+        roles: ['enterprise_architect']
+      timeout: '15m'
+      rejection_behavior: 'deny'
+      escalation:
+        after: '10m'
+        to: ['ciso@enterprise.com']
+
+  audit_requirements:
+    - role: 'enterprise_architect'
+      log_level: 'detailed'
+      retention: '7y'
+      fields: ['all']
+    - role: 'security_architect'
+      log_level: 'detailed'
+      retention: '7y'
+    - role: 'platform_engineer'
+      log_level: 'standard'
+      retention: '2y'
+    - role: 'developer'
+      log_level: 'minimal'
+      retention: '1y'
+
+  session_management:
+    jwt:
+      issuer: 'https://auth.architect.platform'
+      signing_algorithm: 'ES256'
+      token_ttl: '15m'
+      refresh_token_ttl: '8h'
+      max_refresh_count: 12 # Max 12 refreshes = 96h session
+      rotate_on_refresh: true
+    mfa:
+      required_for_roles:
+        [
+          'enterprise_architect',
+          'security_architect',
+          'sre_engineer',
+          'compliance_officer',
+          'security_auditor',
+        ]
+      methods: ['totp', 'webauthn']
+      enforcement: 'strict'
+
+  integration:
+    idp:
+      provider: 'OIDC'
+      endpoint: 'https://idp.enterprise.com'
+      client_id: 'architect-platform'
+      scopes: ['openid', 'profile', 'email', 'groups']
+      role_mapping:
+        attribute: 'groups'
+        mapping:
+          - idp_group: 'Enterprise-Architects'
+            platform_role: 'enterprise_architect'
+          - idp_group: 'Platform-Engineers'
+            platform_role: 'platform_engineer'
+          - idp_group: 'Security-Team'
+            platform_role: 'security_architect'
+          - idp_group: 'Compliance-Team'
+            platform_role: 'compliance_officer'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM'
+  tool_version: '1.0.0'
+  generated_at: '2025-11-02T00:00:00Z'
+  dependencies:
+    - 'ADR-006: Zero Trust Architecture'
+    - 'API_GATEWAY_POLICY.yaml'
+  validation:
+    schema_check: true
+    security_review: 'completed'
+    hashes:
+      - algo: 'SHA3-512'
+        value: 'pending-generation'
+  signature:
+    signer: 'architect-system'
+    algorithm: 'Ed25519'
+    value: 'pending-signature'

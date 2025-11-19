@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://architect.gov.dev/schemas/execution-flow.json",
+  "title": "Execution Flow Schema",
+  "description": "Schema for execution flow and gate topology",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^architect\\.gov\\.dev/v[0-9]+([a-z]+[0-9]+)?$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["ExecutionFlow"]
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["gates", "transitions"],
+      "properties": {
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "type", "policies"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["validation", "approval", "test", "deployment", "monitoring"]
+              },
+              "policies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "enforce": {
+                "type": "boolean",
+                "default": true
+              },
+              "timeout": {
+                "type": "string",
+                "pattern": "^[0-9]+(s|m|h)$"
+              }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "condition"],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "condition": {
+                "type": "string",
+                "enum": ["pass", "fail", "timeout", "manual-approval"]
+              },
+              "action": {
+                "type": "string",
+                "enum": ["proceed", "rollback", "hold", "alert"]
+              }
+            }
+          }
+        },
+        "stateMachine": {
+          "type": "object",
+          "properties": {
+            "initialState": {
+              "type": "string"
+            },
+            "finalStates": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
