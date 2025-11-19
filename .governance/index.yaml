@@ -1,0 +1,66 @@
+apiVersion: governance.namespace.io/v1
+kind: GovernanceIndex
+metadata:
+  name: ops-core-root-system-index
+  labels:
+    governance-tier: foundation
+spec:
+  discover:
+    modulesDir: templates/impl
+    policiesDir: conftest/policies
+    workflowsDir: .github/workflows
+    gatekeeperDir: gatekeeper/templates
+
+  requiredWorkflows:
+    - conflict-governance-check.yaml
+    - bootstrap-governance.yaml
+    - governance.yml
+    - namespace-validation.yml
+    - naming-governance-ci.yml
+
+  policies:
+    enforcement: strict
+    validation:
+      - conftest
+      - gatekeeper
+      - opa
+
+  modules:
+    namespaces:
+      directory: namespaces
+      template: templates/impl/namespace.yaml
+      validation: conftest/policies/namespace.rego
+
+    gatekeeper:
+      directory: gatekeeper
+      constraints: gatekeeper/constraints
+      templates: gatekeeper/templates
+
+  standards:
+    naming:
+      namespace:
+        pattern: '^(team|tenant|feature)-[a-z0-9-]+$'
+      labels:
+        required:
+          - namespace.io/lifecycle
+          - namespace.io/name
+        lifecycle:
+          values:
+            - active
+            - deprecated
+            - retired
+
+    kubernetes:
+      version: '1.30'
+      apiVersions:
+        namespace: v1
+        constraintTemplate: templates.gatekeeper.sh/v1
+        constraint: constraints.gatekeeper.sh/v1beta1
+
+  compliance:
+    schemaValidation: true
+    unknownFieldsAllowed: false
+    hashVerification:
+      algorithms:
+        - sha3-512
+        - blake3

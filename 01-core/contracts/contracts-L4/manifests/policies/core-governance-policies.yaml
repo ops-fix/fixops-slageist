@@ -1,0 +1,223 @@
+# Ops Core Governance Policies - Mixed Gatekeeper & Kyverno policies
+# This file contains multiple Kubernetes policy resources for core service governance
+---
+apiVersion: config.gatekeeper.sh/v1alpha1
+kind: Config
+metadata:
+  name: config
+  namespace: gatekeeper-system
+spec:
+  match:
+    - excludedNamespaces: ["kube-system", "kube-public", "gatekeeper-system"]
+      processes: ["*"]
+  validation:
+    traces:
+      - user:
+          kind:
+            group: "*"
+            version: "*"
+            kind: "*"
+        kind:
+          group: "apps"
+          version: "v1"
+          kind: "Deployment"
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: coreservicenaming
+spec:
+  crd:
+    spec:
+      names:
+        kind: CoreServiceNaming
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            prefix:
+              description: "Required prefix for core service names"
+              type: string
+            services:
+              description: "List of allowed core services"
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package coreservicenaming
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Service"
+          input.review.object.metadata.namespace == "ops-core"
+          service_name := input.review.object.metadata.name
+          
+          # 核心服務必須符合命名規範
+          not startswith(service_name, input.parameters.prefix)
+          not service_name in input.parameters.services
+          
+          msg := sprintf("Core service name '%v' must start with '%v' or be in allowed list: %v", 
+            [service_name, input.parameters.prefix, input.parameters.services])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.namespace == "ops-core"
+          app_name := input.review.object.metadata.name
+          
+          # 核心應用必須有正確的標籤
+          not input.review.object.spec.template.metadata.labels["app.ops-core/tier"]
+          
+          msg := "Core service deployments must have 'app.ops-core/tier' label"
+        }
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: ops-core-resource-limits
+  annotations:
+    policies.kyverno.io/title: "Ops Core Resource Limits"
+    policies.kyverno.io/category: "Resource Management"
+    policies.kyverno.io/description: "Ensures core services have proper resource limits"
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-resource-limits
+    match:
+      any:
+
+
+          kinds:
+          - Deployment
+          - StatefulSet
+          namespaces:
+         ㄙ - "ops-core"
+          - "ops-core-*"
+    validate:
+      message: "Core services must define resource limits and requests"
+      pattern:
+        spec:
+          template:
+            spec:
+              containers:
+              - name: "*"
+                resources:
+                  limits:
+                    memory: "?*"
+                    cpu: "?*"
+                  requests:
+                    memory: "?*"
+                    cpu: "?*"
+  - name: memory-limit-range
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Core services memory limit should be between 128Mi and 4Gi"
+      deny:
+        conditions:
+          any:
+          - key: "{{ request.object.spec.template.spec.containers[].resources.limits.memory }}"
+            operator: AnyNotIn
+            value: ["128Mi", "256Mi", "512Mi", "1Gi", "2Gi", "4Gi"]
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: ops-core-security-baseline
+  annotations:
+    policies.kyverno.io/title: "Ops Core Security Baseline"
+    policies.kyverno.io/category: "Security"
+    policies.kyverno.io/description: "Enforces security baseline for core services"
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: disallow-privileged
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          - StatefulSet
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Privileged containers are not allowed in core services"
+      pattern:
+        spec:
+          template:
+            spec:
+              =(securityContext):
+                =(runAsNonRoot): "true"
+              containers:
+              - name: "*"
+                =(securityContext):
+                  =(privileged): "false"
+                  =(allowPrivilegeEscalation): "false"
+                  =(readOnlyRootFilesystem): "true"
+                  =(runAsNonRoot): "true"
+  - name: require-network-policy
+    match:
+      any:
+      - resources:
+          kinds:
+          - Namespace
+          names:
+          - "ops-core*"
+    validate:
+      message: "Core namespaces must have associated NetworkPolicy"
+      anyPattern:
+      - metadata:
+          annotations:
+            "ops-core/network-policy": "enabled"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: ops-core-auto-labeling
+  annotations:
+    policies.kyverno.io/title: "Ops Core Auto Labeling"
+    policies.kyverno.io/category: "Other"
+    policies.kyverno.io/description: "Automatically adds labels to core service resources"
+spec:
+  mutateExistingOnPolicyUpdate: false
+  background: true
+  rules:
+  - name: add-ops-core-labels
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          - Service
+          - ConfigMap
+          - Secret
+          namespaces:
+          - "ops-core"
+    mutate:
+      patchStrategicMerge:
+        metadata:
+          labels:
+            +(app.ops-core/managed): "true"
+            +(app.ops-core/version): "{{ request.object.metadata.labels.\"version\" || 'unknown' }}"
+            +(app.ops-core/component): "{{ request.object.metadata.name }}"
+  - name: add-tier-label-from-namespace
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          namespaces:
+          - "ops-core"
+    mutate:
+      patchStrategicMerge:
+        metadata:
+          labels:
+            +(app.ops-core/tier): "{{ request.object.metadata.namespace | contains('l1') && 'L1' || contains('l2') && 'L2' || contains('l3') && 'L3' || contains('l4') && 'L4' || contains('l5') && 'L5' || 'core' }}"
