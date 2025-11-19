@@ -1,0 +1,161 @@
+# ArgoCD Sync Waves 配置 - 平台治理自动化部署顺序控制
+# 确保控制器、策略和工作负载重启的正确执行顺序
+
+---
+# Wave -10: 基础权限和ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kyverno-controller
+  namespace: kyverno
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+
+---
+# Wave -5: Kyverno 控制器安装
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kyverno
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kyverno
+  namespace: kyverno
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: kyverno
+  template:
+    metadata:
+      labels:
+        app: kyverno
+    spec:
+      serviceAccountName: kyverno-controller
+      containers:
+        - name: kyverno
+          image: kyverno/kyverno:v1.10.0
+          # ... 其他容器配置
+
+---
+# Wave -3: 策略应用 - 命名空间命名规范
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-namespace-naming
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-namespace-naming
+      match:
+        any:
+          - resources:
+              kinds:
+                - Namespace
+      validate:
+        message: "Namespace name must follow pattern: ^(team|tenant|feature)-[a-z0-9-]+$"
+        pattern:
+          metadata:
+            name: "^(team|tenant|feature)-[a-z0-9-]+$"
+
+---
+# Wave -3: 策略应用 - 资源命名规范
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-naming
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-service-naming
+      match:
+        any:
+          - resources:
+              kinds:
+                - Service
+      validate:
+        message: "Service name must follow RFC 1123 DNS label standard"
+        pattern:
+          metadata:
+            name: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+
+---
+# Wave -2: Gatekeeper 约束
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: require-governance-labels
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+  parameters:
+    labels:
+      - key: "app.kubernetes.io/managed-by"
+        allowedValues: ["argocd"]
+
+---
+# Wave -1: 监控和审计配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: governance-monitoring-config
+  namespace: platform-governance
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  prometheus-rules.yaml: |
+    groups:
+      - name: governance-policy-violations
+        rules:
+          - alert: PolicyViolationDetected
+            expr: increase(kyverno_policy_results_total{result="fail"}[5m]) > 0
+            labels:
+              severity: warning
+            annotations:
+              summary: "Policy violation detected in cluster"
+
+---
+# Wave 0: 应用部署 (主要工作负载)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-api
+  namespace: platform-prod
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: platform-api
+  template:
+    metadata:
+      labels:
+        app: platform-api
+        app.kubernetes.io/managed-by: argocd
+    spec:
+      containers:
+        - name: api
+          image: platform/api:v1.2.3
+          # ... 容器配置
+
+---
+# Wave 99: PostSync Hook (已在 post-sync-rollout-restart.yaml 中定义)
+# 这个 Hook 会在所有资源同步完成后执行
