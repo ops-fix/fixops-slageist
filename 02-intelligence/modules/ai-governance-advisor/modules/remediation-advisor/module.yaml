@@ -1,0 +1,60 @@
+apiVersion: governance.platform/v1
+kind: Module
+
+metadata:
+  name: "remediation-advisor"
+  displayName: "Remediation Advisor"
+  version: "1.0.0"
+  description: |
+    AI-powered remediation planning and execution engine.
+    Generates actionable remediation plans for governance issues.
+
+  parent_module: "ai-governance-advisor"
+  layer: "02-intelligence"
+  tags: ["ai", "remediation", "automation", "planning"]
+
+  owner:
+    team: "AI Governance Team"
+    contact: "ai-governance@platform.local"
+
+spec:
+  type: "sub-module"
+  stability: "beta"
+
+  capabilities:
+    - name: "plan-generation"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/plans/generate"
+      description: "Generate remediation plans from issues"
+
+    - name: "plan-execution"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/plans/execute"
+      description: "Execute automated remediation steps"
+
+    - name: "impact-analysis"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/analyze/impact"
+      description: "Analyze impact of proposed remediation"
+
+  dependencies:
+    modules:
+      - name: "rag-engine"
+        version: ">=1.0.0"
+        required: false
+
+  submodules:
+    enabled: true
+    directory: "modules"
+
+  applications:
+    enabled: true
+    directory: "apps"
+
+  capability_levels:
+    L1-standalone:
+      enabled: true
+      status: "planned"

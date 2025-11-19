@@ -1,0 +1,148 @@
+apiVersion: governance.platform/v1
+kind: Module
+
+metadata:
+  name: "rag-engine"
+  displayName: "RAG Engine"
+  version: "1.0.0"
+  description: |
+    Retrieval-Augmented Generation engine for governance knowledge.
+    Provides semantic search and knowledge retrieval capabilities.
+
+  parent_module: "ai-governance-advisor"
+  layer: "02-intelligence"
+
+  tags:
+    - "ai"
+    - "rag"
+    - "knowledge-base"
+    - "semantic-search"
+
+  owner:
+    team: "AI Governance Team"
+    contact: "ai-governance@platform.local"
+
+  repository:
+    url: "https://github.com/root-gov-dev/ops-core-root-system"
+    path: "02-intelligence/modules/ai-governance-advisor/modules/rag-engine"
+
+spec:
+  type: "sub-module"
+  stability: "beta"
+
+  # 能力聲明 - 此子模組提供的能力
+  capabilities:
+    - name: "semantic-search"
+      version: "v1"
+      protocol: "rest"
+      stability: "stable"
+      endpoint: "/api/v1/search"
+      description: "Semantic search over governance knowledge base"
+
+    - name: "knowledge-ingestion"
+      version: "v1"
+      protocol: "rest"
+      stability: "stable"
+      endpoint: "/api/v1/ingest"
+      description: "Ingest and vectorize knowledge documents"
+
+    - name: "context-retrieval"
+      version: "v1"
+      protocol: "rest"
+      stability: "stable"
+      endpoint: "/api/v1/retrieve"
+      description: "Retrieve relevant context for queries"
+
+  # 依賴聲明
+  dependencies:
+    modules: []
+
+    infrastructure:
+      - type: "vector-database"
+        provider: "qdrant"
+        version: ">=1.7.0"
+        required: true
+
+      - type: "database"
+        provider: "postgresql"
+        version: ">=14.0"
+        required: true
+
+      - type: "object-storage"
+        provider: "minio"
+        version: ">=2023"
+        required: false
+
+  # 接口定義
+  interfaces:
+    rest:
+      enabled: true
+      port: 8081
+      base_path: "/api/v1"
+
+    grpc:
+      enabled: false
+
+  # 資源需求
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+      storage: "10Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+
+  # 子模組支持 (RAG Engine 可以有自己的子模組)
+  submodules:
+    enabled: true
+    directory: "modules"
+    modules: []
+
+  # 應用支持 (RAG Engine 可以有自己的應用)
+  applications:
+    enabled: true
+    directory: "apps"
+    count: 0
+    types: []
+
+  # L1-L5 能力級別
+  capability_levels:
+    L1-standalone:
+      enabled: true
+      status: "implemented"
+      description: "Docker Compose deployment as part of parent module"
+
+    L2-integrated:
+      enabled: true
+      status: "planned"
+      description: "Kubernetes deployment with separate pods"
+
+    L3-distributed:
+      enabled: false
+
+    L4-resilient:
+      enabled: false
+
+    L5-autonomous:
+      enabled: false
+
+  # 可觀測性
+  observability:
+    metrics:
+      enabled: true
+      port: 9090
+      path: "/metrics"
+
+    logging:
+      enabled: true
+      level: "info"
+      format: "json"
+
+    tracing:
+      enabled: false
+
+status:
+  phase: "Active"
+  health: "Healthy"
+  last_updated: "2025-11-07T10:00:00Z"

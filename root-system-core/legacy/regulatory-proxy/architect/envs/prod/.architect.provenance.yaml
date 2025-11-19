@@ -1,0 +1,54 @@
+---
+# 供應鏈證據來源與 attestation 設定
+apiVersion: architect.platform/v1alpha1
+kind: ProvenanceConfig
+metadata:
+  name: production-provenance
+  environment: production
+
+spec:
+  enabled: true
+  enforcement: "strict"
+
+  attestation:
+    format: "in-toto"
+    required_attestations:
+      - "build"
+      - "test"
+      - "vulnerability_scan"
+      - "code_review"
+
+    signature:
+      algorithm: "Ed25519"
+      key_source: "vault:transit/keys/provenance-signing"
+      timestamp_required: true
+
+  sbom:
+    enabled: true
+    format: "SPDX-2.3"
+    required: true
+    generation: "automatic"
+    components:
+      include_dev_dependencies: false
+      include_transitive: true
+
+  verification:
+    verify_on_admission: true
+    verify_on_deployment: true
+    verification_steps:
+      - "signature_verification"
+      - "hash_integrity_check"
+      - "sbom_completeness"
+      - "vulnerability_scan_results"
+      - "policy_compliance"
+
+  storage:
+    backend: "immutable_object_storage"
+    encryption: "AES-256-GCM"
+    replication: 3
+    retention: "7y"
+
+  audit:
+    log_all_verification: true
+    log_failures_only: false
+    retention: "7y"
