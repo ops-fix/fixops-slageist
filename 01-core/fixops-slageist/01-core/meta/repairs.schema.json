@@ -1,0 +1,467 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fixops-slageist 修復記錄 (Repair Record)",
+  "description": "所有自動修復操作的完整可觀測記錄",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "system_name": {
+      "type": "string",
+      "const": "fixops-slageist"
+    },
+    "repairs": {
+      "type": "array",
+      "description": "修復操作列表",
+      "items": {
+        "$ref": "#/definitions/repair_record"
+      }
+    },
+    "statistics": {
+      "$ref": "#/definitions/repair_statistics"
+    }
+  },
+  "required": ["schema_version", "system_name", "repairs"],
+  "definitions": {
+    "repair_record": {
+      "type": "object",
+      "description": "單一修復操作的完整記錄",
+      "properties": {
+        "repair_id": {
+          "type": "string",
+          "pattern": "^rep-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}$",
+          "description": "唯一修復 ID (rep-YYYY-MM-DD-###)"
+        },
+        "related_decision_id": {
+          "type": "string",
+          "pattern": "^dec-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}$",
+          "description": "關聯的決策 ID"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "修復開始時間 (ISO 8601 UTC)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["initiated", "in_progress", "completed", "partial", "failed", "rolled_back"],
+          "description": "修復狀態"
+        },
+        "repair_type": {
+          "type": "string",
+          "enum": [
+            "scaling",
+            "format_fix",
+            "config_update",
+            "pod_restart",
+            "database_failover",
+            "cache_clear",
+            "certificate_renewal",
+            "other"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "description": "修復目標",
+          "properties": {
+            "system": {
+              "type": "string",
+              "description": "系統名稱 (如 api-server-prod)"
+            },
+            "component": {
+              "type": "string",
+              "description": "組件名稱"
+            },
+            "namespace": {
+              "type": "string",
+              "description": "K8s namespace (如果適用)"
+            },
+            "affected_resources": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "受影響的資源清單"
+            }
+          },
+          "required": ["system"]
+        },
+        "operation": {
+          "type": "object",
+          "description": "執行的操作詳情",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "執行的命令"
+            },
+            "duration_seconds": {
+              "type": "number",
+              "description": "執行時間（秒）"
+            },
+            "executed_by": {
+              "type": "string",
+              "enum": ["automation", "human", "api"],
+              "description": "執行者"
+            },
+            "result_code": {
+              "type": "integer",
+              "description": "操作返回代碼"
+            },
+            "logs": {
+              "type": "object",
+              "properties": {
+                "stdout": { "type": "string" },
+                "stderr": { "type": "string" },
+                "storage_path": {
+                  "type": "string",
+                  "description": "日誌完整存儲路徑"
+                }
+              }
+            }
+          },
+          "required": ["command", "duration_seconds", "result_code"]
+        },
+        "metrics_before": {
+          "type": "object",
+          "description": "修復前的指標",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "number" },
+              { "type": "string" },
+              { "type": "integer" }
+            ]
+          },
+          "examples": [
+            {
+              "p95_latency_ms": 156,
+              "cpu_utilization_pct": 92,
+              "memory_utilization_pct": 85,
+              "error_rate_pct": 3.2,
+              "replicas": 3
+            }
+          ]
+        },
+        "metrics_after": {
+          "type": "object",
+          "description": "修復後的指標",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "number" },
+              { "type": "string" },
+              { "type": "integer" }
+            ]
+          },
+          "examples": [
+            {
+              "p95_latency_ms": 48,
+              "cpu_utilization_pct": 65,
+              "memory_utilization_pct": 62,
+              "error_rate_pct": 0.1,
+              "replicas": 5
+            }
+          ]
+        },
+        "improvement": {
+          "type": "object",
+          "description": "改善量化",
+          "properties": {
+            "metric_name": { "type": "string" },
+            "before": { "type": "number" },
+            "after": { "type": "number" },
+            "improvement_pct": {
+              "type": "number",
+              "description": "改善百分比 (正數=改善, 負數=惡化)"
+            },
+            "was_effective": { "type": "boolean" }
+          }
+        },
+        "cost_impact": {
+          "type": "object",
+          "description": "成本影響",
+          "properties": {
+            "operation_cost": {
+              "type": "number",
+              "description": "執行操作的成本（美元）"
+            },
+            "sla_breach_cost": {
+              "type": "number",
+              "description": "如果不修復的成本"
+            },
+            "net_benefit": {
+              "type": "number",
+              "description": "淨收益 (sla_breach_cost - operation_cost)"
+            },
+            "roi": {
+              "type": "number",
+              "description": "投資回報率"
+            }
+          }
+        },
+        "rollback": {
+          "type": "object",
+          "description": "如果需要回滾",
+          "properties": {
+            "was_rolled_back": { "type": "boolean" },
+            "rollback_reason": { "type": "string" },
+            "rollback_timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "rollback_duration_seconds": { "type": "number" }
+          }
+        },
+        "attestation": {
+          "type": "object",
+          "description": "審計鏈信息",
+          "properties": {
+            "repair_hash": {
+              "type": "string",
+              "description": "修復記錄的 SHA3-512 哈希"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "相關證據的參考"
+            },
+            "signatures": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "type": "string",
+                    "enum": ["sha3-512", "blake3"]
+                  },
+                  "value": { "type": "string" },
+                  "verified_by": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "follow_up": {
+          "type": "object",
+          "description": "後續監視",
+          "properties": {
+            "monitoring_enabled": { "type": "boolean" },
+            "check_interval_seconds": { "type": "integer" },
+            "expected_stable_until": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "alert_on_regression": { "type": "boolean" }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "priority": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "critical"]
+            },
+            "tags": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "reviewed_by": {
+              "type": "string",
+              "description": "審查者 (人工或自動化系統)"
+            },
+            "review_timestamp": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      },
+      "required": [
+        "repair_id",
+        "related_decision_id",
+        "timestamp",
+        "status",
+        "repair_type",
+        "target",
+        "operation",
+        "metrics_before",
+        "metrics_after"
+      ],
+      "additionalProperties": false
+    },
+    "repair_statistics": {
+      "type": "object",
+      "description": "修復統計摘要",
+      "properties": {
+        "total_repairs": {
+          "type": "integer",
+          "description": "總修復次數"
+        },
+        "period": {
+          "type": "string",
+          "description": "統計周期 (日期或時間範圍)"
+        },
+        "by_status": {
+          "type": "object",
+          "properties": {
+            "completed": { "type": "integer" },
+            "partial": { "type": "integer" },
+            "failed": { "type": "integer" },
+            "rolled_back": { "type": "integer" }
+          }
+        },
+        "by_repair_type": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "effectiveness_metrics": {
+          "type": "object",
+          "properties": {
+            "success_rate_pct": {
+              "type": "number",
+              "description": "修復成功率"
+            },
+            "mean_repair_time_seconds": { "type": "number" },
+            "median_repair_time_seconds": { "type": "number" },
+            "p95_repair_time_seconds": { "type": "number" },
+            "mean_improvement_pct": {
+              "type": "number",
+              "description": "平均改善百分比"
+            }
+          }
+        },
+        "cost_efficiency": {
+          "type": "object",
+          "properties": {
+            "total_operation_cost": { "type": "number" },
+            "total_sla_breach_cost_avoided": { "type": "number" },
+            "total_net_benefit": { "type": "number" },
+            "mean_roi": { "type": "number" },
+            "repairs_with_positive_roi": { "type": "integer" }
+          }
+        },
+        "reliability_metrics": {
+          "type": "object",
+          "properties": {
+            "mttf_hours": {
+              "type": "number",
+              "description": "平均失效時間"
+            },
+            "mttr_minutes": {
+              "type": "number",
+              "description": "平均恢復時間"
+            },
+            "uptime_pct": {
+              "type": "number",
+              "description": "系統可用性"
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "system_name": "fixops-slageist",
+      "repairs": [
+        {
+          "repair_id": "rep-2025-01-15-001",
+          "related_decision_id": "dec-2025-01-15-001",
+          "timestamp": "2025-01-15T14:24:12Z",
+          "status": "completed",
+          "repair_type": "scaling",
+          "target": {
+            "system": "api-server-prod",
+            "component": "deployment",
+            "namespace": "production",
+            "affected_resources": [
+              "api-server-prod-pod-1",
+              "api-server-prod-pod-2",
+              "api-server-prod-pod-3"
+            ]
+          },
+          "operation": {
+            "command": "kubectl scale deployment api-server-prod --replicas=5",
+            "duration_seconds": 8.5,
+            "executed_by": "automation",
+            "result_code": 0,
+            "logs": {
+              "storage_path": "evidence/rep-2025-01-15-001__logs.txt"
+            }
+          },
+          "metrics_before": {
+            "p95_latency_ms": 156,
+            "cpu_utilization_pct": 92,
+            "memory_utilization_pct": 88,
+            "replicas": 3
+          },
+          "metrics_after": {
+            "p95_latency_ms": 48,
+            "cpu_utilization_pct": 65,
+            "memory_utilization_pct": 62,
+            "replicas": 5
+          },
+          "improvement": {
+            "metric_name": "p95_latency_ms",
+            "before": 156,
+            "after": 48,
+            "improvement_pct": 69.23,
+            "was_effective": true
+          },
+          "cost_impact": {
+            "operation_cost": 45.60,
+            "sla_breach_cost": 2500.00,
+            "net_benefit": 2454.40,
+            "roi": 53.8
+          },
+          "attestation": {
+            "repair_hash": "sha3-512:a3f4e8b2c9d1f6e4a8b3c7d9e1f4a8b3c7d9e1f4a8b3c7d9e1f4a8b3c7d9",
+            "evidence_refs": [
+              "prometheus-metrics:api-server-latency",
+              "kubectl-logs:scale-operation",
+              "aws-billing:additional-compute"
+            ]
+          },
+          "follow_up": {
+            "monitoring_enabled": true,
+            "check_interval_seconds": 300,
+            "expected_stable_until": "2025-01-16T14:24:12Z",
+            "alert_on_regression": true
+          },
+          "metadata": {
+            "priority": "critical",
+            "tags": ["latency", "scaling", "prod"],
+            "reviewed_by": "fixops-automation",
+            "review_timestamp": "2025-01-15T14:25:00Z"
+          }
+        }
+      ],
+      "statistics": {
+        "total_repairs": 1,
+        "period": "2025-01-15",
+        "by_status": {
+          "completed": 1,
+          "partial": 0,
+          "failed": 0,
+          "rolled_back": 0
+        },
+        "effectiveness_metrics": {
+          "success_rate_pct": 100,
+          "mean_repair_time_seconds": 8.5,
+          "mean_improvement_pct": 69.23
+        },
+        "cost_efficiency": {
+          "total_operation_cost": 45.60,
+          "total_sla_breach_cost_avoided": 2500.00,
+          "total_net_benefit": 2454.40,
+          "mean_roi": 53.8,
+          "repairs_with_positive_roi": 1
+        },
+        "reliability_metrics": {
+          "mttf_hours": 1200,
+          "mttr_minutes": 0.42,
+          "uptime_pct": 99.97
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+name: conflicting_strategies
+description: "验证冲突的部署策略"
+data:
+  BLUE_GREEN_ENABLED: true
+  CANARY_ENABLED: true
+valid: false
+expected_errors:
+  - "Cannot enable both blue-green and canary deployment simultaneously"
+metadata:
+  test_id: "DEPLOYMENT-003"
+  severity: "high"
+  tags: ["deployment", "validation"]

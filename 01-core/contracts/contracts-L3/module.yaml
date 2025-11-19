@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: contracts
+  tier: L3
+  description: Enterprise contract governance with compliance validation and API lifecycle management
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:contracts
+    - tier:L3
+    - enterprise:enabled
+spec:
+  moduleId: core.contracts@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+  
+  capabilities:
+    - openapi_validation
+    - schema_enforcement
+    - contract_testing
+    - automated_validation
+    - versioning_support
+    - api_lifecycle_management
+    - breaking_change_detection
+    - enterprise_governance
+  
+  dependencies:
+    - core.identity@L3
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - ai-governance.policy-evaluation@L3
+  
+  provides:
+    api:
+      - contract_api
+      - validation_endpoint
+      - testing_api
+      - lifecycle_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+      - audit_trail
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3400
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

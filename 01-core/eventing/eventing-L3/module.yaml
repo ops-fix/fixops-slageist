@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: eventing
+  tier: L3
+  description: Enterprise event mesh with guaranteed delivery, tracing, and compliance
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:eventing
+    - tier:L3
+spec:
+  moduleId: core.eventing@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - event-validate
+    - contract-tests
+    - e2e-tests
+    - policy-scan
+  
+  capabilities:
+    - event_mesh
+    - guaranteed_delivery
+    - event_tracing
+    - event_audit
+    - policy_enforcement
+    - schema_registry
+  
+  dependencies:
+    - infrastructure.redis@L3
+    - core.metadata-schemas@L3
+    - observability.tracing@L3
+  
+  provides:
+    api:
+      - event_bus_api
+      - publish_endpoint
+      - subscribe_endpoint
+      - replay_endpoint
+      - schema_registry_api
+      - audit_endpoint
+    events:
+      - system.event.published
+      - system.event.consumed
+      - system.event.failed
+      - system.event.traced
+      - system.event.audited
+    
+  deployment:
+    runtime: nodejs
+    port: 3005
+    replicas: 3
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 1Gi
+        cpu: 1000m
