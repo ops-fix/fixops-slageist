@@ -1,0 +1,302 @@
+name: Copilot Auto-fix - AI 驅動的代碼自動修復
+
+# 支持多種觸發方式
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore:
+      - 'root-system-core/**'
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR 編號 (可選，默認為當前 PR)'
+        required: false
+        type: string
+      fix_type:
+        description: '修復類型'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - lint
+          - format
+          - security
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: write
+
+concurrency:
+  group: copilot-autofix-${{github.workflow}}-${{github.event.pull_request.number || github.event.issue.number || github.run_id}}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '18'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # ========================================
+  # 階段 0: 確定 PR 信息
+  # ========================================
+  determine-pr:
+    name: 🔍 確定 PR 信息
+    runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{steps.get-pr.outputs.pr_number}}
+      pr_ref: ${{steps.get-pr.outputs.pr_ref}}
+      pr_sha: ${{steps.get-pr.outputs.pr_sha}}
+      pr_head_repo: ${{steps.get-pr.outputs.pr_head_repo}}
+      is_fork: ${{steps.get-pr.outputs.is_fork}}
+      should_run: ${{steps.get-pr.outputs.should_run}}
+    steps:
+      - name: 確定 PR 編號和引用
+        id: get-pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            let prNumber, prRef, prSha, prHeadRepo, isFork, shouldRun;
+
+            if (context.eventName === 'pull_request') {// Pull request 事件
+              prNumber = context.payload.pull_request.number;
+              prRef = context.payload.pull_request.head.ref;
+              prSha = context.payload.pull_request.head.sha;
+              prHeadRepo = context.payload.pull_request.head.repo.full_name;
+              isFork = context.payload.pull_request.head.repo.full_name !== context.repo.owner + '/' + context.repo.repo;
+              shouldRun = 'true';} else if (context.eventName === 'issue_comment') {// Issue comment 事件 - 檢查是否是 PR 評論且包含觸發關鍵字
+              const comment = context.payload.comment.body;
+              if (context.payload.issue.pull_request &&
+                  (comment.includes('/autofix') || comment.includes('/fix'))) {const {data: pr} = await github.rest.pulls.get({owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: context.payload.issue.number});
+                prNumber = pr.number;
+                prRef = pr.head.ref;
+                prSha = pr.head.sha;
+                prHeadRepo = pr.head.repo.full_name;
+                isFork = pr.head.repo.full_name !== context.repo.owner + '/' + context.repo.repo;
+                shouldRun = 'true';} else {shouldRun = 'false';}} else if (context.eventName === 'workflow_dispatch') {// Workflow dispatch 事件
+              const inputPrNumber = context.payload.inputs.pr_number;
+              if (inputPrNumber) {const {data: pr} = await github.rest.pulls.get({owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: parseInt(inputPrNumber)});
+                prNumber = pr.number;
+                prRef = pr.head.ref;
+                prSha = pr.head.sha;
+                prHeadRepo = pr.head.repo.full_name;
+                isFork = pr.head.repo.full_name !== context.repo.owner + '/' + context.repo.repo;
+                shouldRun = 'true';} else {// 嘗試從當前分支獲取 PR
+                const {data: prs} = await github.rest.pulls.list({owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  state: 'open',
+                  head: context.repo.owner + ':' + context.ref.replace('refs/heads/', '')});
+                if (prs.length > 0) {prNumber = prs[0].number;
+                  prRef = prs[0].head.ref;
+                  prSha = prs[0].head.sha;
+                  prHeadRepo = prs[0].head.repo.full_name;
+                  isFork = prs[0].head.repo.full_name !== context.repo.owner + '/' + context.repo.repo;
+                  shouldRun = 'true';} else {shouldRun = 'false';}}}
+
+            core.setOutput('pr_number', prNumber || '');
+            core.setOutput('pr_ref', prRef || '');
+            core.setOutput('pr_sha', prSha || '');
+            core.setOutput('pr_head_repo', prHeadRepo || '');
+            core.setOutput('is_fork', isFork ? 'true' : 'false');
+            core.setOutput('should_run', shouldRun || 'false');
+
+            console.log(`PR Number: ${prNumber}`);
+            console.log(`PR Ref: ${prRef}`);
+            console.log(`PR SHA: ${prSha}`);
+            console.log(`Is Fork: ${isFork}`);
+            console.log(`Should Run: ${shouldRun}`);
+
+  # ========================================
+  # 階段 1: 檢出代碼並分析
+  # ========================================
+  checkout-and-analyze:
+    name: 📥 檢出代碼並分析
+    runs-on: ubuntu-latest
+    needs: determine-pr
+    if: needs.determine-pr.outputs.should_run == 'true'
+    outputs:
+      has-issues: ${{steps.analyze.outputs.has-issues}}
+    steps:
+      - name: 檢出代碼
+        uses: actions/checkout@v4
+        with:
+          # 對於來自同一倉庫的 PR，直接檢出 PR 分支
+          # 對於來自 fork 的 PR，檢出 PR 的 head ref
+          ref: ${{needs.determine-pr.outputs.is_fork == 'false' && needs.determine-pr.outputs.pr_ref || format('refs/pull/{0}/head', needs.determine-pr.outputs.pr_number)}}
+          fetch-depth: 0
+          token: ${{secrets.GITHUB_TOKEN}}
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: 設置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{env.PYTHON_VERSION}}
+
+      - name: 安裝依賴
+        run: |
+          npm ci --prefer-offline --no-audit || npm install || true
+          pip install --upgrade pip || true
+
+      - name: 分析代碼問題
+        id: analyze
+        run: |
+          echo "🔍 分析代碼問題..."
+          HAS_ISSUES=false
+
+          # 檢查 lint 問題
+          if ! npx eslint . --ext .js,.jsx,.ts,.tsx --max-warnings 0 2>/dev/null; then
+            echo "發現 ESLint 問題"
+            HAS_ISSUES=true
+          fi
+
+          # 檢查格式問題
+          if ! npx prettier --check "**/*.{js,jsx,ts,tsx,json,md}" 2>/dev/null; then
+            echo "發現格式問題"
+            HAS_ISSUES=true
+          fi
+
+          echo "has-issues=$HAS_ISSUES" >> $GITHUB_OUTPUT
+
+  # ========================================
+  # 階段 2: 自動修復
+  # ========================================
+  auto-fix:
+    name: 🔧 自動修復代碼
+    runs-on: ubuntu-latest
+    needs: [determine-pr, checkout-and-analyze]
+    # 安全限制：僅對非 fork PR 執行自動修復以避免執行不受信任的代碼
+    if: needs.checkout-and-analyze.outputs.has-issues == 'true' && needs.determine-pr.outputs.is_fork == 'false'
+    steps:
+      - name: 檢出代碼
+        uses: actions/checkout@v4
+        with:
+          ref: ${{needs.determine-pr.outputs.pr_ref}}
+          fetch-depth: 0
+          token: ${{secrets.GITHUB_TOKEN}}
+
+      - name: 配置 Git
+        run: |
+          git config --local user.email "copilot-autofix-bot@github-actions"
+          git config --local user.name "Copilot Auto-fix Bot"
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: 設置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{env.PYTHON_VERSION}}
+
+      - name: 安裝依賴
+        run: npm ci --prefer-offline --no-audit || npm install || true
+
+      - name: 運行進階自動修復
+        run: |
+          chmod +x tools/scripts/bulk-pr-automation/advanced-auto-fix.sh
+          bash tools/scripts/bulk-pr-automation/advanced-auto-fix.sh || {echo "⚠️ 進階自動修復遇到問題，但繼續執行"
+            exit 0}
+
+      - name: 運行錯誤模式修復器
+        run: |
+          chmod +x tools/scripts/bulk-pr-automation/error-pattern-fixer.py
+          python3 tools/scripts/bulk-pr-automation/error-pattern-fixer.py . --verbose || {echo "⚠️ 錯誤模式修復器遇到問題，但繼續執行"
+            exit 0}
+
+      - name: 提交修復
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "has-changes=false" >> $GITHUB_OUTPUT
+            echo "ℹ️  沒有變更需要提交"
+          else
+            git add -A
+            git commit -m "🤖 Auto-fix: Copilot 自動修復
+
+            自動修復了以下問題：
+            - ESLint 錯誤和警告
+            - 代碼格式問題
+            - 常見的代碼模式問題
+
+            [copilot-autofix]" || echo "has-changes=false" >> $GITHUB_OUTPUT
+            echo "has-changes=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 推送修復
+        if: steps.commit.outputs.has-changes == 'true'
+        run: |
+          git push origin HEAD:${{needs.determine-pr.outputs.pr_ref}} || {echo "⚠️ 推送失敗，可能沒有權限"
+            exit 1}
+
+  # ========================================
+  # 階段 3: 評論結果
+  # ========================================
+  comment-results:
+    name: 💬 評論修復結果
+    runs-on: ubuntu-latest
+    needs: [determine-pr, checkout-and-analyze, auto-fix]
+    if: always() && needs.determine-pr.outputs.should_run == 'true'
+    steps:
+      - name: 創建狀態評論
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = ${{needs.determine-pr.outputs.pr_number}};
+            const hasIssues = '${{needs.checkout-and-analyze.outputs.has-issues}}' === 'true';
+            const autoFixResult = '${{needs.auto-fix.result}}';
+            const isFork = '${{needs.determine-pr.outputs.is_fork}}' === 'true';
+            const eventName = '${{github.event_name}}';
+
+            let emoji, title, message;
+
+            if (!hasIssues) {emoji = '✅';
+              title = '代碼質量檢查通過';
+              message = '未發現需要自動修復的問題。代碼質量良好！';} else if (isFork) {// Fork PR 的安全限制
+              emoji = '🔒';
+              title = '安全限制：Fork PR 檢測到問題';
+              message = `檢測到以下可自動修復的問題：
+              - ESLint 錯誤和警告
+              - 代碼格式問題
+              - 常見模式問題
+
+              **安全說明：** 出於安全考慮，此工作流程不會在 fork PR 上執行自動修復腳本。這是為了防止執行潛在的不受信任代碼。`;} else if (autoFixResult === 'success') {emoji = '🔧';
+              title = '自動修復已應用';
+              message = '已自動修復代碼問題並推送到此 PR。請檢查修復內容。';} else if (autoFixResult === 'skipped') {emoji = 'ℹ️';
+              title = '跳過自動修復';
+              message = '檢測到問題但跳過了自動修復流程。';} else {emoji = '❌';
+              title = '自動修復失敗';
+              message = '嘗試自動修復時遇到錯誤。請查看工作流程日誌。';}
+
+            const body = `${emoji} **${title}**
+
+            ${message}
+
+            ### 觸發方式
+            - 事件類型: \`${eventName}\`
+            - PR 編號: #${prNumber}
+            - 是否來自 fork: ${isFork ? '是' : '否'}
+
+            ### 相關鏈接
+            - [查看工作流程執行](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})
+
+            ---
+            *由 Copilot Auto-fix Bot 自動生成 · ${new Date().toISOString()}*`;
+
+            await github.rest.issues.createComment({owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body: body});

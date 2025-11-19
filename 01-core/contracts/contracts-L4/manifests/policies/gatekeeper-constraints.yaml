@@ -1,0 +1,195 @@
+# Gatekeeper Constraints for Ops Core Services
+# This file contains OPA Gatekeeper constraint templates and active constraints
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: coreservicevalidation
+spec:
+  crd:
+    spec:
+      names:
+        kind: CoreServiceValidation
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredPorts:
+              description: "Required ports for core services"
+              type: array
+              items:
+                type: integer
+            serviceTypes:
+              description: "Allowed service types"
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package coreservicevalidation
+
+        # 驗證核心服務端口配置
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Service"
+          input.review.object.metadata.namespace == "ops-core"
+          service := input.review.object
+          
+          # 檢查是否有必要的端口
+          ports := service.spec.ports
+          port_numbers := [port.port | port := ports[_]]
+          
+          required_port := input.parameters.requiredPorts[_]
+          not required_port in port_numbers
+          
+          msg := sprintf("Core service '%v' missing required port: %v", 
+            [service.metadata.name, required_port])
+        }
+
+        # 驗證服務類型
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Service"
+          input.review.object.metadata.namespace == "ops-core"
+          service := input.review.object
+          
+          service_type := service.spec.type
+          not service_type in input.parameters.serviceTypes
+          
+          msg := sprintf("Core service '%v' has invalid type '%v'. Allowed types: %v", 
+            [service.metadata.name, service_type, input.parameters.serviceTypes])
+        }
+---
+# Core Service Validation Constraint
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: CoreServiceValidation
+metadata:
+  name: core-service-ports
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Service"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredPorts: [3001, 3002, 3003, 3004, 3010] # identity, ai-agent, policy-evaluator, backend, fixops-slageist
+    serviceTypes: ["ClusterIP", "NodePort", "LoadBalancer"]
+---
+# Core Service Naming Constraint
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: CoreServiceNaming
+metadata:
+  name: core-service-naming
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Service"]
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+    namespaces: ["ops-core"]
+  parameters:
+    prefix: "ops-core-"
+    services:
+      - "identity"
+      - "eventing"
+      - "lifecycle"
+      - "ai-agent"
+      - "policy-evaluator"
+      - "backend"
+      - "frontend"
+      - "fixops-slageist"
+      - "database"
+      - "redis"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: core-service-policies-config
+  namespace: ops-core
+data:
+  enforcement.yaml: |
+    # Core Service Policy Enforcement Configuration
+
+    # Service Discovery
+    services:
+      identity:
+        port: 3001
+        health_endpoint: "/health"
+        required_labels:
+          - "app.ops-core/tier"
+          - "app.ops-core/component"
+      
+      eventing:
+        port: 6379  # Redis port
+        health_endpoint: "/ping"
+        required_labels:
+          - "app.ops-core/tier"
+      
+      lifecycle:
+        port: 3010
+        health_endpoint: "/consciousness"
+        required_labels:
+          - "app.ops-core/component"
+      
+      ai-agent:
+        port: 3002
+        health_endpoint: "/api/agents/health"
+        required_labels:
+          - "app.ops-core/tier"
+      
+      policy-evaluator:
+        port: 3003
+        health_endpoint: "/api/policies/health"
+        required_labels:
+          - "app.ops-core/tier"
+      
+      backend:
+        port: 3004
+        health_endpoint: "/api/health"
+        required_labels:
+          - "app.ops-core/tier"
+
+    # Resource Quotas per Tier
+    tier_quotas:
+      L1:
+        cpu_limit: "500m"
+        memory_limit: "512Mi"
+        storage_limit: "1Gi"
+      L2:
+        cpu_limit: "1000m"
+        memory_limit: "1Gi"
+        storage_limit: "5Gi"
+      L3:
+        cpu_limit: "2000m"
+        memory_limit: "2Gi"
+        storage_limit: "10Gi"
+      L4:
+        cpu_limit: "4000m"
+        memory_limit: "4Gi"
+        storage_limit: "20Gi"
+      L5:
+        cpu_limit: "8000m"
+        memory_limit: "8Gi"
+        storage_limit: "50Gi"
+
+  network_policies.yaml: |
+    # Network Policy Templates for Core Services
+
+    allow_ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels:
+              name: "ops-core"
+        - namespaceSelector:
+            matchLabels:
+              name: "monitoring"
+      
+    deny_egress:
+      - to: []
+        except:
+        - namespaceSelector:
+            matchLabels:
+              name: "ops-core"
+        - namespaceSelector:
+            matchLabels:
+              name: "kube-system"

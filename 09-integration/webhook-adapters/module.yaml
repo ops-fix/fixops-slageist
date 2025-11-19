@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "webhook-adapters"
+  owner: "team@example.com"
+  description: "Webhook adapters and handlers"
+  tags: ["domain:integration", "tiered:L1-L5"]
+spec:
+  moduleIdBase: "integration.webhook-adapters"
+  tiers:
+    - name: L1
+      moduleId: "integration.webhook-adapters@L1"
+      path: "webhook-adapters-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "contracts-validate"]
+    - name: L2
+      moduleId: "integration.webhook-adapters@L2"
+      path: "webhook-adapters-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests"]
+    - name: L3
+      moduleId: "integration.webhook-adapters@L3"
+      path: "webhook-adapters-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "policy-scan"]
+    - name: L4
+      moduleId: "integration.webhook-adapters@L4"
+      path: "webhook-adapters-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos"]
+    - name: L5
+      moduleId: "integration.webhook-adapters@L5"
+      path: "webhook-adapters-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos", "provenance-verify", "dr-strategy"]

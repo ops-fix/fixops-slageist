@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#", 
+  "$id": "https://platform-governance/schemas/k8s-resource-naming/v1.0.0",
+  "title": "Kubernetes资源命名验证架构",
+  "description": "验证Kubernetes资源命名规范",
+  "type": "object",
+  "properties": {
+    "K8S_SERVICE_PATTERN": {
+      "type": "string",
+      "format": "regex",
+      "description": "Kubernetes服务命名模式 (RFC 1123)"
+    },
+    "K8S_SERVICE_MAX_LENGTH": {
+      "type": "integer", 
+      "minimum": 1,
+      "maximum": 63,
+      "description": "服务名称最大长度"
+    },
+    "K8S_CONFIGMAP_PATTERN": {
+      "type": "string",
+      "format": "regex", 
+      "description": "ConfigMap命名模式，包含前缀验证"
+    },
+    "K8S_SECRET_PATTERN": {
+      "type": "string",
+      "format": "regex",
+      "description": "Secret命名模式，包含前缀验证"
+    }
+  },
+  "required": [
+    "K8S_SERVICE_PATTERN",
+    "K8S_CONFIGMAP_PATTERN", 
+    "K8S_SECRET_PATTERN"
+  ],
+  "additionalProperties": false
+}
