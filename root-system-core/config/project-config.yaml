@@ -1,0 +1,84 @@
+# 平台治理监控中心 - 项目基础配置
+# 遵循单一责任原则和完整契约设计
+
+type: project-config
+version: '1.0.0'
+created_at: '2024-01-01T00:00:00Z'
+updated_at: '2024-01-01T00:00:00Z'
+
+# 基础项目信息
+project:
+  name: 'platform-governance-monitoring'
+  version: '1.0.0'
+  namespace_prefix: 'platform-gov'
+  description: '平台治理与监控中心'
+
+# 命名空间配置
+namespace:
+  pattern: '^(team|tenant|feature|platform)-[a-z0-9-]+$'
+  max_length: 63
+  prefixes:
+    team: 'team'
+    tenant: 'tenant'
+    feature: 'feature'
+    platform: 'platform'
+
+# Kubernetes资源命名
+k8s_naming:
+  service:
+    pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])$'
+    max_length: 63
+  configmap:
+    pattern: '^(team|tenant|feature|platform)-[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+  secret:
+    pattern: '^(team|tenant|feature|platform)-[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+
+# 生命周期管理
+lifecycle:
+  validation_hooks:
+    pre_create:
+      - name: 'validate_namespace_pattern'
+        script: './scripts/validate-namespace.sh'
+        args: ['${NAMESPACE_NAME}']
+    post_create:
+      - name: 'apply_default_labels'
+        script: './scripts/apply-labels.sh'
+        args: ['${NAMESPACE_NAME}']
+
+# 审计配置
+audit:
+  enabled: true
+  storage_backend: 's3://platform-audit-logs'
+  retention_days: 365
+  track_operations: ['create', 'update', 'delete']
+
+# 失败处理策略
+fail_action:
+  on_validation_failure:
+    action: 'block'
+    notification: 'platform-team@company.com'
+    create_ticket: true
+  on_schema_error:
+    action: 'rollback'
+    fallback_config: 'config/fallback.env'
+
+# 修复指引
+remediation:
+  guidance: |
+    项目配置修复步骤：
+    1. 检查 PROJECT_NAME 是否符合命名规范
+    2. 验证 PROJECT_VERSION 是否为语义化版本
+    3. 确认 PROJECT_NAMESPACE_PREFIX 长度不超过20字符
+    4. 运行验证脚本：./scripts/validate-project-config.sh
+
+  namespace_guidance: |
+    命名空间修复步骤：
+    1. 检查前缀是否为 team、tenant、feature 或 platform
+    2. 确认名称只包含小写字母、数字和连字符
+    3. 验证总长度不超过63字符
+    4. 使用工具：kubectl create namespace --dry-run=client
+
+  examples:
+    valid_namespaces:
+      ['team-platform-dev', 'tenant-client-a', 'feature-auth', 'platform-gov-monitoring']
+    invalid_namespaces: ['Team-Platform', 'team_platform', 'prod-system']

@@ -1,0 +1,10 @@
+{
+  "module": "security-rbac",
+  "schema": "governance/modules/security-rbac/schema.json",
+  "vectors": [],
+  "stats": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0
+  }
+}

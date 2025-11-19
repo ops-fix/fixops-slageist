@@ -1,0 +1,150 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: require-governance-labels
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Namespace']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  parameters:
+    labels:
+      - key: 'team'
+        allowedRegex: '^[a-z][a-z0-9-]*$'
+      - key: 'owner'
+        allowedRegex: '^[a-z][a-z0-9-]*$'
+      - key: 'environment'
+        allowedRegex: '^(development|staging|production|test)$'
+      - key: 'app'
+        allowedRegex: '^[a-z][a-z0-9-]*$'
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sDisallowPrivileged
+metadata:
+  name: disallow-privileged-containers
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequireNonRoot
+metadata:
+  name: require-non-root-containers
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sReadOnlyRootFS
+metadata:
+  name: require-readonly-rootfs
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+  enforcementAction: dryrun # Start with audit mode
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sDisallowLatestTag
+metadata:
+  name: disallow-latest-tag-production
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+    namespaces:
+      - 'prod-*'
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequireResourceLimits
+metadata:
+  name: require-resource-limits
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+  enforcementAction: dryrun
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequireProbes
+metadata:
+  name: require-probes-production
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+    namespaces:
+      - 'prod-*'
+  parameters:
+    requireLiveness: true
+    requireReadiness: true
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sNamespaceNamingConvention
+metadata:
+  name: namespace-naming-convention
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Namespace']
+  parameters:
+    pattern: '^[a-z][a-z0-9-]*[a-z0-9]$'
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sDisallowHostNetwork
+metadata:
+  name: disallow-host-network
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  enforcementAction: deny
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sDisallowHostPath
+metadata:
+  name: disallow-hostpath-volumes
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+  parameters:
+    allowedPaths:
+      - '/var/log'
+      - '/var/lib/docker/containers'

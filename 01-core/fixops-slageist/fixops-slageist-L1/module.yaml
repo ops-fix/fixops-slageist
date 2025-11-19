@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: fixops-slageist
+  tier: L1
+  description: Basic SLA monitoring and tracking with simple metrics collection
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:fixops-slageist
+    - tier:L1
+spec:
+  moduleId: core.fixops-slageist@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - sla-validate
+
+  capabilities:
+    - sla_monitoring
+    - basic_metrics
+    - uptime_tracking
+    - simple_alerting
+
+  dependencies:
+    - core.eventing@L1
+    - observability.telemetry@L1
+
+  provides:
+    api:
+      - sla_api
+      - metrics_endpoint
+      - status_endpoint
+      - alert_endpoint
+    events:
+      - system.sla.measured
+      - system.sla.violated
+      - system.sla.alert
+
+  deployment:
+    runtime: nodejs
+    port: 3010
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready

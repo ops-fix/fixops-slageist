@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: lifecycle
+  tier: L2
+  description: Kubernetes-native lifecycle orchestration with rolling updates and canary deployments
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:lifecycle
+    - tier:L2
+spec:
+  moduleId: core.lifecycle@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - lifecycle-validate
+    - contract-tests
+
+  capabilities:
+    - kubernetes_orchestration
+    - rolling_updates
+    - canary_deployments
+    - blue_green_deployment
+    - automatic_rollback
+    - resource_management
+
+  dependencies:
+    - core.eventing@L2
+    - platform.operators@L2
+
+  provides:
+    api:
+      - lifecycle_api
+      - deploy_endpoint
+      - version_endpoint
+      - health_endpoint
+      - rollback_endpoint
+      - canary_endpoint
+    events:
+      - system.lifecycle.deployed
+      - system.lifecycle.started
+      - system.lifecycle.stopped
+      - system.lifecycle.updated
+      - system.lifecycle.rolledback
+
+  deployment:
+    runtime: nodejs
+    port: 3006
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

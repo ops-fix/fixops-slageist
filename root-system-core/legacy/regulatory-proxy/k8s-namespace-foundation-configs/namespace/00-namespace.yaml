@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agency-proxy
+  labels:
+    name: agency-proxy
+    environment: production
+    tier: application
+    app.kubernetes.io/name: regulatory-agency-proxy
+    app.kubernetes.io/component: proxy
+  annotations:
+    description: 'Regulatory Agency Proxy Namespace'
+    owner: 'platform-team@regulatory-agency.gov'
