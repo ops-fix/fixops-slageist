@@ -1,0 +1,24 @@
+{{- if .Values.canonicalEngine.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.canonicalEngine.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "level-1-embryonic.labels" . | nindent 4 }}
+    app: {{ .Values.canonicalEngine.name }}
+    component: canonical-engine
+spec:
+  type: {{ .Values.canonicalEngine.service.type }}
+  ports:
+  - name: http
+    port: {{ .Values.canonicalEngine.service.http.port }}
+    targetPort: {{ .Values.canonicalEngine.service.http.targetPort }}
+    protocol: TCP
+  - name: metrics
+    port: {{ .Values.canonicalEngine.service.metrics.port }}
+    targetPort: {{ .Values.canonicalEngine.service.metrics.targetPort }}
+    protocol: TCP
+  selector:
+    app: {{ .Values.canonicalEngine.name }}
+{{- end }}

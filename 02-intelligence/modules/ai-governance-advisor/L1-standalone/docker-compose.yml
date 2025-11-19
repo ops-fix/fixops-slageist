@@ -1,0 +1,172 @@
+version: '3.8'
+
+services:
+  # PostgreSQL - Main database
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-advisor-postgres
+    environment:
+      POSTGRES_DB: ai_governance
+      POSTGRES_USER: advisor
+      POSTGRES_PASSWORD: advisor_dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U advisor']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Qdrant - Vector database for RAG
+  qdrant:
+    image: qdrant/qdrant:v1.7.4
+    container_name: ai-advisor-qdrant
+    ports:
+      - '6333:6333'
+      - '6334:6334'
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:6333/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # NATS - Message bus for events
+  nats:
+    image: nats:2.10-alpine
+    container_name: ai-advisor-nats
+    command: '-js -m 8222'
+    ports:
+      - '4222:4222'
+      - '8222:8222'
+    healthcheck:
+      test:
+        ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:8222/healthz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis - Caching and rate limiting
+  redis:
+    image: redis:7-alpine
+    container_name: ai-advisor-redis
+    command: redis-server --maxmemory 2gb --maxmemory-policy allkeys-lru
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # AI Advisor API Service
+  api-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: ai-advisor-api
+    environment:
+      # Database
+      DATABASE_URL: 'postgresql://advisor:advisor_dev_password@postgres:5432/ai_governance'
+
+      # Vector DB
+      QDRANT_URL: 'http://qdrant:6333'
+      QDRANT_COLLECTION: 'governance_knowledge'
+
+      # Message Bus
+      NATS_URL: 'nats://nats:4222'
+
+      # Cache
+      REDIS_URL: 'redis://redis:6379'
+
+      # LLM Configuration (using local Ollama as fallback)
+      LLM_PROVIDER: 'ollama'
+      LLM_ENDPOINT: 'http://ollama:11434'
+      LLM_MODEL: 'llama3:8b'
+
+      # API Configuration
+      PORT: '8080'
+      LOG_LEVEL: 'info'
+      RATE_LIMIT_RPM: '60'
+
+    ports:
+      - '8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:8080/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # Web Dashboard
+  web-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: ai-advisor-web
+    environment:
+      API_URL: 'http://api-service:8080'
+      PORT: '3000'
+    ports:
+      - '3000:3000'
+    depends_on:
+      - api-service
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3000/']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # Ollama - Local LLM (optional, for development)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ai-advisor-ollama
+    ports:
+      - '11434:11434'
+    volumes:
+      - ollama_data:/root/.ollama
+    command: serve
+
+  # Initialize Ollama with llama3 model
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: ai-advisor-ollama-init
+    depends_on:
+      - ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        echo "Waiting for Ollama to be ready..."
+        sleep 10
+        ollama pull llama3:8b || echo "Model already exists"
+    restart: 'no'
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+  ollama_data:
+
+networks:
+  default:
+    name: ai-advisor-network

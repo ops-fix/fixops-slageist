@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-fixops-slageist-l2
+  namespace: fixops-system
+  labels:
+    app.kubernetes.io/name: fixops-slageist
+    app.kubernetes.io/version: '1.0.0'
+    app.kubernetes.io/component: consciousness-tracker
+    fixops.tier: 'L2'
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ops-fixops-slageist-l2
+  template:
+    metadata:
+      labels:
+        app: ops-fixops-slageist-l2
+        app.kubernetes.io/name: fixops-slageist
+        fixops.tier: 'L2'
+    spec:
+      serviceAccountName: fixops-slageist
+      containers:
+        - name: fixops-slageist
+          image: ops-fixops-slageist:l2
+          ports:
+            - containerPort: 3010
+              name: http
+            - containerPort: 9090
+              name: metrics
+          env:
+            - name: CONSCIOUSNESS_LEVEL
+              value: 'kubernetes-native'
+            - name: HEARTBEAT_INTERVAL
+              value: '5000'
+            - name: SLA_THRESHOLD
+              value: '95'
+            - name: REDIS_URL
+              value: 'redis://redis:6379'
+            - name: NODE_ENV
+              value: 'production'
+          resources:
+            limits:
+              memory: '256Mi'
+              cpu: '200m'
+            requests:
+              memory: '128Mi'
+              cpu: '100m'
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3010
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3010
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-fixops-slageist-l2
+  namespace: fixops-system
+  labels:
+    app.kubernetes.io/name: fixops-slageist
+    app.kubernetes.io/version: '1.0.0'
+    fixops.tier: 'L2'
+spec:
+  selector:
+    app: ops-fixops-slageist-l2
+  ports:
+    - name: http
+      port: 3010
+      targetPort: 3010
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
