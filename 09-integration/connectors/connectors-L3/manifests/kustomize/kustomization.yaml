@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: connectors-l3
+namespace: 09-integration-connectors
+commonLabels:
+  app.kubernetes.io/name: connectors
+  app.kubernetes.io/part-of: 09-integration
+  app.kubernetes.io/layer: L3
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

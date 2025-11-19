@@ -1,0 +1,103 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NAMESPACE_NAME}
+  labels:
+    # Standard namespace.io labels (platform-neutral)
+    namespace.io/name: ${NAMESPACE_NAME}
+    namespace.io/lifecycle: ${LIFECYCLE:-active}
+    namespace.io/tier: ${TIER:-application}
+    namespace.io/team: ${TEAM}
+    namespace.io/domain: ${DOMAIN}
+    namespace.io/environment: ${ENVIRONMENT}
+    
+    # Kubernetes standard labels
+    app.kubernetes.io/managed-by: gitops
+    app.kubernetes.io/part-of: ops-core-root-system
+    
+  annotations:
+    namespace.io/description: ${DESCRIPTION}
+    namespace.io/created: ${CREATED_DATE}
+    namespace.io/owner: ${OWNER_EMAIL}
+    
+    # GitOps annotations (platform-neutral)
+    gitops.namespace.io/sync-wave: "0"
+    gitops.namespace.io/prune: "true"
+---
+# ResourceQuota for the namespace
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ${NAMESPACE_NAME}-quota
+  namespace: ${NAMESPACE_NAME}
+  labels:
+    namespace.io/name: ${NAMESPACE_NAME}
+spec:
+  hard:
+    requests.cpu: "${CPU_REQUEST:-4}"
+    requests.memory: "${MEMORY_REQUEST:-8Gi}"
+    limits.cpu: "${CPU_LIMIT:-8}"
+    limits.memory: "${MEMORY_LIMIT:-16Gi}"
+    persistentvolumeclaims: "${PVC_COUNT:-10}"
+---
+# LimitRange for the namespace
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: ${NAMESPACE_NAME}-limits
+  namespace: ${NAMESPACE_NAME}
+  labels:
+    namespace.io/name: ${NAMESPACE_NAME}
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "${DEFAULT_CPU:-500m}"
+        memory: "${DEFAULT_MEMORY:-512Mi}"
+      defaultRequest:
+        cpu: "${DEFAULT_CPU_REQUEST:-100m}"
+        memory: "${DEFAULT_MEMORY_REQUEST:-128Mi}"
+      max:
+        cpu: "${MAX_CPU:-2}"
+        memory: "${MAX_MEMORY:-4Gi}"
+      min:
+        cpu: "${MIN_CPU:-10m}"
+        memory: "${MIN_MEMORY:-32Mi}"
+---
+# NetworkPolicy - Deny all by default
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ${NAMESPACE_NAME}-deny-all
+  namespace: ${NAMESPACE_NAME}
+  labels:
+    namespace.io/name: ${NAMESPACE_NAME}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# NetworkPolicy - Allow internal communication
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ${NAMESPACE_NAME}-allow-internal
+  namespace: ${NAMESPACE_NAME}
+  labels:
+    namespace.io/name: ${NAMESPACE_NAME}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              namespace.io/name: ${NAMESPACE_NAME}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              namespace.io/name: ${NAMESPACE_NAME}

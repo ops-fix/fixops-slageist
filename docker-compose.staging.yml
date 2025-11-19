@@ -1,0 +1,197 @@
+# Staging Docker Compose Configuration
+# ========================================
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.staging.yml up
+# ========================================
+
+version: '3.8'
+
+services:
+  # Override services with staging settings (similar to prod but with debug enabled)
+  
+  identity-service:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  event-bus:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+
+  brain:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  heart:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  heartbeat:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  ai-agent:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  policy-evaluator:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+
+  backend:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  frontend:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  database:
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=ai_architect_staging
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  prometheus:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=7d'
+
+  grafana:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  jaeger:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+
+  model-registry:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 1G
+
+  auto-remediation:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  rag-decision-support:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  sbom-tools:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  attestation:
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - LOG_LEVEL=debug
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M

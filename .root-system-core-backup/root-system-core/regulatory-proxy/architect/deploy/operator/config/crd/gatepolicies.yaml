@@ -1,0 +1,130 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: gatepolicies.architect.gov.dev
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.13.0
+spec:
+  group: architect.gov.dev
+  names:
+    kind: GatePolicy
+    listKind: GatePolicyList
+    plural: gatepolicies
+    singular: gatepolicy
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.enforce
+      name: Enforce
+      type: boolean
+    - jsonPath: .status.passed
+      name: Passed
+      type: boolean
+    - jsonPath: .status.violationCount
+      name: Violations
+      type: integer
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: GatePolicy is the Schema for the gatepolicies API
+        properties:
+          apiVersion:
+            description: 'APIVersion defines the versioned schema of this representation'
+            type: string
+          kind:
+            description: 'Kind is a string value representing the REST resource'
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: GatePolicySpec defines the desired state of GatePolicy
+            properties:
+              enforce:
+                default: true
+                description: Enforce determines if violations should block or alert
+                type: boolean
+              failureAction:
+                default: block
+                description: FailureAction determines action on policy failure
+                enum:
+                - block
+                - alert
+                - log
+                type: string
+              policies:
+                description: Policies is the list of policy names that need to pass
+                items:
+                  type: string
+                type: array
+              targets:
+                description: Targets is the list of resource selectors
+                items:
+                  type: string
+                type: array
+              timeout:
+                default: 30s
+                description: Timeout for policy evaluation
+                type: string
+            type: object
+          status:
+            description: GatePolicyStatus defines the observed state of GatePolicy
+            properties:
+              conditions:
+                description: Conditions represent observations of state
+                items:
+                  description: Condition contains details for one aspect of the current state
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              lastRun:
+                description: LastRun timestamp of last evaluation
+                format: date-time
+                type: string
+              messages:
+                description: Messages about policy evaluation
+                items:
+                  type: string
+                type: array
+              passed:
+                description: Passed indicates if last evaluation passed
+                type: boolean
+              phase:
+                description: Phase represents the current phase
+                enum:
+                - Pending
+                - Active
+                - Failed
+                - Suspended
+                type: string
+              violationCount:
+                description: ViolationCount is the number of violations
+                type: integer
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

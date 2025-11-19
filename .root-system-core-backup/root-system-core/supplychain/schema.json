@@ -1,0 +1,662 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://governance-platform/schemas/sbom/v1.0.0",
+  "title": "治理平台SBOM配置模式",
+  "description": "自动化软件物料清单管理与供应链安全配置模式",
+  "type": "object",
+  "properties": {
+    "generation": {
+      "type": "object",
+      "description": "SBOM生成配置",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["SPDX", "CycloneDX", "SWID"],
+          "default": "CycloneDX",
+          "description": "SBOM输出格式"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+$",
+          "default": "1.4",
+          "description": "SBOM格式版本"
+        },
+        "includeDevDependencies": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否包含开发依赖"
+        },
+        "includeHashes": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否包含组件哈希值"
+        },
+        "depth": {
+          "type": "string",
+          "enum": ["shallow", "deep", "complete"],
+          "default": "complete",
+          "description": "依赖关系扫描深度"
+        },
+        "outputFormats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["json", "xml", "spdx", "html", "pdf"]
+          },
+          "default": ["json", "xml"],
+          "description": "支持的输出格式列表"
+        }
+      },
+      "required": ["format", "version"],
+      "additionalProperties": false
+    },
+    "security": {
+      "type": "object",
+      "description": "安全扫描配置",
+      "properties": {
+        "vulnerabilityScan": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用漏洞扫描"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["NVD", "OSV", "GHSA", "CUSTOM"]
+              },
+              "default": ["NVD", "OSV", "GHSA"],
+              "description": "漏洞数据源"
+            },
+            "scanInterval": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 10080,
+              "default": 1440,
+              "description": "扫描频率（分钟）"
+            },
+            "severityThreshold": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "critical"],
+              "default": "medium",
+              "description": "严重性阈值"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "licenseCompliance": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用许可证合规性检查"
+            },
+            "allowedLicenses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC"],
+              "description": "允许的许可证列表"
+            },
+            "reviewRequired": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["GPL-*", "LGPL-*", "AGPL-*"],
+              "description": "需要审查的许可证模式"
+            },
+            "forbiddenLicenses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["SSPL", "BUSL-1.1"],
+              "description": "禁止的许可证列表"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["vulnerabilityScan", "licenseCompliance"],
+      "additionalProperties": false
+    },
+    "hashing": {
+      "type": "object",
+      "description": "哈希计算配置",
+      "properties": {
+        "algorithms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["md5", "sha1", "sha256", "sha512"]
+          },
+          "default": ["sha256", "sha512"],
+          "description": "使用的哈希算法"
+        },
+        "defaultAlgorithm": {
+          "type": "string",
+          "enum": ["md5", "sha1", "sha256", "sha512"],
+          "default": "sha256",
+          "description": "默认哈希算法"
+        },
+        "verification": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用哈希验证"
+            },
+            "onFailure": {
+              "type": "string",
+              "enum": ["warn", "block", "quarantine"],
+              "default": "block",
+              "description": "验证失败时的行为"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["algorithms", "defaultAlgorithm"],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "object",
+      "description": "事件处理配置",
+      "properties": {
+        "autoGeneration": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用自动生成"
+            },
+            "triggers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["build_completion", "dependency_update", "release_creation", "security_scan"]
+              },
+              "default": ["build_completion", "dependency_update", "release_creation"],
+              "description": "自动生成触发条件"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "handlers": {
+          "type": "object",
+          "properties": {
+            "sbom_generated": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["vulnerability_scan", "license_check", "audit_log"]
+                  },
+                  "default": ["vulnerability_scan", "license_check"]
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "vulnerability_detected": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "severityThreshold": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "critical"],
+                  "default": "medium"
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["alert_team", "block_deployment", "create_ticket"]
+                  },
+                  "default": ["alert_team", "block_deployment"]
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "license_violation": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["alert_legal", "block_deployment", "require_approval"]
+                  },
+                  "default": ["alert_legal", "block_deployment"]
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["sbom_generated", "vulnerability_detected", "license_violation"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["autoGeneration", "handlers"],
+      "additionalProperties": false
+    },
+    "supplyChain": {
+      "type": "object",
+      "description": "供应链安全配置",
+      "properties": {
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用来源验证"
+            },
+            "requireSignatures": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否要求签名验证"
+            },
+            "allowedRegistries": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["registry.npmjs.org", "registry.yarnpkg.com", "docker.io"],
+              "description": "允许的注册表列表"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "dependencyAnalysis": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用依赖关系分析"
+            },
+            "maxDepth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "description": "分析深度"
+            },
+            "excludePatterns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": ["test-*", "*-test", "dev-*"],
+              "description": "排除模式列表"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["provenance", "dependencyAnalysis"],
+      "additionalProperties": false
+    },
+    "integrations": {
+      "type": "object",
+      "description": "集成配置",
+      "properties": {
+        "cicd": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用CI/CD集成"
+            },
+            "generateOnBuild": {
+              "type": "boolean",
+              "default": true,
+              "description": "构建时是否生成SBOM"
+            },
+            "verifyBeforeDeploy": {
+              "type": "boolean",
+              "default": true,
+              "description": "部署前是否验证SBOM"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "securityTools": {
+          "type": "object",
+          "properties": {
+            "snyk": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "apiKey": {
+                  "type": "string",
+                  "description": "Snyk API密钥"
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "trivy": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "ossIndex": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "monitoring": {
+          "type": "object",
+          "properties": {
+            "prometheus": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "auditLog": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["cicd", "monitoring"],
+      "additionalProperties": false
+    },
+    "reporting": {
+      "type": "object",
+      "description": "报告配置",
+      "properties": {
+        "autoReports": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "是否启用自动报告"
+            },
+            "schedule": {
+              "type": "string",
+              "enum": ["hourly", "daily", "weekly", "monthly"],
+              "default": "daily",
+              "description": "报告生成频率"
+            },
+            "formats": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["pdf", "html", "json", "csv"]
+              },
+              "default": ["pdf", "html"],
+              "description": "报告格式"
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "alerts": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "default": []
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "slack": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "webhookUrl": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "webhook": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "endpoints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "default": []
+                }
+              },
+              "required": ["enabled"],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["autoReports"],
+      "additionalProperties": false
+    },
+    "retention": {
+      "type": "object",
+      "description": "保留策略配置",
+      "properties": {
+        "documents": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "default": 365
+            },
+            "autoCleanup": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "scanResults": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 90
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "eventLogs": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 730,
+              "default": 180
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["documents", "scanResults", "eventLogs"],
+      "additionalProperties": false
+    },
+    "performance": {
+      "type": "object",
+      "description": "性能配置",
+      "properties": {
+        "parallelProcessing": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "maxConcurrent": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 5
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        },
+        "cache": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "ttl": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440,
+              "default": 60
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["parallelProcessing", "cache"],
+      "additionalProperties": false
+    },
+    "debug": {
+      "type": "object",
+      "description": "调试配置",
+      "properties": {
+        "verboseLogging": {
+          "type": "boolean",
+          "default": false
+        },
+        "saveTempFiles": {
+          "type": "boolean",
+          "default": false
+        },
+        "profiling": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "generation",
+    "security",
+    "hashing",
+    "events",
+    "supplyChain",
+    "integrations",
+    "reporting",
+    "retention",
+    "performance"
+  ],
+  "additionalProperties": false
+}

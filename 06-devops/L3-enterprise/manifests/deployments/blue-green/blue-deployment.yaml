@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-platform-blue
+  labels:
+    app: ai-platform
+    version: blue
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ai-platform
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: ai-platform
+        version: blue
+    spec:
+      containers:
+        - name: ai-platform
+          image: ghcr.io/ai-platform:v1.2.3
+          ports:
+            - containerPort: 8080
+          env:
+            - name: VERSION
+              value: "blue"
