@@ -1,0 +1,14 @@
+extends: default
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  indentation:
+    spaces: 2
+    indent-sequences: whatever
+  trailing-spaces: disable
+  document-start: disable
+  key-duplicates: enable
+  truthy:
+    allowed-values: []

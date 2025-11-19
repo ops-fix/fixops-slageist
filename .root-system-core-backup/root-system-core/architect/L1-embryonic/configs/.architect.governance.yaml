@@ -1,0 +1,60 @@
+---
+# 治理模型與審批流定義
+apiVersion: architect.platform/v1alpha1
+kind: GovernanceModel
+metadata:
+  name: production-governance
+  environment: production
+
+spec:
+  governance_philosophy: "self_evolving_organism"
+
+  decision_model:
+    type: "gate_based_topology"
+    enforcement: "strict"
+    default_decision: "deny"
+
+  approval_workflows:
+    production_changes:
+      enabled: true
+      required_approvers: 2
+      approver_roles: ["enterprise_architect", "security_architect"]
+      timeout: "24h"
+      auto_reject_on_timeout: true
+
+    policy_updates:
+      enabled: true
+      required_approvers: 1
+      approver_roles: ["enterprise_architect"]
+      timeout: "4h"
+
+    emergency_bypass:
+      enabled: true
+      required_approvers: 1
+      approver_roles: ["enterprise_architect"]
+      timeout: "15m"
+      audit_level: "critical"
+      notification:
+        - "ciso@enterprise.com"
+        - "platform-leads@enterprise.com"
+
+  change_management:
+    require_change_ticket: true
+    change_window:
+      production:
+        allowed_days: ["Tuesday", "Wednesday", "Thursday"]
+        allowed_hours: "20:00-04:00 UTC"
+        freeze_periods:
+          - {start: "2025-11-20", end: "2025-12-05", reason: "Holiday Freeze"}
+
+  evolution_parameters:
+    learning_rate: 0.95
+    adaptation_speed: realtime
+    mutation_rate: 0.001
+    natural_selection: true
+
+  audit:
+    enabled: true
+    retention: "7y"
+    immutable: true
+    encryption: "AES-256-GCM"

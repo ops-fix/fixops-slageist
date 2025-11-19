@@ -1,0 +1,58 @@
+name: Tonke Governance Workflow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  TONKE_API_KEY: ${{ secrets.TONKE_API_KEY }}
+  TONKE_MODE: production
+
+jobs:
+  tonke-run:
+    name: Execute Tonke with Governance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🧾 Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: 🧪 Print Tonke Mode
+        run: echo "🔧 Tonke mode is $TONKE_MODE"
+
+      - name: ⚙️ Install Tonke CLI (if needed)
+        run: |
+          if ! command -v tonke &> /dev/null; then
+            echo "Installing Tonke CLI..."
+            curl -sSL https://tonke.io/install.sh | bash
+          else
+            echo "Tonke CLI already installed."
+          fi
+
+      - name: 🚀 Run Tonke
+        run: |
+          echo "Running Tonke with mode=$TONKE_MODE"
+          tonke --mode $TONKE_MODE --key $TONKE_API_KEY > output.json
+
+      - name: ✅ Validate Tonke Output
+        run: |
+          if [ ! -s output.json ]; then
+            echo "❌ Tonke output missing or empty"
+            exit 1
+          fi
+          echo "✅ Tonke output verified"
+          cat output.json
+
+      - name: 📦 Upload Tonke Artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: tonke-output
+          path: output.json
+
+      - name: 🧠 Inject Governance Metadata
+        run: |
+          echo "event=tonke_execution" >> $GITHUB_ENV
+          echo "governance_trace=enabled" >> $GITHUB_ENV
+          echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV

@@ -1,0 +1,278 @@
+# Regulatory Agency Proxy - Configuration Example
+# Copy this file to config.yaml and customize for your environment
+
+# Control Plane Configuration
+controlPlane:
+  # Policy Engine Settings
+  policyEngine:
+    enabled: true
+    enforcementMode: "strict"  # Options: strict, permissive, audit-only
+    allowOverride: false
+    requireApproval: true
+    cacheTTL: 3600  # seconds
+  
+  # Compliance Validator Settings
+  complianceValidator:
+    enabled: true
+    frameworks:
+      - name: "SOC2"
+        enabled: true
+        strictMode: true
+      - name: "GDPR"
+        enabled: true
+        strictMode: true
+      - name: "HIPAA"
+        enabled: true
+        strictMode: true
+      - name: "PCI-DSS"
+        enabled: true
+        strictMode: true
+      - name: "ISO27001"
+        enabled: false
+        strictMode: false
+  
+  # Audit System Settings
+  auditSystem:
+    enabled: true
+    retentionDays: 2555  # 7 years for regulatory compliance
+    encryption: true
+    storage:
+      type: "s3"  # Options: s3, postgres, mongodb
+      bucket: "regulatory-audit-logs"
+      region: "us-east-1"
+    indexing: true
+    realTimeAlerts: true
+  
+  # Config Manager Settings
+  configManager:
+    enabled: true
+    hotReload: true
+    validation: true
+    versionControl: true
+
+# Data Plane Configuration
+dataPlane:
+  # Agency Adapter Configurations
+  agencies:
+    # SEC - Securities and Exchange Commission
+    - name: "sec"
+      enabled: true
+      type: "securities-commission"
+      endpoint: "https://api.sec.gov"
+      authType: "api-key"
+      credentials:
+        apiKeySecretRef: "sec-api-key"
+      timeout: 30000
+      retryAttempts: 3
+      retryDelay: 1000
+      rateLimit:
+        enabled: true
+        requestsPerSecond: 10
+    
+    # IRS - Internal Revenue Service
+    - name: "irs"
+      enabled: true
+      type: "tax-authority"
+      endpoint: "https://api.irs.gov"
+      authType: "certificate"
+      credentials:
+        certificateSecretRef: "irs-client-cert"
+      timeout: 60000
+      retryAttempts: 3
+      retryDelay: 2000
+      rateLimit:
+        enabled: true
+        requestsPerSecond: 5
+    
+    # FDA - Food and Drug Administration
+    - name: "fda"
+      enabled: true
+      type: "health-authority"
+      endpoint: "https://api.fda.gov"
+      authType: "api-key"
+      credentials:
+        apiKeySecretRef: "fda-api-key"
+      timeout: 30000
+      retryAttempts: 3
+      retryDelay: 1000
+      rateLimit:
+        enabled: true
+        requestsPerSecond: 15
+    
+    # EPA - Environmental Protection Agency
+    - name: "epa"
+      enabled: false
+      type: "environmental-authority"
+      endpoint: "https://api.epa.gov"
+      authType: "api-key"
+      credentials:
+        apiKeySecretRef: "epa-api-key"
+      timeout: 30000
+      retryAttempts: 3
+      retryDelay: 1000
+    
+    # OSHA - Occupational Safety and Health Administration
+    - name: "osha"
+      enabled: false
+      type: "safety-authority"
+      endpoint: "https://api.osha.gov"
+      authType: "oauth2"
+      credentials:
+        clientIdSecretRef: "osha-client-id"
+        clientSecretSecretRef: "osha-client-secret"
+      timeout: 30000
+      retryAttempts: 3
+      retryDelay: 1000
+  
+  # Data Validation Settings
+  validation:
+    enabled: true
+    schemaValidation: true
+    dataIntegrity: true
+    sanitization: true
+
+# Security Configuration
+security:
+  # TLS/mTLS Settings
+  tls:
+    enabled: true
+    minVersion: "1.3"
+    cipherSuites:
+      - "TLS_AES_128_GCM_SHA256"
+      - "TLS_AES_256_GCM_SHA384"
+      - "TLS_CHACHA20_POLY1305_SHA256"
+    clientAuth: "require"  # Options: require, verify, none
+  
+  # Certificate Management
+  certificates:
+    autoRotate: true
+    rotationDays: 30
+    storageSecretRef: "regulatory-proxy-certs"
+  
+  # Access Control
+  accessControl:
+    enabled: true
+    rbac: true
+    defaultDeny: true
+  
+  # Encryption
+  encryption:
+    atRest: true
+    inTransit: true
+    algorithm: "AES-256-GCM"
+
+# Observability Configuration
+observability:
+  # Metrics
+  metrics:
+    enabled: true
+    port: 9090
+    path: "/metrics"
+    exporters:
+      - "prometheus"
+    customMetrics: true
+  
+  # Logging
+  logging:
+    level: "info"  # Options: debug, info, warn, error
+    format: "json"
+    outputs:
+      - "stdout"
+      - "file"
+    file:
+      path: "/var/log/regulatory-proxy"
+      maxSize: "100MB"
+      maxBackups: 10
+      compress: true
+  
+  # Tracing
+  tracing:
+    enabled: true
+    sampler: "probabilistic"
+    samplingRate: 0.1
+    exporters:
+      - "jaeger"
+    endpoint: "http://jaeger:14268/api/traces"
+  
+  # Alerting
+  alerting:
+    enabled: true
+    channels:
+      - type: "email"
+        recipients:
+          - "compliance-team@company.com"
+          - "security-team@company.com"
+      - type: "slack"
+        webhook: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+      - type: "pagerduty"
+        integrationKey: "YOUR_PAGERDUTY_KEY"
+
+# Performance Configuration
+performance:
+  # Connection Pooling
+  connectionPool:
+    enabled: true
+    maxConnections: 100
+    minConnections: 10
+    connectionTimeout: 30000
+  
+  # Caching
+  cache:
+    enabled: true
+    type: "redis"  # Options: redis, memcached, in-memory
+    ttl: 3600
+    maxSize: "1GB"
+  
+  # Rate Limiting
+  rateLimit:
+    enabled: true
+    global:
+      requestsPerSecond: 1000
+      burstSize: 2000
+    perUser:
+      requestsPerSecond: 10
+      burstSize: 20
+  
+  # Timeouts
+  timeouts:
+    request: 30000
+    idle: 300000
+    shutdown: 30000
+
+# High Availability Configuration
+highAvailability:
+  enabled: true
+  replicas: 3
+  autoScaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPU: 70
+    targetMemory: 80
+  
+  healthChecks:
+    liveness:
+      enabled: true
+      path: "/health/live"
+      interval: 10
+      timeout: 5
+    readiness:
+      enabled: true
+      path: "/health/ready"
+      interval: 5
+      timeout: 3
+    startup:
+      enabled: true
+      path: "/health/startup"
+      interval: 5
+      timeout: 3
+      failureThreshold: 30
+
+# Development/Testing Configuration
+development:
+  enabled: false
+  mockAgencies: false
+  debugMode: false
+  testData:
+    enabled: false
+    seedData: false
