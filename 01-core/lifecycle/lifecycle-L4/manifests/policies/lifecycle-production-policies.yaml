@@ -1,0 +1,159 @@
+# Lifecycle Service L4 Policies - Production SLA Management
+# L4 (Production) policies for HA consciousness monitoring and disaster recovery
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: lifecycle-production-reliability
+  annotations:
+    policies.kyverno.io/title: Lifecycle Production Reliability
+    policies.kyverno.io/category: Production, High Availability
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: require-ha-consciousness-monitoring
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'fixops-slageist'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'FixOps SLAgeist must be configured for high availability'
+        pattern:
+          spec:
+            replicas: '>=2'
+            strategy:
+              type: RollingUpdate
+              rollingUpdate:
+                maxUnavailable: 1
+            template:
+              spec:
+                affinity:
+                  podAntiAffinity:
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                      - weight: 100
+                        podAffinityTerm:
+                          labelSelector:
+                            matchExpressions:
+                              - key: app
+                                operator: In
+                                values: ['fixops-slageist']
+                          topologyKey: kubernetes.io/hostname
+
+    - name: require-disaster-recovery-backup
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'fixops-slageist'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'FixOps SLAgeist must have disaster recovery configuration'
+        pattern:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: fixops-slageist
+                    env:
+                      - name: DR_BACKUP_ENABLED
+                        value: 'true'
+                      - name: CONSCIOUSNESS_BACKUP_INTERVAL
+                        value: '300s'
+                      - name: CROSS_REGION_REPLICATION
+                        value: 'true'
+                    volumeMounts:
+                      - name: consciousness-backup
+                        mountPath: '/backup'
+                volumes:
+                  - name: consciousness-backup
+                    persistentVolumeClaim:
+                      claimName: 'consciousness-backup-pvc'
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: lifecycleproductionsecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: LifecycleProductionSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            minConsciousnessLevel:
+              type: number
+              minimum: 0.8
+              maximum: 1.0
+            maxDowntimeSeconds:
+              type: integer
+            requireHealthEndpoints:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package lifecycle.l4.production
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "fixops-slageist"
+          input.parameters.requireHealthEndpoints == true
+          
+          # Check for comprehensive health endpoints
+          containers := input.review.object.spec.template.spec.containers
+          slageist_container := containers[_]
+          slageist_container.name == "fixops-slageist"
+          
+          not has_all_health_checks(slageist_container)
+          msg := "FixOps SLAgeist must have liveness, readiness, and startup probes"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          input.review.object.metadata.name == "fixops-slageist-config"
+          
+          # Validate consciousness level requirements
+          data := input.review.object.data
+          consciousness_threshold := to_number(object.get(data, "consciousness_threshold", "0"))
+          min_level := input.parameters.minConsciousnessLevel
+          
+          consciousness_threshold < min_level
+          msg := sprintf("Consciousness threshold %v below production minimum %v", 
+            [consciousness_threshold, min_level])
+        }
+
+        has_all_health_checks(container) {
+          container.livenessProbe.httpGet.path == "/health"
+          container.readinessProbe.httpGet.path == "/ready"
+          container.startupProbe.httpGet.path == "/consciousness"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: LifecycleProductionSecurity
+metadata:
+  name: lifecycle-production-l4
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment']
+      - apiGroups: ['']
+        kinds: ['ConfigMap']
+    namespaces: ['ops-core']
+  parameters:
+    minConsciousnessLevel: 0.85
+    maxDowntimeSeconds: 30
+    requireHealthEndpoints: true

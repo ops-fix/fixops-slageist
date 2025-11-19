@@ -1,0 +1,99 @@
+name: integration-layer
+version: 1.0.0
+owner: integration-team
+language: typescript
+type: integration-module
+
+description: |
+  Integration layer providing marketplace plugins, webhook adapters,
+  and connectors for external system integration.
+
+components:
+  marketplace-plugins:
+    type: plugin-system
+    path: marketplace-plugins/
+    enabled: true
+    description: 'Plugin architecture for extensibility'
+    plugin_types:
+      - governance-plugins
+      - compliance-plugins
+      - notification-plugins
+      - reporting-plugins
+
+  webhook-adapters:
+    type: webhook-handlers
+    path: webhook-adapters/
+    enabled: true
+    description: 'Webhook adapters for external systems'
+    supported_systems:
+      - github
+      - gitlab
+      - slack
+      - teams
+      - pagerduty
+
+  connectors:
+    type: integrations
+    path: connectors/
+    enabled: true
+    description: 'Connectors for external services and APIs'
+    connector_types:
+      - cloud-providers
+      - identity-providers
+      - ticketing-systems
+      - monitoring-systems
+
+dependencies:
+  - name: 'axios'
+    version: '1.6.0'
+    ecosystem: npm
+  - name: '@octokit/rest'
+    version: '20.0.0'
+    ecosystem: npm
+  - name: '@slack/web-api'
+    version: '6.9.0'
+    ecosystem: npm
+
+governance-policies:
+  - policy: webhook-validation
+    enforcement: enforce
+    severity: high
+  - policy: api-key-rotation
+    enforcement: audit
+    severity: medium
+  - policy: rate-limiting
+    enforcement: enforce
+    severity: medium
+
+sbom-enabled: true
+security-level: high
+
+validation:
+  lint: true
+  type-check: true
+  security-scan: true
+
+testing:
+  unit-tests: '**/*.test.ts'
+  integration-tests: ../13-testing/e2e/e2e-L3/tests/integration/
+
+observability:
+  metrics_enabled: true
+  logging_enabled: true
+  webhook_tracking: true
+  dashboards:
+    - ../08-observability/grafana/dashboards/integrations.json
+
+ci-workflow: ../06-devops/pipelines/integration-ci.yml
+
+metadata:
+  created_at: '2025-11-06T18:00:00Z'
+  updated_at: '2025-11-06T18:00:00Z'
+  maintained_by: integration-team
+  contacts:
+    - integrations@ai-architect-platform.com
+  tags:
+    - integration
+    - webhooks
+    - plugins
+    - connectors

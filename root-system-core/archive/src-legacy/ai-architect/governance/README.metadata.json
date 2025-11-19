@@ -1,0 +1,37 @@
+{
+  "type": "bilingual-doc-governance",
+  "doc_id": "ai-architect-governance",
+  "title_zh": "Governance 模組",
+  "title_en": "Governance Module",
+  "responsibility_zh": "governance 模組的功能邏輯",
+  "responsibility_en": "Functional logic for governance module",
+  "category": "governance",
+  "version": "1.0.0",
+  "content": {
+    "overview_zh": "Governance 模組提供的核心功能與治理邏輯。",
+    "overview_en": "Core features and governance logic provided by the Governance module.",
+    "features_zh": "- 功能待補充\n- 請根據實際代碼分析補充",
+    "features_en": "- Features to be added\n- Please supplement based on actual code analysis"
+  },
+  "relationships": {
+    "depends_on": [],
+    "conflicts_with": [],
+    "extends": [],
+    "supersedes": []
+  },
+  "sbom": {
+    "authors": ["architecture-team"],
+    "last_modified": "2025-11-01",
+    "source_file": "src/ai-architect/governance/README.md",
+    "template_source": "governance/modules/doc-governance/templates/bilingual-module.md.template",
+    "generated": true,
+    "checksum": "aaee54069c324bee49e86c5101ab2820cf441c76cf842a594189eb3c749c24fe"
+  },
+  "validation": {
+    "max_length": 10000,
+    "required_sections": ["概述 / Overview", "核心功能 / Core Features"],
+    "forbidden_patterns": ["TODO(?!:)", "FIXME", "XXX"]
+  },
+  "tags": ["governance", "typescript"],
+  "status": "draft"
+}

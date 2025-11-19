@@ -1,0 +1,272 @@
+# Phase 4: Wrapper Layer Adjustment Plan
+#
+# Updates wrapper components, context providers, validators, and hooks
+# with namespace-aligned naming and registration
+
+$schema: 'https://platform-governance/schemas/wrapper-refactor/v1.0.0'
+version: '1.0.0'
+description: 'Wrapper layer refactoring plan for namespace governance'
+lastUpdated: '2025-11-05T13:02:40.291Z'
+
+metadata:
+  phase: 4
+  title: 'Wrapper Layer Adjustment'
+  namespace-governed: true
+  governance-level: 'blueprint'
+
+# Wrapper Components
+wrapperComponents:
+  governance:
+    - component: 'GovernanceChannel'
+      namespace: 'modules.governance-channel'
+      physicalPath: 'root-system-core/modules/GovernanceChannel.ts'
+      virtualName: '60-governance-channel'
+      updates:
+        - type: 'metadata'
+          action: 'add'
+          data:
+            namespace-governed: true
+            version: '2.0.0'
+            wrapper-type: 'channel'
+
+    - component: 'GovernanceTrigger'
+      namespace: 'modules.governance-trigger'
+      physicalPath: 'root-system-core/modules/GovernanceTrigger.ts'
+      virtualName: '00-governance-trigger'
+      updates:
+        - type: 'metadata'
+          action: 'add'
+          data:
+            namespace-governed: true
+            version: '2.0.0'
+            wrapper-type: 'trigger'
+
+    - component: 'ErrorBoundary'
+      namespace: 'modules.error-boundary'
+      physicalPath: 'root-system-core/modules/errorBoundary.tsx'
+      virtualName: '90-error-boundary'
+      updates:
+        - type: 'metadata'
+          action: 'add'
+          data:
+            namespace-governed: true
+            version: '2.0.0'
+            wrapper-type: 'boundary'
+
+    - component: 'AuthGuard'
+      namespace: 'modules.auth-guard'
+      physicalPath: 'root-system-core/modules/authGuard.tsx'
+      virtualName: '30-auth-guard'
+      updates:
+        - type: 'metadata'
+          action: 'add'
+          data:
+            namespace-governed: true
+            version: '2.0.0'
+            wrapper-type: 'guard'
+
+  channels:
+    - component: 'RestChannel'
+      namespace: 'interaction.channels.rest'
+      physicalPath: 'root-system-core/interaction/channels/RestChannel.ts'
+      virtualName: '61-rest-channel'
+      registration:
+        registryKey: 'channel.rest'
+        protocol: 'http'
+        capabilities: ['request-response', 'async']
+
+    - component: 'WebSocketChannel'
+      namespace: 'interaction.channels.websocket'
+      physicalPath: 'root-system-core/interaction/channels/WebSocketChannel.ts'
+      virtualName: '62-websocket-channel'
+      registration:
+        registryKey: 'channel.websocket'
+        protocol: 'ws'
+        capabilities: ['bidirectional', 'streaming']
+
+    - component: 'SSEChannel'
+      namespace: 'interaction.channels.sse'
+      physicalPath: 'root-system-core/interaction/channels/SSEChannel.ts'
+      virtualName: '63-sse-channel'
+      registration:
+        registryKey: 'channel.sse'
+        protocol: 'sse'
+        capabilities: ['server-push', 'streaming']
+
+# React Hooks
+hooks:
+  governance:
+    - hook: 'useGovernanceSections'
+      namespace: 'interaction.hooks.governance-sections'
+      physicalPath: 'root-system-core/interaction/hooks/useGovernanceSections.tsx'
+      virtualName: '60-use-governance-sections'
+      hookType: 'state-management'
+      dependencies: ['gov.core.state', 'gov.meta.metadata-manager']
+      registration:
+        registryKey: 'hook.governance-sections'
+        category: 'governance'
+
+    - hook: 'useGovernanceArchitect'
+      namespace: 'interaction.hooks.governance-architect'
+      physicalPath: 'root-system-core/interaction/hooks/useGovernanceArchitect.ts'
+      virtualName: '61-use-governance-architect'
+      hookType: 'integration'
+      dependencies: ['gov.core.state', 'interaction.channels.governance']
+      registration:
+        registryKey: 'hook.governance-architect'
+        category: 'governance'
+
+# Context Providers
+contextProviders:
+  - provider: 'GovernanceMetadataProvider'
+    namespace: 'gov.meta.provider'
+    usage: 'Provides governance metadata to React components'
+    registration:
+      registryKey: 'context.governance-metadata'
+      scope: 'global'
+
+  - provider: 'EvolutionStateProvider'
+    namespace: 'gov.evolution.provider'
+    usage: 'Provides evolution state to React components'
+    registration:
+      registryKey: 'context.evolution-state'
+      scope: 'feature'
+
+  - provider: 'AuditContextProvider'
+    namespace: 'gov.audit.provider'
+    usage: 'Provides audit context to components'
+    registration:
+      registryKey: 'context.audit'
+      scope: 'global'
+
+# Validators (Wrapper Layer)
+validatorWrappers:
+  - validator: 'IdentityValidatorWrapper'
+    namespace: 'modules.validators.identity-wrapper'
+    coreValidator: 'gov.validators.identity'
+    physicalPath: 'root-system-core/modules/validators/identityValidator.ts'
+    virtualName: '30-identity-validator-wrapper'
+    registration:
+      registryKey: 'validator.identity.wrapper'
+      wraps: 'gov.validators.identity'
+
+  - validator: 'SectionValidatorWrapper'
+    namespace: 'modules.validators.section-wrapper'
+    coreValidator: 'gov.validators.section'
+    physicalPath: 'root-system-core/modules/validators/sectionValidator.ts'
+    virtualName: '32-section-validator-wrapper'
+    registration:
+      registryKey: 'validator.section.wrapper'
+      wraps: 'gov.validators.section'
+
+  - validator: 'SelfHealingValidatorWrapper'
+    namespace: 'modules.validators.self-healing-wrapper'
+    coreValidator: 'gov.validators.self-healing'
+    physicalPath: 'root-system-core/modules/validators/selfHealingValidator.ts'
+    virtualName: '34-self-healing-validator-wrapper'
+    registration:
+      registryKey: 'validator.self-healing.wrapper'
+      wraps: 'gov.validators.self-healing'
+
+# Registry Mappings
+registryMappings:
+  channelRegistry:
+    name: 'Channel Registry'
+    namespace: 'interaction.registry.channels'
+    entries:
+      - key: 'channel.rest'
+        namespace: 'interaction.channels.rest'
+        implementation: 'RestChannel'
+
+      - key: 'channel.websocket'
+        namespace: 'interaction.channels.websocket'
+        implementation: 'WebSocketChannel'
+
+      - key: 'channel.sse'
+        namespace: 'interaction.channels.sse'
+        implementation: 'SSEChannel'
+
+      - key: 'channel.governance'
+        namespace: 'interaction.channels.governance'
+        implementation: 'GovernanceChannel'
+
+  hookRegistry:
+    name: 'React Hooks Registry'
+    namespace: 'interaction.registry.hooks'
+    entries:
+      - key: 'hook.governance-sections'
+        namespace: 'interaction.hooks.governance-sections'
+        hook: 'useGovernanceSections'
+
+      - key: 'hook.governance-architect'
+        namespace: 'interaction.hooks.governance-architect'
+        hook: 'useGovernanceArchitect'
+
+  contextRegistry:
+    name: 'Context Providers Registry'
+    namespace: 'interaction.registry.contexts'
+    entries:
+      - key: 'context.governance-metadata'
+        namespace: 'gov.meta.provider'
+        provider: 'GovernanceMetadataProvider'
+
+      - key: 'context.evolution-state'
+        namespace: 'gov.evolution.provider'
+        provider: 'EvolutionStateProvider'
+
+      - key: 'context.audit'
+        namespace: 'gov.audit.provider'
+        provider: 'AuditContextProvider'
+
+# Naming Conventions
+namingConventions:
+  wrappers:
+    pattern: '[Category][ComponentName]Wrapper'
+    examples:
+      - 'IdentityValidatorWrapper'
+      - 'ChannelHealthWrapper'
+
+  hooks:
+    pattern: 'use[Feature][Capability]'
+    examples:
+      - 'useGovernanceSections'
+      - 'useGovernanceArchitect'
+
+  contexts:
+    pattern: '[Feature][Scope]Provider'
+    examples:
+      - 'GovernanceMetadataProvider'
+      - 'EvolutionStateProvider'
+
+  channels:
+    pattern: '[Protocol]Channel'
+    examples:
+      - 'RestChannel'
+      - 'WebSocketChannel'
+
+# Updates Summary
+updatesSummary:
+  wrapperComponents: 4
+  channels: 4
+  hooks: 2
+  contextProviders: 3
+  validatorWrappers: 3
+  registryMappings: 3
+  totalUpdates: 19
+
+# Compliance
+compliance:
+  namespaceGoverned: true
+  versionTagged: true
+  registryMapped: true
+  documentationComplete: true
+  testCoverage: 'planned'
+
+# Next Phase
+nextPhase:
+  phase: 5
+  title: 'Directory Restructuring'
+  description: 'Final directory structure and namespace boundary documentation'
+  artifactsToGenerate:
+    - 'directory-namespace-map.json'
+    - 'namespace-boundary-markers.yaml'

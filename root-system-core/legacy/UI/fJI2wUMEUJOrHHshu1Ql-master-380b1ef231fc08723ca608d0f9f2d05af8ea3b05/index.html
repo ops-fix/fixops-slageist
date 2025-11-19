@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>架构者AI - 智能系统设计助手</title>
+
+    <!-- 国内CDN资源 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.bootcdn.net/ajax/libs/daisyui/4.12.10/full.min.css" rel="stylesheet" />
+    <link
+      href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+      rel="stylesheet"
+    />
+
+    <style>
+      .gradient-bg {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      }
+      .glass-effect {
+        backdrop-filter: blur(10px);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      .hover-lift {
+        transition: all 0.3s ease;
+      }
+      .hover-lift:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      }
+      .tech-card {
+        background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50">
+    <!-- 导航栏 -->
+    <nav class="navbar bg-base-100 shadow-lg sticky top-0 z-50">
+      <div class="navbar-start">
+        <div class="dropdown">
+          <label tabindex="0" class="btn btn-ghost lg:hidden">
+            <i class="fas fa-bars text-xl"></i>
+          </label>
+          <ul
+            tabindex="0"
+            class="menu dropdown-content z-[1] p-2 shadow bg-base-100 rounded-box w-52"
+          >
+            <li><a href="#designer">设计器</a></li>
+            <li><a href="#generator">代码生成</a></li>
+            <li><a href="#templates">模板库</a></li>
+          </ul>
+        </div>
+        <a class="btn btn-ghost normal-case text-xl">
+          <i class="fas fa-cogs text-primary mr-2"></i>
+          架构者AI
+        </a>
+      </div>
+      <div class="navbar-center hidden lg:flex">
+        <ul class="menu-horizontal px-1">
+          <li><a href="#designer" class="hover:text-primary">智能设计器</a></li>
+          <li><a href="#generator" class="hover:text-primary">代码生成</a></li>
+          <li><a href="#templates" class="hover:text-primary">架构模板</a></li>
+          <li><a href="#docs" class="hover:text-primary">文档中心</a></li>
+        </ul>
+      </div>
+      <div class="navbar-end">
+        <button class="btn btn-ghost mr-2" id="login-btn" onclick="showLoginModal()">
+          <i class="fas fa-sign-in-alt mr-2"></i>
+          登录
+        </button>
+        <button class="btn btn-ghost mr-2 hidden" id="register-btn" onclick="showRegisterModal()">
+          <i class="fas fa-user-plus mr-2"></i>
+          注册
+        </button>
+        <div class="dropdown dropdown-end hidden" id="user-menu">
+          <label tabindex="0" class="btn btn-ghost btn-circle avatar">
+            <div class="w-10 rounded-full">
+              <i class="fas fa-user"></i>
+            </div>
+          </label>
+          <ul
+            tabindex="0"
+            class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52"
+          >
+            <li><a id="username-display"></a></li>
+            <li><a onclick="showProfileModal()">个人资料</a></li>
+            <li><a onclick="logout()">退出登录</a></li>
+          </ul>
+        </div>
+        <button class="btn btn-primary" onclick="startWizard()">
+          <i class="fas fa-magic mr-2"></i>
+          开始设计
+        </button>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero min-h-[60vh] gradient-bg text-white">
+      <div class="hero-content text-center">
+        <div class="max-w-4xl">
+          <h1 class="text-5xl font-bold mb-6">让复杂的架构设计变得简单</h1>
+          <p class="text-xl mb-8 opacity-90">
+            基于AI的智能架构设计助手，帮助您快速构建高质量系统架构
+            <br />从需求分析到代码生成，一站式解决方案
+          </p>
+          <div class="flex gap-4 justify-center">
+            <button class="btn btn-lg btn-primary" onclick="showWizard()">
+              <i class="fas fa-rocket mr-2"></i>
+              立即开始
+            </button>
+            <button class="btn btn-lg glass-effect" onclick="showDemo()">
+              <i class="fas fa-play mr-2"></i>
+              观看演示
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 特性展示 -->
+    <section class="py-20 bg-base-100">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-16">
+          <h2 class="text-4xl font-bold mb-4">核心功能</h2>
+          <p class="text-lg text-base-content/70">全方位架构设计支持，让技术触手可及</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <!-- 智能推荐 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure class="px-10 pt-10">
+              <div class="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+                <i class="fas fa-brain text-3xl text-primary"></i>
+              </div>
+            </figure>
+            <div class="card-body items-center text-center">
+              <h3 class="card-title">智能推荐</h3>
+              <p>基于AI算法，根据需求智能推荐最适合的技术栈和架构模式</p>
+            </div>
+          </div>
+
+          <!-- 可视化设计 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure class="px-10 pt-10">
+              <div class="w-20 h-20 rounded-full bg-secondary/10 flex items-center justify-center">
+                <i class="fas fa-drafting-compass text-3xl text-secondary"></i>
+              </div>
+            </figure>
+            <div class="card-body items-center text-center">
+              <h3 class="card-title">可视化设计</h3>
+              <p>拖拽式架构设计，实时预览，让复杂系统一目了然</p>
+            </div>
+          </div>
+
+          <!-- 代码生成 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure class="px-10 pt-10">
+              <div class="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center">
+                <i class="fas fa-code text-3xl text-accent"></i>
+              </div>
+            </figure>
+            <div class="card-body items-center text-center">
+              <h3 class="card-title">代码生成</h3>
+              <p>一键生成完整项目代码，包含最佳实践和优化建议</p>
+            </div>
+          </div>
+
+          <!-- 文档中心 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure class="px-10 pt-10">
+              <div class="w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                <i class="fas fa-file-alt text-3xl text-success"></i>
+              </div>
+            </figure>
+            <div class="card-body items-center text-center">
+              <h3 class="card-title">文档中心</h3>
+              <p>自动生成架构文档，包含部署指南和运维手册</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 架构设计器 -->
+    <section id="designer" class="py-20 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">智能架构设计器</h2>
+          <p class="text-lg text-base-content/70">拖拽式设计，实时预览，让架构设计变得简单有趣</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <!-- 组件库 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-puzzle-piece text-primary mr-2"></i>
+                组件库
+              </h3>
+              <div class="space-y-2">
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="frontend"
+                >
+                  <i class="fas fa-desktop mr-2"></i>前端框架
+                </div>
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="backend"
+                >
+                  <i class="fas fa-server mr-2"></i>后端服务
+                </div>
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="database"
+                >
+                  <i class="fas fa-database mr-2"></i>数据库
+                </div>
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="cache"
+                >
+                  <i class="fas fa-memory mr-2"></i>缓存系统
+                </div>
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="queue"
+                >
+                  <i class="fas fa-stream mr-2"></i>消息队列
+                </div>
+                <div
+                  class="tech-card p-3 rounded-lg cursor-move"
+                  draggable="true"
+                  data-component="gateway"
+                >
+                  <i class="fas fa-shield-alt mr-2"></i>API网关
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 设计画布 -->
+          <div class="card bg-base-100 shadow-xl lg:col-span-2">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-drafting-compass text-secondary mr-2"></i>
+                设计画布
+              </h3>
+              <div
+                id="design-canvas"
+                class="min-h-[400px] border-2 border-dashed border-gray-300 rounded-lg p-4"
+              >
+                <div class="text-center text-gray-500">
+                  <i class="fas fa-plus-circle text-4xl mb-2"></i>
+                  <p>拖拽左侧组件到此处开始设计</p>
+                </div>
+              </div>
+              <div class="card-actions justify-end mt-4">
+                <button class="btn btn-primary" onclick="generateArchitecture()">
+                  <i class="fas fa-magic mr-2"></i>
+                  生成架构
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 代码生成器 -->
+    <section id="generator" class="py-20 bg-base-100">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">智能代码生成器</h2>
+          <p class="text-lg text-base-content/70">基于最佳实践，一键生成高质量代码</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- 配置面板 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">项目配置</h3>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">项目名称</span>
+                </label>
+                <input
+                  type="text"
+                  id="project-name"
+                  placeholder="my-awesome-app"
+                  class="input input-bordered"
+                />
+              </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">技术栈</span>
+                </label>
+                <select id="tech-stack" class="select select-bordered">
+                  <option value="mern">MERN (MongoDB + Express + React + Node.js)</option>
+                  <option value="mean">MEAN (MongoDB + Express + Angular + Node.js)</option>
+                  <option value="mEVN">MEVN (MongoDB + Express + Vue + Node.js)</option>
+                  <option value="lamp">LAMP (Linux + Apache + MySQL + PHP)</option>
+                  <option value="django">Django + PostgreSQL</option>
+                  <option value="spring">Spring Boot + MySQL</option>
+                  <option value="fastapi">FastAPI + PostgreSQL</option>
+                </select>
+              </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">功能模块</span>
+                </label>
+                <div class="space-y-2">
+                  <label class="label cursor-pointer">
+                    <span class="label-text">用户认证</span>
+                    <input type="checkbox" id="auth-module" class="checkbox checkbox-primary" />
+                  </label>
+                  <label class="label cursor-pointer">
+                    <span class="label-text">数据库操作</span>
+                    <input
+                      type="checkbox"
+                      id="db-module"
+                      class="checkbox checkbox-primary"
+                      checked
+                    />
+                  </label>
+                  <label class="label cursor-pointer">
+                    <span class="label-text">API接口</span>
+                    <input
+                      type="checkbox"
+                      id="api-module"
+                      class="checkbox checkbox-primary"
+                      checked
+                    />
+                  </label>
+                  <label class="label cursor-pointer">
+                    <span class="label-text">前端界面</span>
+                    <input
+                      type="checkbox"
+                      id="ui-module"
+                      class="checkbox checkbox-primary"
+                      checked
+                    />
+                  </label>
+                </div>
+              </div>
+              <button class="btn btn-primary mt-4" onclick="generateCode()">
+                <i class="fas fa-code mr-2"></i>
+                生成代码
+              </button>
+            </div>
+          </div>
+
+          <!-- 代码预览 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">代码预览</h3>
+              <div class="mockup-code">
+                <pre
+                  id="code-preview"
+                  data-prefix="$"
+                ><code>// 选择配置后点击"生成代码"查看结果</code></pre>
+              </div>
+              <div class="card-actions justify-end">
+                <button class="btn btn-outline" onclick="downloadCode()">
+                  <i class="fas fa-download mr-2"></i>
+                  下载代码
+                </button>
+                <button class="btn btn-primary" onclick="copyCode()">
+                  <i class="fas fa-copy mr-2"></i>
+                  复制代码
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 架构模板库 -->
+    <section id="templates" class="py-20 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">架构模板库</h2>
+          <p class="text-lg text-base-content/70">精选最佳实践模板，快速启动您的项目</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <!-- 电商系统 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure>
+              <img
+                src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=400&h=200&fit=crop"
+                alt="电商系统"
+                class="w-full h-48 object-cover"
+              />
+            </figure>
+            <div class="card-body">
+              <h3 class="card-title">电商系统</h3>
+              <p>完整的B2C电商平台架构，包含商品管理、订单处理、支付集成等</p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <span class="badge badge-primary">React</span>
+                <span class="badge badge-secondary">Node.js</span>
+                <span class="badge badge-accent">MongoDB</span>
+              </div>
+              <div class="card-actions justify-end mt-4">
+                <button class="btn btn-primary btn-sm" onclick="loadTemplate('ecommerce')">
+                  使用模板
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 社交网络 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure>
+              <img
+                src="https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=400&h=200&fit=crop"
+                alt="社交网络"
+                class="w-full h-48 object-cover"
+              />
+            </figure>
+            <div class="card-body">
+              <h3 class="card-title">社交网络</h3>
+              <p>现代社交媒体平台架构，支持实时消息、动态发布、用户关系等</p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <span class="badge badge-primary">Vue.js</span>
+                <span class="badge badge-secondary">Django</span>
+                <span class="badge badge-accent">PostgreSQL</span>
+              </div>
+              <div class="card-actions justify-end mt-4">
+                <button class="btn btn-primary btn-sm" onclick="loadTemplate('social')">
+                  使用模板
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 企业管理系统 -->
+          <div class="card bg-base-100 shadow-xl hover-lift">
+            <figure>
+              <img
+                src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400&h=200&fit=crop"
+                alt="企业管理系统"
+                class="w-full h-48 object-cover"
+              />
+            </figure>
+            <div class="card-body">
+              <h3 class="card-title">企业管理系统</h3>
+              <p>完整的企业级管理系统，包含权限管理、工作流、报表分析等</p>
+              <div class="flex flex-wrap gap-2 mt-2">
+                <span class="badge badge-primary">Angular</span>
+                <span class="badge badge-secondary">Spring Boot</span>
+                <span class="badge badge-accent">MySQL</span>
+              </div>
+              <div class="card-actions justify-end mt-4">
+                <button class="btn btn-primary btn-sm" onclick="loadTemplate('enterprise')">
+                  使用模板
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 技术栈指导中心 -->
+    <section id="tech-guide" class="py-20 bg-base-100">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">技术栈指导中心</h2>
+          <p class="text-lg text-base-content/70">全面的技术栈选择指南，助您做出最佳技术决策</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <!-- 技术栈对比工具 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-balance-scale text-primary mr-2"></i>
+                技术栈对比
+              </h3>
+              <p>对比不同技术栈的优缺点，做出明智选择</p>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">选择技术栈1</span>
+                </label>
+                <select id="tech1" class="select select-bordered">
+                  <option value="react">React</option>
+                  <option value="vue">Vue.js</option>
+                  <option value="angular">Angular</option>
+                  <option value="nodejs">Node.js</option>
+                  <option value="django">Django</option>
+                  <option value="spring">Spring Boot</option>
+                  <option value="fastapi">FastAPI</option>
+                </select>
+              </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">选择技术栈2</span>
+                </label>
+                <select id="tech2" class="select select-bordered">
+                  <option value="vue">Vue.js</option>
+                  <option value="react">React</option>
+                  <option value="angular">Angular</option>
+                  <option value="django">Django</option>
+                  <option value="nodejs">Node.js</option>
+                  <option value="spring">Spring Boot</option>
+                  <option value="fastapi">FastAPI</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" onclick="compareTechStacks()">
+                <i class="fas fa-chart-bar mr-2"></i>
+                开始对比
+              </button>
+            </div>
+          </div>
+
+          <!-- 智能推荐 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-magic text-secondary mr-2"></i>
+                智能推荐
+              </h3>
+              <p>基于项目需求智能推荐最适合的技术栈</p>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">项目类型</span>
+                </label>
+                <select id="project-type" class="select select-bordered">
+                  <option value="ecommerce">电商平台</option>
+                  <option value="social">社交网络</option>
+                  <option value="enterprise">企业系统</option>
+                  <option value="startup">创业项目</option>
+                  <option value="content">内容管理</option>
+                  <option value="iot">物联网应用</option>
+                </select>
+              </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">团队规模</span>
+                </label>
+                <select id="team-size" class="select select-bordered">
+                  <option value="1-3">1-3人</option>
+                  <option value="4-10">4-10人</option>
+                  <option value="11-50">11-50人</option>
+                  <option value="50+">50人以上</option>
+                </select>
+              </div>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">性能要求</span>
+                </label>
+                <input
+                  type="range"
+                  id="performance"
+                  min="1"
+                  max="10"
+                  value="7"
+                  class="range range-primary"
+                />
+              </div>
+              <button class="btn btn-secondary" onclick="getRecommendation()">
+                <i class="fas fa-lightbulb mr-2"></i>
+                获取推荐
+              </button>
+            </div>
+          </div>
+
+          <!-- 学习路径 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-graduation-cap text-accent mr-2"></i>
+                学习路径
+              </h3>
+              <p>为每个技术栈提供详细的学习路径和资源</p>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">选择技术栈</span>
+                </label>
+                <select id="learning-tech" class="select select-bordered">
+                  <option value="react">React</option>
+                  <option value="vue">Vue.js</option>
+                  <option value="angular">Angular</option>
+                  <option value="nodejs">Node.js</option>
+                  <option value="django">Django</option>
+                  <option value="spring">Spring Boot</option>
+                  <option value="fastapi">FastAPI</option>
+                  <option value="postgresql">PostgreSQL</option>
+                  <option value="mongodb">MongoDB</option>
+                  <option value="redis">Redis</option>
+                </select>
+              </div>
+              <button class="btn btn-accent" onclick="showLearningPath()">
+                <i class="fas fa-road mr-2"></i>
+                查看路径
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 技术栈详情展示 -->
+        <div class="mt-12">
+          <div id="tech-details" class="hidden">
+            <div class="card bg-base-100 shadow-xl">
+              <div class="card-body">
+                <h3 class="card-title" id="tech-title"></h3>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div>
+                    <h4 class="font-semibold mb-2">基本信息</h4>
+                    <p id="tech-description"></p>
+                    <div class="mt-2">
+                      <span class="badge badge-primary" id="tech-category"></span>
+                    </div>
+                  </div>
+                  <div>
+                    <h4 class="font-semibold mb-2">评分对比</h4>
+                    <div class="space-y-2">
+                      <div>
+                        <span>性能: </span>
+                        <div class="radial-progress text-primary" id="performance-score"></div>
+                      </div>
+                      <div>
+                        <span>社区: </span>
+                        <div class="radial-progress text-secondary" id="community-score"></div>
+                      </div>
+                      <div>
+                        <span>学习难度: </span>
+                        <div class="radial-progress text-accent" id="learning-score"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
+                  <div>
+                    <h4 class="font-semibold mb-2">优势</h4>
+                    <ul id="tech-strengths" class="list-disc list-inside"></ul>
+                  </div>
+                  <div>
+                    <h4 class="font-semibold mb-2">劣势</h4>
+                    <ul id="tech-weaknesses" class="list-disc list-inside"></ul>
+                  </div>
+                </div>
+                <div class="mt-4">
+                  <h4 class="font-semibold mb-2">使用场景</h4>
+                  <div id="tech-use-cases" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div class="mt-4">
+                  <h4 class="font-semibold mb-2">生态系统</h4>
+                  <div id="tech-ecosystem" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div class="mt-4">
+                  <h4 class="font-semibold mb-2">代码示例</h4>
+                  <div class="mockup-code">
+                    <pre id="tech-code-example"></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 架构模式对比 -->
+    <section class="py-20 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">架构模式对比</h2>
+          <p class="text-lg text-base-content/70">了解不同架构模式的优缺点，选择最适合的方案</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">单体架构</h3>
+              <p class="text-sm">所有功能打包在一个应用中</p>
+              <div class="mt-2">
+                <div class="text-success text-sm">✓ 开发简单</div>
+                <div class="text-success text-sm">✓ 部署容易</div>
+                <div class="text-error text-sm">✗ 扩展困难</div>
+                <div class="text-error text-sm">✗ 技术栈锁定</div>
+              </div>
+              <button
+                class="btn btn-sm btn-outline mt-2"
+                onclick="showArchitectureDetails('monolithic')"
+              >
+                了解详情
+              </button>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">微服务架构</h3>
+              <p class="text-sm">应用拆分为一组小型服务</p>
+              <div class="mt-2">
+                <div class="text-success text-sm">✓ 独立部署</div>
+                <div class="text-success text-sm">✓ 技术多样</div>
+                <div class="text-error text-sm">✗ 复杂度高</div>
+                <div class="text-error text-sm">✗ 网络延迟</div>
+              </div>
+              <button
+                class="btn btn-sm btn-outline mt-2"
+                onclick="showArchitectureDetails('microservices')"
+              >
+                了解详情
+              </button>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">无服务器架构</h3>
+              <p class="text-sm">无需管理服务器，按需执行</p>
+              <div class="mt-2">
+                <div class="text-success text-sm">✓ 零运维</div>
+                <div class="text-success text-sm">✓ 自动扩展</div>
+                <div class="text-error text-sm">✗ 冷启动延迟</div>
+                <div class="text-error text-sm">✗ 供应商锁定</div>
+              </div>
+              <button
+                class="btn btn-sm btn-outline mt-2"
+                onclick="showArchitectureDetails('serverless')"
+              >
+                了解详情
+              </button>
+            </div>
+          </div>
+
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">事件驱动架构</h3>
+              <p class="text-sm">通过事件进行组件通信</p>
+              <div class="mt-2">
+                <div class="text-success text-sm">✓ 松耦合</div>
+                <div class="text-success text-sm">✓ 可扩展</div>
+                <div class="text-error text-sm">✗ 调试困难</div>
+                <div class="text-error text-sm">✗ 最终一致</div>
+              </div>
+              <button
+                class="btn btn-sm btn-outline mt-2"
+                onclick="showArchitectureDetails('eventDriven')"
+              >
+                了解详情
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 对话式应用生成器 -->
+    <section id="app-generator" class="py-20 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-12">
+          <h2 class="text-4xl font-bold mb-4">对话式应用生成器</h2>
+          <p class="text-lg text-base-content/70">
+            通过自然语言对话，将您的想法转化为功能齐全的应用程序
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <!-- 对话输入 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-comments text-primary mr-2"></i>
+                与AI对话
+              </h3>
+              <div class="form-control">
+                <label class="label">
+                  <span class="label-text">描述您的应用想法</span>
+                </label>
+                <textarea
+                  id="app-idea"
+                  class="textarea textarea-bordered h-40"
+                  placeholder="例如：我需要一个任务管理应用，可以创建、编辑和删除任务，支持用户注册登录..."
+                ></textarea>
+              </div>
+              <div class="form-control mt-4">
+                <label class="label">
+                  <span class="label-text">选择技术栈</span>
+                </label>
+                <select id="app-tech-stack" class="select select-bordered">
+                  <option value="mern">MERN (MongoDB + Express + React + Node.js)</option>
+                  <option value="mean">MEAN (MongoDB + Express + Angular + Node.js)</option>
+                  <option value="mEVN">MEVN (MongoDB + Express + Vue + Node.js)</option>
+                  <option value="lamp">LAMP (Linux + Apache + MySQL + PHP)</option>
+                  <option value="django">Django + PostgreSQL</option>
+                  <option value="spring">Spring Boot + MySQL</option>
+                  <option value="fastapi">FastAPI + PostgreSQL</option>
+                </select>
+              </div>
+              <button class="btn btn-primary mt-4" onclick="generateAppFromIdea()">
+                <i class="fas fa-magic mr-2"></i>
+                生成应用
+              </button>
+            </div>
+          </div>
+
+          <!-- 应用预览 -->
+          <div class="card bg-base-100 shadow-xl">
+            <div class="card-body">
+              <h3 class="card-title">
+                <i class="fas fa-eye text-secondary mr-2"></i>
+                应用预览
+              </h3>
+              <div class="mockup-browser border bg-base-300">
+                <div class="mockup-browser-toolbar">
+                  <div class="input border border-base-300">https://myapp.example.com</div>
+                </div>
+                <div class="flex justify-center px-4 py-16 bg-base-200">
+                  <div id="app-preview" class="text-center">
+                    <i class="fas fa-rocket text-4xl mb-4 text-primary"></i>
+                    <p class="text-lg">您的应用将在这里生成</p>
+                    <p class="text-sm text-base-content/70 mt-2">
+                      输入您的想法并点击"生成应用"开始
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="card-actions justify-end mt-4">
+                <button class="btn btn-outline" onclick="refineApp()">
+                  <i class="fas fa-edit mr-2"></i>
+                  完善应用
+                </button>
+                <button class="btn btn-primary" onclick="downloadApp()">
+                  <i class="fas fa-download mr-2"></i>
+                  下载应用
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer class="footer footer-center p-10 bg-base-200 text-base-content">
+      <div>
+        <i class="fas fa-cogs text-4xl text-primary mb-4"></i>
+        <p class="font-bold">架构者AI</p>
+        <p>让科技更简单，让架构更智能</p>
+      </div>
+      <div>
+        <div class="grid grid-flow-col gap-4">
+          <a href="#tech-guide" class="link link-hover">技术栈指导</a>
+          <a href="#designer" class="link link-hover">架构设计</a>
+          <a href="#templates" class="link link-hover">模板库</a>
+          <a href="#app-generator" class="link link-hover">应用生成</a>
+          <a class="link link-hover">关于我们</a>
+        </div>
+      </div>
+      <div>
+        <p>Copyright © 2024 - All rights reserved by 架构者AI</p>
+      </div>
+    </footer>
+
+    <!-- 向导模态框 -->
+    <!-- 登录模态框 -->
+    <dialog id="login-modal" class="modal">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">
+          <i class="fas fa-sign-in-alt mr-2"></i>
+          用户登录
+        </h3>
+        <form id="login-form">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">用户名</span>
+            </label>
+            <input
+              type="text"
+              id="login-username"
+              placeholder="请输入用户名"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">密码</span>
+            </label>
+            <input
+              type="password"
+              id="login-password"
+              placeholder="请输入密码"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control mt-4">
+            <button type="submit" class="btn btn-primary w-full">
+              <i class="fas fa-sign-in-alt mr-2"></i>
+              登录
+            </button>
+          </div>
+        </form>
+        <div class="modal-action">
+          <p class="text-sm">
+            还没有账户？<a href="#" class="link link-primary" onclick="showRegisterModal()"
+              >立即注册</a
+            >
+          </p>
+          <form method="dialog">
+            <button class="btn">关闭</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 注册模态框 -->
+    <dialog id="register-modal" class="modal">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">
+          <i class="fas fa-user-plus mr-2"></i>
+          用户注册
+        </h3>
+        <form id="register-form">
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">用户名</span>
+            </label>
+            <input
+              type="text"
+              id="register-username"
+              placeholder="请输入用户名"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">邮箱</span>
+            </label>
+            <input
+              type="email"
+              id="register-email"
+              placeholder="请输入邮箱"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">密码</span>
+            </label>
+            <input
+              type="password"
+              id="register-password"
+              placeholder="请输入密码"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control">
+            <label class="label">
+              <span class="label-text">确认密码</span>
+            </label>
+            <input
+              type="password"
+              id="register-password-confirm"
+              placeholder="请再次输入密码"
+              class="input input-bordered"
+              required
+            />
+          </div>
+          <div class="form-control mt-4">
+            <button type="submit" class="btn btn-primary w-full">
+              <i class="fas fa-user-plus mr-2"></i>
+              注册
+            </button>
+          </div>
+        </form>
+        <div class="modal-action">
+          <p class="text-sm">
+            已有账户？<a href="#" class="link link-primary" onclick="showLoginModal()">立即登录</a>
+          </p>
+          <form method="dialog">
+            <button class="btn">关闭</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 个人资料模态框 -->
+    <dialog id="profile-modal" class="modal">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">
+          <i class="fas fa-user mr-2"></i>
+          个人资料
+        </h3>
+        <div id="profile-content">
+          <!-- 个人资料内容 -->
+        </div>
+        <div class="modal-action">
+          <form method="dialog">
+            <button class="btn">关闭</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 向导模态框 -->
+    <dialog id="wizard-modal" class="modal">
+      <div class="modal-box max-w-4xl">
+        <h3 class="font-bold text-lg mb-4">
+          <i class="fas fa-magic mr-2"></i>
+          智能架构设计向导
+        </h3>
+        <div id="wizard-content">
+          <!-- 动态内容 -->
+        </div>
+        <div class="modal-action">
+          <form method="dialog">
+            <button class="btn">关闭</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="js/architect-ai.js"></script>
+  </body>
+</html>

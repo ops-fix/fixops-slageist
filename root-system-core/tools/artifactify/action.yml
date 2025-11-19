@@ -1,0 +1,35 @@
+name: Artifactify - Document to Artifact Converter
+description: Converts DOCX/PDF documents to YAML/JSON/Markdown/Python artifacts for governance automation
+author: AI Governance Team
+
+inputs:
+  source_file:
+    description: 'Path to source file (DOCX or PDF)'
+    required: true
+  output_format:
+    description: 'Output format: yaml, json, markdown, python'
+    required: true
+    default: 'yaml'
+  output_path:
+    description: 'Output file path'
+    required: false
+  validation:
+    description: 'Enable validation of output'
+    required: false
+    default: 'true'
+
+outputs:
+  artifact_path:
+    description: 'Path to generated artifact'
+  validation_result:
+    description: 'Validation result (if enabled)'
+  checksum:
+    description: 'SHA256 checksum of artifact'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
+
+branding:
+  icon: 'file-text'
+  color: 'blue'

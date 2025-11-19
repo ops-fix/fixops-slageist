@@ -1,0 +1,18 @@
+[
+  {
+    "_comment": "Example credentials for testing only. Do not use in production.",
+    "email": "test@example.com",
+    "password": "testpass123",
+    "tenantId": "tenant-test"
+  },
+  {
+    "email": "alice@example.com",
+    "password": "alicepass456",
+    "tenantId": "tenant-eu"
+  },
+  {
+    "email": "bob@example.com",
+    "password": "bobpass789",
+    "tenantId": "tenant-apac"
+  }
+]

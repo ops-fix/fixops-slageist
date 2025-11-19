@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: sbom-tools-l4
+namespace: 07-security-sbom-tools
+commonLabels:
+  app.kubernetes.io/name: sbom-tools
+  app.kubernetes.io/part-of: 07-security
+  app.kubernetes.io/layer: L4
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

@@ -1,0 +1,119 @@
+# Contracts Service L3 Policies - Enterprise API Governance
+# L3 (Enterprise) policies for cross-module contract management
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: contracts-enterprise-governance
+  annotations:
+    policies.kyverno.io/title: Contracts Enterprise Governance
+    policies.kyverno.io/category: API Governance, Integration
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: require-cross-module-contract-validation
+      match:
+        any:
+          - resources:
+              kinds:
+                - ConfigMap
+              names:
+                - '*-contract*'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'All API contracts must include cross-module validation'
+        pattern:
+          metadata:
+            annotations:
+              'contracts.ops-core.io/validated': 'true'
+              'contracts.ops-core.io/cross-module-compatibility': 'checked'
+          data:
+            openapi_version: '3.0.*'
+            contract_validation: 'enterprise'
+
+    - name: require-contract-versioning-strategy
+      match:
+        any:
+          - resources:
+              kinds:
+                - ConfigMap
+              names:
+                - '*-contract*'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Contract must define versioning and compatibility strategy'
+        pattern:
+          data:
+            version_strategy: '*'
+            backward_compatibility: 'strict|compatible|breaking'
+            deprecation_policy: '*'
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: contractscompliancepolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: ContractsCompliancePolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredModules:
+              type: array
+              items:
+                type: string
+            enforceCompatibilityChecks:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package contracts.l3.compliance
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "contract")
+          
+          # Check for module integration contracts
+          data := input.review.object.data
+          defined_modules := split(object.get(data, "integrated_modules", ""), ",")
+          
+          required_module := input.parameters.requiredModules[_]
+          not required_module in defined_modules
+          
+          msg := sprintf("Contract missing integration definition for required module: %v", [required_module])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Service"
+          input.review.object.metadata.name == "contracts"
+          input.parameters.enforceCompatibilityChecks == true
+          
+          # Check for compatibility validation endpoint
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["contracts.ops-core.io/compatibility-endpoint"]
+          
+          msg := "Contracts service must expose compatibility validation endpoint"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ContractsCompliancePolicy
+metadata:
+  name: contracts-compliance-l3
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['ConfigMap', 'Service']
+    namespaces: ['ops-core']
+  parameters:
+    requiredModules: ['identity', 'eventing', 'backend', 'ai-agent', 'policy-evaluator']
+    enforceCompatibilityChecks: true

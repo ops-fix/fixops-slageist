@@ -1,0 +1,305 @@
+apiVersion: governance.platform/v1
+kind: Module
+
+metadata:
+  name: 'ai-governance-advisor'
+  displayName: 'AI Governance Advisor'
+  version: '1.0.0'
+  description: |
+    Enterprise-grade AI-powered governance advisor that provides intelligent
+    recommendations for governance decisions, auto-remediation strategies,
+    and supply chain security analysis. Integrates RAG, remediation, and
+    supply chain services into a unified advisory platform.
+
+  category: 'intelligence'
+  tags:
+    - 'ai'
+    - 'governance'
+    - 'rag'
+    - 'remediation'
+    - 'supply-chain'
+    - 'advisor'
+
+  owner:
+    team: 'ai-governance-team'
+    contact: 'ai-governance@platform.local'
+    repository: 'https://github.com/governance-platform/ai-advisor'
+
+  status: 'stable'
+  maturity: 'L2'
+
+  path: '/02-intelligence/modules/ai-governance-advisor'
+  depth: 2
+
+spec:
+  type: 'platform'
+
+  # 能力聲明 - 這個模組提供什麼
+  capabilities:
+    - name: 'intelligent-recommendations'
+      version: 'v1'
+      protocol: 'rest'
+      description: 'Provides AI-powered governance recommendations'
+
+    - name: 'risk-assessment'
+      version: 'v1'
+      protocol: 'rest'
+      description: 'Analyzes and scores governance risks'
+
+    - name: 'remediation-planning'
+      version: 'v1'
+      protocol: 'rest'
+      description: 'Generates remediation plans with confidence scores'
+
+    - name: 'supply-chain-insights'
+      version: 'v1'
+      protocol: 'rest'
+      description: 'Provides supply chain security insights'
+
+    - name: 'decision-logging'
+      version: 'v1'
+      protocol: 'event'
+      description: 'Logs all advisory decisions for audit'
+
+  # 依賴聲明 - 這個模組需要什麼
+  dependencies:
+    modules:
+      - name: '01-core/eventing'
+        version: '>=1.0.0'
+        required: true
+        reason: 'Event ingestion and routing'
+
+      - name: '01-core/identity'
+        version: '>=1.0.0'
+        required: true
+        reason: 'Authentication and authorization'
+
+      - name: '07-security/supply-chain-service'
+        version: '>=1.0.0'
+        required: false
+        reason: 'Supply chain data integration'
+
+    infrastructure:
+      - type: 'database'
+        provider: 'postgresql'
+        version: '>=14.0'
+        resources:
+          storage: '50Gi'
+
+      - type: 'vector-database'
+        provider: 'qdrant'
+        version: '>=1.7.0'
+        resources:
+          storage: '100Gi'
+
+      - type: 'message-bus'
+        provider: 'nats'
+        version: '>=2.9'
+
+      - type: 'cache'
+        provider: 'redis'
+        version: '>=7.0'
+
+    external:
+      - name: 'openai-api'
+        endpoint: 'https://api.openai.com'
+        required: false
+        fallback: 'local-llm'
+        description: 'LLM API for decision generation'
+
+      - name: 'github-api'
+        endpoint: 'https://api.github.com'
+        required: false
+        description: 'GitHub integration for PR/Issue analysis'
+
+  # 接口定義
+  interfaces:
+    rest:
+      enabled: true
+      basePath: '/api/v1/advisor'
+      port: 8080
+      contracts: '.module/contracts/api.yaml'
+      endpoints:
+        - path: '/recommend'
+          method: 'POST'
+          description: 'Get governance recommendation'
+        - path: '/assess-risk'
+          method: 'POST'
+          description: 'Assess risk level'
+        - path: '/plan-remediation'
+          method: 'POST'
+          description: 'Generate remediation plan'
+
+    grpc:
+      enabled: true
+      port: 9090
+      contracts: '.module/contracts/advisor.proto'
+
+    events:
+      enabled: true
+      contracts: '.module/contracts/events.yaml'
+      publishes:
+        - 'advisor.recommendation.generated'
+        - 'advisor.risk.assessed'
+        - 'advisor.remediation.planned'
+        - 'advisor.decision.logged'
+      subscribes:
+        - 'eventing.webhook.received'
+        - 'supply-chain.attestation.created'
+
+  # 配置
+  configuration:
+    configMap: true
+    secrets: true
+    environment:
+      - name: 'LOG_LEVEL'
+        default: 'info'
+        required: false
+
+      - name: 'DATABASE_URL'
+        required: true
+        secret: true
+
+      - name: 'VECTOR_DB_URL'
+        required: true
+        secret: true
+
+      - name: 'NATS_URL'
+        default: 'nats://nats:4222'
+        required: false
+
+      - name: 'REDIS_URL'
+        default: 'redis://redis:6379'
+        required: false
+
+      - name: 'OPENAI_API_KEY'
+        required: false
+        secret: true
+        description: 'Optional - falls back to local LLM'
+
+      - name: 'CONFIDENCE_THRESHOLD'
+        default: '0.7'
+        required: false
+        description: 'Minimum confidence for auto-execution'
+
+  # 資源需求
+  resources:
+    cpu: '500m-4000m'
+    memory: '1Gi-8Gi'
+    storage: '200Gi'
+    replicas: 2-10
+
+  # 觀測性
+  observability:
+    metrics:
+      enabled: true
+      port: 9091
+      path: '/metrics'
+      collectors:
+        - 'recommendations_total'
+        - 'risk_assessments_total'
+        - 'confidence_score_histogram'
+        - 'response_time_histogram'
+
+    logs:
+      enabled: true
+      format: 'json'
+      level: 'info'
+      outputs:
+        - 'stdout'
+        - 'loki'
+
+    traces:
+      enabled: true
+      sampling: 0.1
+      exporter: 'otlp'
+
+  # 應用容器
+  applications:
+    enabled: true
+    location: './apps'
+    count: 3
+    registry: '.module/app-registry.yaml'
+    types:
+      - 'web' # Dashboard
+      - 'api' # API Service
+      - 'cli' # CLI Tool
+
+  # 子模組
+  submodules:
+    enabled: true
+    location: './modules'
+    count: 3
+    registry: '.module/submodule-registry.yaml'
+    modules:
+      - 'rag-engine' # RAG 決策引擎
+      - 'remediation-advisor' # 修復建議器
+      - 'supply-chain-analyzer' # 供應鏈分析器
+
+# 生命週期
+lifecycle:
+  install:
+    pre: '.module/hooks/pre-install.sh'
+    post: '.module/hooks/post-install.sh'
+
+  upgrade:
+    pre: '.module/hooks/pre-upgrade.sh'
+    post: '.module/hooks/post-upgrade.sh'
+
+  uninstall:
+    pre: '.module/hooks/pre-uninstall.sh'
+    post: '.module/hooks/post-uninstall.sh'
+
+  healthCheck:
+    script: '.module/hooks/health-check.sh'
+    interval: '30s'
+    timeout: '5s'
+    httpGet:
+      path: '/health'
+      port: 8080
+
+# 治理
+governance:
+  policies:
+    location: '.module/policies'
+    enforced: true
+    types:
+      - 'access-control'
+      - 'rate-limiting'
+      - 'data-validation'
+
+  compliance:
+    - 'SOC2'
+    - 'GDPR'
+    - 'ISO27001'
+
+  security:
+    scanOnBuild: true
+    signRequired: true
+    sbomRequired: true
+    vulnerabilityScan: true
+
+  audit:
+    enabled: true
+    retention: '90d'
+    storage: 'postgresql'
+
+# 性能指標
+performance:
+  slo:
+    availability: '99.9%'
+    latency_p95: '500ms'
+    latency_p99: '1000ms'
+    error_rate: '<0.1%'
+
+  capacity:
+    max_requests_per_second: 1000
+    max_concurrent_connections: 10000
+
+# 元數據（自動生成）
+metadata_generated:
+  created_at: '2025-01-07T12:00:00Z'
+  updated_at: '2025-01-07T12:00:00Z'
+  created_by: 'claude-ai'
+  git_commit: 'e654894'
+  checksum: 'sha256:placeholder'

@@ -1,0 +1,251 @@
+# 高级滚动重启策略配置
+# 提供更精细的控制和风险降低机制
+
+---
+# 条件式重启配置 - 基于策略变更检测
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rollout-strategy-config
+  namespace: argocd
+data:
+  conditional-restart.sh: |
+    #!/bin/bash
+    set -euo pipefail
+
+    echo "🔍 执行条件式重启检查..."
+
+    # 获取最近的 Git 提交信息
+    LATEST_COMMIT=$(git log -1 --pretty=format:"%H")
+    PREVIOUS_COMMIT=$(git log -2 --pretty=format:"%H" | tail -1)
+
+    echo "📝 当前提交: $LATEST_COMMIT"
+    echo "📝 前一个提交: $PREVIOUS_COMMIT"
+
+    # 检查策略文件变更
+    POLICY_CHANGES=$(git diff --name-only "$PREVIOUS_COMMIT" "$LATEST_COMMIT" | \
+      grep -E "(clusterpolicies/|policies/|kyverno/|gatekeeper/)" | wc -l)
+
+    echo "📊 检测到 $POLICY_CHANGES 个策略文件变更"
+
+    # 检查控制器版本变更
+    CONTROLLER_CHANGES=$(git diff "$PREVIOUS_COMMIT" "$LATEST_COMMIT" -- \
+      kyverno/ deployment/ | grep -E "(image:|version:)" | wc -l)
+
+    echo "⚙️ 检测到 $CONTROLLER_CHANGES 个控制器变更"
+
+    TOTAL_CHANGES=$((POLICY_CHANGES + CONTROLLER_CHANGES))
+
+    if [ "$TOTAL_CHANGES" -gt 0 ]; then
+      echo "🔄 检测到 $TOTAL_CHANGES 个相关变更，执行重启..."
+      exit 0  # 触发重启
+    else
+      echo "ℹ️ 未检测到相关变更，跳过重启"
+      exit 1  # 跳过重启
+    fi
+
+---
+# 分批重启策略 - 降低生产环境风险
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: phased-rollout-restart
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: '99'
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      serviceAccountName: argocd-hooks-sa
+      containers:
+        - name: phased-rollout
+          image: bitnami/kubectl:1.28
+          command: ['/bin/bash', '-c']
+          args:
+            - |
+              set -euo pipefail
+
+              echo "🎯 开始分阶段滚动重启..."
+
+              # 定义环境优先级和批次数
+              declare -A ENV_BATCHES=(
+                ["dev"]=1
+                ["staging"]=2  
+                ["prod"]=3
+              )
+
+              # 分批配置
+              declare -A BATCH_CONFIG=(
+                ["1"]="25%"    # 第一批重启 25%
+                ["2"]="50%"    # 第二批累计 50%  
+                ["3"]="100%"   # 第三批完成 100%
+              )
+
+              for env in "${!ENV_BATCHES[@]}"; do
+                batch=${ENV_BATCHES[$env]}
+                percentage=${BATCH_CONFIG[$batch]}
+                
+                echo "🔄 处理环境: $env (批次: $batch, 比例: $percentage)"
+                
+                if kubectl get namespace "$env" &>/dev/null; then
+                  # 获取该环境的所有部署
+                  DEPLOYMENTS=($(kubectl get deployments -n "$env" -l "app.kubernetes.io/managed-by=argocd" -o name))
+                  
+                  if [ ${#DEPLOYMENTS[@]} -gt 0 ]; then
+                    echo "📋 $env 环境找到 ${#DEPLOYMENTS[@]} 个部署"
+                    
+                    # 计算当前批次要重启的部署数量
+                    TOTAL_DEPLOYMENTS=${#DEPLOYMENTS[@]}
+                    BATCH_SIZE=$(echo "scale=0; ($TOTAL_DEPLOYMENTS * ${percentage%\%}) / 100" | bc)
+                    
+                    # 确保至少重启一个
+                    if [ "$BATCH_SIZE" -lt 1 ]; then
+                      BATCH_SIZE=1
+                    fi
+                    
+                    echo "🎯 批次 $batch: 重启 $BATCH_SIZE 个部署"
+                    
+                    # 随机选择要重启的部署（或按优先级）
+                    SELECTED_DEPLOYMENTS=($(printf '%s\n' "${DEPLOYMENTS[@]}" | shuf | head -n $BATCH_SIZE))
+                    
+                    for deployment in "${SELECTED_DEPLOYMENTS[@]}"; do
+                      echo "🔄 重启 $deployment..."
+                      kubectl rollout restart "$deployment" -n "$env"
+                      
+                      # 等待部署就绪
+                      echo "⏳ 等待 $deployment 就绪..."
+                      kubectl rollout status "$deployment" -n "$env" --timeout=300s
+                      echo "✅ $deployment 重启完成"
+                    done
+                    
+                    echo "✅ $env 环境批次 $batch 完成"
+                    
+                    # 批次间等待
+                    if [ "$batch" -lt 3 ]; then
+                      WAIT_TIME=$((30 * batch))
+                      echo "⏸️ 等待 ${WAIT_TIME} 秒后继续下一批次..."
+                      sleep $WAIT_TIME
+                    fi
+                  else
+                    echo "ℹ️ $env 环境没有找到部署"
+                  fi
+                else
+                  echo "⚠️ 命名空间 $env 不存在"
+                fi
+              done
+
+              echo "🎉 所有分阶段重启完成"
+      restartPolicy: Never
+
+---
+# 健康检查和回滚配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: health-check-config
+  namespace: argocd
+data:
+  health-validation.sh: |
+    #!/bin/bash
+    set -euo pipefail
+
+    echo "🏥 执行部署后健康检查..."
+
+    # 定义健康检查端点
+    declare -A HEALTH_ENDPOINTS=(
+      ["platform-api"]="/health"
+      ["user-service"]="/actuator/health"
+      ["payment-service"]="/api/health"
+    )
+
+    ALL_HEALTHY=true
+
+    for service in "${!HEALTH_ENDPOINTS[@]}"; do
+      endpoint=${HEALTH_ENDPOINTS[$service]}
+      
+      echo "🔍 检查 $service 健康状态..."
+      
+      # 获取服务端点
+      SERVICE_URL=$(kubectl get service "$service" -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || \
+                    kubectl get service "$service" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null)
+      
+      if [ -n "$SERVICE_URL" ]; then
+        # 执行健康检查
+        if curl -f -s "http://$SERVICE_URL$endpoint" &>/dev/null; then
+          echo "✅ $service 健康检查通过"
+        else
+          echo "❌ $service 健康检查失败"
+          ALL_HEALTHY=false
+        fi
+      else
+        echo "⚠️ 无法获取 $service 的服务端点"
+      fi
+    done
+
+    if [ "$ALL_HEALTHY" = true ]; then
+      echo "🎉 所有服务健康检查通过"
+      exit 0
+    else
+      echo "🚨 部分服务健康检查失败，建议人工干预"
+      exit 1
+    fi
+
+---
+# 自动回滚机制
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auto-rollback-on-failure
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: argocd-hooks-sa
+      containers:
+        - name: rollback-monitor
+          image: bitnami/kubectl:1.28
+          command: ['/bin/bash', '-c']
+          args:
+            - |
+              set -euo pipefail
+
+              echo "🔄 启动自动回滚监控..."
+
+              # 监控持续时间（秒）
+              MONITOR_DURATION=600
+              CHECK_INTERVAL=30
+
+              for ((i=0; i<MONITOR_DURATION/CHECK_INTERVAL; i++)); do
+                echo "🔍 执行第 $((i+1)) 次健康检查..."
+                
+                # 执行健康检查脚本
+                if /health-check-config/health-validation.sh; then
+                  echo "✅ 系统健康，继续运行..."
+                else
+                  echo "🚨 检测到系统不健康，触发自动回滚..."
+                  
+                  # 回滚到上一个版本
+                  kubectl rollout undo deployment --all --all-namespaces
+                  
+                  echo "🔄 回滚完成，等待系统稳定..."
+                  sleep 60
+                  
+                  # 通知团队
+                  echo "📧 发送回滚通知..."
+                  # 这里可以集成 Slack、邮件等通知机制
+                  
+                  exit 1
+                fi
+                
+                sleep $CHECK_INTERVAL
+              done
+
+              echo "🎉 监控期结束，系统运行稳定"
+      restartPolicy: Never
