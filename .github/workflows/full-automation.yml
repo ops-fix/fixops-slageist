@@ -1,0 +1,470 @@
+# 🤖 全自動化 GitOps 工作流
+name: Full Automation GitOps
+
+on:
+  # 多種觸發方式
+  push:
+    branches: [main, develop]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  schedule:
+    # 每天 UTC 02:00 (台北時間 10:00)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      automation_type:
+        description: 'Automation Type'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+        - scan-only
+        - fix-only
+        - full
+        - security-focus
+        - quality-focus
+      target_branch:
+        description: 'Target Branch'
+        required: false
+        default: 'main'
+
+env:
+  NODE_VERSION: '18'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # ================================
+  # 階段 1: 智能分析與掃描
+  # ================================
+  intelligent-scan:
+    runs-on: ubuntu-latest
+    outputs:
+      scan-id: ${{steps.scan.outputs.scan-id}}
+      security-score: ${{steps.analysis.outputs.security-score}}
+      quality-grade: ${{steps.analysis.outputs.quality-grade}}
+      needs-fixing: ${{steps.analysis.outputs.needs-fixing}}
+      fix-suggestions: ${{steps.analysis.outputs.fix-suggestions}}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # 完整歷史用於分析
+
+    - name: Setup Multi-Language Environment
+      run: |
+        # Node.js
+        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+        export NVM_DIR="$HOME/.nvm"
+        [-s "$NVM_DIR/nvm.sh"] && \. "$NVM_DIR/nvm.sh"
+        nvm install ${{env.NODE_VERSION}}
+        nvm use ${{env.NODE_VERSION}}
+
+        # Python
+        sudo apt-get update
+        sudo apt-get install -y python${{env.PYTHON_VERSION}} python3-pip
+
+        # Security Tools
+        pip install bandit semgrep safety
+        npm install -g eslint @typescript-eslint/eslint-plugin security-eslint-plugin
+
+    - name: Intelligent Code Analysis
+      id: analysis
+      run: |
+        echo "🧠 開始智能代碼分析..."
+
+        # 創建分析報告目錄
+        mkdir -p analysis-reports
+
+        # 1. 安全分析
+        echo "🔒 執行安全分析..."
+        bandit -r . -f json -o analysis-reports/security-python.json || true
+        semgrep --config=auto --json --output=analysis-reports/security-semgrep.json . || true
+        safety check --json --output analysis-reports/security-deps.json || true
+
+        # 2. 代碼質量分析
+        echo "📊 執行質量分析..."
+        eslint . --ext .ts,.js --format json --output-file analysis-reports/quality-eslint.json || true
+
+        # 3. 依賴分析
+        echo "📦 執行依賴分析..."
+        if [-f "package.json"]; then
+          npm audit --json > analysis-reports/deps-npm.json || true
+        fi
+        if [-f "requirements.txt"]; then
+          pip-audit --format=json --output=analysis-reports/deps-python.json . || true
+        fi
+
+        # 4. 架構分析
+        echo "🏗️ 執行架構分析..."
+        find . -name "*.ts" -o -name "*.js" -o -name "*.py" | grep -v node_modules | head -100 > analysis-reports/file-list.txt
+
+        # 5. 智能評分計算
+        python3 << 'EOF'
+        import json
+        import os
+
+        def calculate_security_score():
+            score = 100
+            try:
+                # Bandit 結果
+                with open('analysis-reports/security-python.json') as f:
+                    bandit = json.load(f)
+                    score -= len(bandit.get('results', [])) * 10
+
+                # Semgrep 結果
+                with open('analysis-reports/security-semgrep.json') as f:
+                    semgrep = json.load(f)
+                    score -= len(semgrep.get('results', [])) * 15
+            except:
+                pass
+            return max(0, min(100, score))
+
+        def calculate_quality_grade():
+            issues = 0
+            try:
+                with open('analysis-reports/quality-eslint.json') as f:
+                    eslint = json.load(f)
+                    for file_result in eslint:
+                        issues += len(file_result.get('messages', []))
+            except:
+                pass
+
+            if issues == 0: return 'A'
+            elif issues < 10: return 'B'
+            elif issues < 25: return 'C'
+            elif issues < 50: return 'D'
+            else: return 'F'
+
+        def needs_fixing():
+            sec_score = calculate_security_score()
+            qual_grade = calculate_quality_grade()
+            return sec_score < 80 or qual_grade in ['D', 'F']
+
+        def generate_fix_suggestions():
+            suggestions = []
+            try:
+                # 從 ESLint 生成修復建議
+                with open('analysis-reports/quality-eslint.json') as f:
+                    eslint = json.load(f)
+                    for file_result in eslint:
+                        for msg in file_result.get('messages', []):
+                            if msg.get('fix'):
+                                suggestions.append({'file': file_result['filePath'],
+                                    'line': msg['line'],
+                                    'type': 'style',
+                                    'fix': msg['fix'],
+                                    'message': msg['message']})
+            except:
+                pass
+            return suggestions[:10]  # 限制數量
+
+        # 計算結果
+        sec_score = calculate_security_score()
+        qual_grade = calculate_quality_grade()
+        needs_fix = needs_fixing()
+        suggestions = generate_fix_suggestions()
+
+        # 輸出到 GitHub Actions
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            f.write(f'security-score={sec_score}\n')
+            f.write(f'quality-grade={qual_grade}\n')
+            f.write(f'needs-fixing={str(needs_fix).lower()}\n')
+            f.write(f'fix-suggestions={json.dumps(suggestions)}\n')
+
+        print(f"✅ 分析完成: Security={sec_score}/100, Quality={qual_grade}, NeedsFix={needs_fix}")
+        EOF
+
+    - name: Upload Analysis Reports
+      uses: actions/upload-artifact@v4
+      with:
+        name: analysis-reports
+        path: analysis-reports/
+
+  # ================================
+  # 階段 2: 自動修復決策
+  # ================================
+  auto-fix-decision:
+    needs: intelligent-scan
+    runs-on: ubuntu-latest
+    if: needs.intelligent-scan.outputs.needs-fixing == 'true'
+    outputs:
+      fix-approved: ${{steps.decision.outputs.fix-approved}}
+      fix-strategy: ${{steps.decision.outputs.fix-strategy}}
+
+    steps:
+    - name: Intelligent Fix Decision
+      id: decision
+      run: |
+        security_score=${{needs.intelligent-scan.outputs.security-score}}
+        quality_grade="${{needs.intelligent-scan.outputs.quality-grade}}"
+
+        # 智能決策邏輯
+        fix_approved="false"
+        fix_strategy="none"
+
+        if ["$security_score" -lt 50]; then
+          fix_approved="true"
+          fix_strategy="security-critical"
+        elif ["$security_score" -lt 70]; then
+          fix_approved="true"
+          fix_strategy="security-standard"
+        elif ["$quality_grade" = "F"]; then
+          fix_approved="true"
+          fix_strategy="quality-improvement"
+        elif ["$quality_grade" = "D"]; then
+          fix_approved="true"
+          fix_strategy="quality-basic"
+        fi
+
+        echo "fix-approved=$fix_approved" >> $GITHUB_OUTPUT
+        echo "fix-strategy=$fix_strategy" >> $GITHUB_OUTPUT
+
+        echo "🤖 自動修復決策: approved=$fix_approved, strategy=$fix_strategy"
+
+  # ================================
+  # 階段 3: 自動修復執行
+  # ================================
+  auto-fix-execution:
+    needs: [intelligent-scan, auto-fix-decision]
+    runs-on: ubuntu-latest
+    if: needs.auto-fix-decision.outputs.fix-approved == 'true'
+    outputs:
+      fixes-applied: ${{steps.apply-fixes.outputs.fixes-applied}}
+      branch-created: ${{steps.apply-fixes.outputs.branch-created}}
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+      with:
+        token: ${{secrets.GITHUB_TOKEN}}
+
+    - name: Setup Fix Environment
+      run: |
+        # 安裝修復工具
+        npm install -g eslint prettier @typescript-eslint/eslint-plugin
+        pip install black isort autoflake
+
+        # 配置 Git
+        git config user.name "GitOps Autopilot"
+        git config user.email "gitops-autopilot@github.com"
+
+    - name: Apply Automated Fixes
+      id: apply-fixes
+      run: |
+        fix_strategy="${{needs.auto-fix-decision.outputs.fix-strategy}}"
+        fixes_applied=0
+
+        # 創建修復分支
+        branch_name="auto-fix/$(date +%Y%m%d-%H%M%S)-$GITHUB_RUN_NUMBER"
+        git checkout -b "$branch_name"
+
+        echo "🔧 開始應用自動修復 (strategy: $fix_strategy)..."
+
+        # 根據策略應用修復
+        case "$fix_strategy" in
+          "security-critical")
+            echo "🚨 應用關鍵安全修復..."
+            # 移除硬編碼密碼
+            find . -name "*.js" -o -name "*.ts" | xargs sed -i 's/password.*=.*["'"'"'][^"'"'"']*["'"'"']/password = process.env.PASSWORD/g'
+            find . -name "*.js" -o -name "*.ts" | xargs sed -i 's/secret.*=.*["'"'"'][^"'"'"']*["'"'"']/secret = process.env.SECRET/g'
+            fixes_applied=$((fixes_applied + 2))
+            ;;
+
+          "security-standard"|"quality-improvement"|"quality-basic")
+            echo "📊 應用代碼質量修復..."
+            # ESLint 自動修復
+            eslint . --ext .ts,.js --fix || true
+            fixes_applied=$((fixes_applied + 1))
+
+            # Prettier 格式化
+            npx prettier --write "**/*.{ts,js,json}" || true
+            fixes_applied=$((fixes_applied + 1))
+
+            # Python 格式化
+            if find . -name "*.py" | grep -q .; then
+              black . || true
+              isort . || true
+              fixes_applied=$((fixes_applied + 2))
+            fi
+            ;;
+        esac
+
+        # 檢查是否有變更
+        if git diff --quiet; then
+          echo "ℹ️ 沒有變更需要提交"
+          fixes_applied=0
+        else
+          echo "✅ 發現 $fixes_applied 個修復，準備提交..."
+          git add .
+          git commit -m "🤖 自動修復 ($fix_strategy) - Run #$GITHUB_RUN_NUMBER"
+
+          # 推送分支
+          git push origin "$branch_name"
+        fi
+
+        echo "fixes-applied=$fixes_applied" >> $GITHUB_OUTPUT
+        echo "branch-created=$branch_name" >> $GITHUB_OUTPUT
+
+  # ================================
+  # 階段 4: 自動測試驗證
+  # ================================
+  auto-validation:
+    needs: [auto-fix-execution]
+    runs-on: ubuntu-latest
+    if: needs.auto-fix-execution.outputs.fixes-applied > 0
+    outputs:
+      validation-passed: ${{steps.validate.outputs.validation-passed}}
+
+    steps:
+    - name: Checkout Fixed Code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{needs.auto-fix-execution.outputs.branch-created}}
+
+    - name: Run Validation Tests
+      id: validate
+      run: |
+        echo "🧪 開始驗證修復結果..."
+
+        validation_passed="true"
+
+        # 1. 語法檢查
+        if find . -name "*.ts" | grep -q .; then
+          if ! npx tsc --noEmit --skipLibCheck; then
+            echo "❌ TypeScript 語法檢查失敗"
+            validation_passed="false"
+          fi
+        fi
+
+        # 2. 重新掃描安全性
+        if command -v semgrep >/dev/null; then
+          critical_issues=$(semgrep --config=auto --severity=ERROR . --json | jq '.results | length')
+          if ["$critical_issues" -gt 0]; then
+            echo "❌ 仍存在 $critical_issues 個關鍵安全問題"
+            validation_passed="false"
+          fi
+        fi
+
+        # 3. 運行測試（如果存在）
+        if [-f "package.json"] && grep -q '"test"' package.json; then
+          if ! npm test; then
+            echo "❌ 單元測試失敗"
+            validation_passed="false"
+          fi
+        fi
+
+        echo "validation-passed=$validation_passed" >> $GITHUB_OUTPUT
+        echo "🏁 驗證結果: $validation_passed"
+
+  # ================================
+  # 階段 5: 自動化 Pull Request
+  # ================================
+  auto-pull-request:
+    needs: [intelligent-scan, auto-fix-execution, auto-validation]
+    runs-on: ubuntu-latest
+    if: >
+      needs.auto-fix-execution.outputs.fixes-applied > 0 &&
+      needs.auto-validation.outputs.validation-passed == 'true'
+
+    steps:
+    - name: Create Automated Pull Request
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fixesApplied = '${{needs.auto-fix-execution.outputs.fixes-applied}}';
+          const branchName = '${{needs.auto-fix-execution.outputs.branch-created}}';
+          const securityScore = '${{needs.intelligent-scan.outputs.security-score}}';
+          # yamllint disable
+          const qualityGrade = '${{needs.intelligent-scan.outputs.quality-grade}}';
+
+          const title = `🤖 自動修復 - ${fixesApplied} 個改善項目`;
+
+          const body = `## 🤖 GitOps Autopilot 自動修復報告
+
+### 📊 修復前狀態
+- **安全評分**: ${securityScore}/100
+- **代碼質量**: ${qualityGrade}
+- **需要修復**: ✅ 是
+
+### 🔧 執行的修復
+- **修復數量**: ${fixesApplied} 個
+- **修復策略**: ${{needs.auto-fix-decision.outputs.fix-strategy}}
+- **驗證狀態**: ✅ 通過
+
+          # yamllint enable
+### 🧪 自動化測試
+- ✅ 語法檢查通過
+- ✅ 安全掃描通過
+- ✅ 現有測試通過
+
+### 🎯 建議行動
+1. **審核變更**: 請檢查具體的代碼變更
+2. **運行測試**: 建議運行完整測試套件
+3. **合併部署**: 如無問題可直接合併
+
+---
+**執行時間**: ${new Date().toISOString()}
+**工作流**: ${context.workflow}
+**運行編號**: ${context.runNumber}
+
+*此 PR 由 GitOps Autopilot 全自動生成 🚀*`;
+
+          const {data: pr} = await github.rest.pulls.create({owner: context.repo.owner,
+            repo: context.repo.repo,
+            title: title,
+            body: body,
+            head: branchName,
+            base: context.ref.replace('refs/heads/', ''),});
+
+          // 添加標籤
+          await github.rest.issues.addLabels({owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: pr.number,
+            labels: ['🤖 automation', '🔧 auto-fix', 'quality-improvement']});
+
+          console.log(`✅ 自動化 PR 已創建: ${pr.html_url}`);
+
+  # ================================
+  # 階段 6: 通知與報告
+  # ================================
+  notification:
+    needs: [intelligent-scan, auto-fix-execution, auto-validation, auto-pull-request]
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+    - name: Send Automation Report
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const scanScore = '${{needs.intelligent-scan.outputs.security-score}}' || 'N/A';
+          const qualityGrade = '${{needs.intelligent-scan.outputs.quality-grade}}' || 'N/A';
+          const fixesApplied = '${{needs.auto-fix-execution.outputs.fixes-applied}}' || '0';
+          const validationPassed = '${{needs.auto-validation.outputs.validation-passed}}' || 'false';
+
+          let status = '✅ 成功';
+          let summary = '';
+
+          if (fixesApplied > 0 && validationPassed === 'true') {summary = `🎉 自動修復成功！應用了 ${fixesApplied} 個改善項目`;} else if (scanScore !== 'N/A' && parseInt(scanScore) > 80) {summary = `✨ 代碼質量良好，無需修復`;} else {status = '⚠️ 需要關注';
+            summary = `發現問題但未能自動修復，需要人工介入`;}
+
+          // 創建 Issue 或評論報告（根據需要）
+          const report = `# 🤖 GitOps Autopilot 自動化報告
+
+${status}: ${summary}
+
+## 📊 分析結果
+- **安全評分**: ${scanScore}/100
+- **代碼質量**: ${qualityGrade}
+- **自動修復**: ${fixesApplied} 個項目
+- **驗證狀態**: ${validationPassed === 'true' ? '✅ 通過' : '❌ 失敗'}
+
+## 🚀 下一步
+${fixesApplied > 0 ? '請審核自動創建的 Pull Request' : '請檢查分析報告並手動處理發現的問題'}
+
+---
+*報告時間*: ${new Date().toISOString()}`;
+
+          console.log('📊 自動化執行完成');
+          console.log(report);

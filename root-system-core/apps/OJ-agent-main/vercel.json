@@ -1,0 +1,34 @@
+{
+    "version": 2,
+    "builds": [
+        {
+            "src": "Pipeline/pipeline_service.py",
+            "use": "@vercel/python",
+            "config": {
+                "runtime": "python3.10.11",
+                "maxLambdaSize": "15mb"
+            }
+        }
+    ],
+    "routes": [
+        {
+            "src": "/(.*)",
+            "dest": "Pipeline/pipeline_service.py",
+            "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+            "headers": {
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
+            }
+        }
+    ],
+    "env": {
+        "APP_ENV": "production"
+    },
+    "regions": ["hkg1"],
+    "functions": {
+        "Pipeline/pipeline_service.py": {
+            "memory": 1024,
+            "maxDuration": 10
+        }
+    }
+}
