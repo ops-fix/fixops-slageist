@@ -1,0 +1,270 @@
+name: Layer Structure Validation
+
+on:
+  pull_request:
+    paths:
+      - '01-core/**'
+      - '02-intelligence/**'
+      - '03-ai-governance/**'
+      - '04-platform/**'
+      - '05-applications/**'
+      - '06-devops/**'
+      - '07-security/**'
+      - '08-observability/**'
+      - '09-integration/**'
+      - '10-shared/**'
+      - '11-examples/**'
+      - '13-testing/**'
+    paths-ignore:
+      - 'root-system-core/**'
+  push:
+    branches: [main, develop]
+    paths:
+      - '01-core/**'
+      - '02-intelligence/**'
+      - '03-ai-governance/**'
+      - '04-platform/**'
+      - '05-applications/**'
+      - '06-devops/**'
+      - '07-security/**'
+      - '08-observability/**'
+      - '09-integration/**'
+      - '10-shared/**'
+      - '11-examples/**'
+      - '13-testing/**'
+    paths-ignore:
+      - 'root-system-core/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+env:
+  VALIDATION_MODE: strict
+  K8S_VERSION: '1.30.0'
+
+jobs:
+  validate-structure:
+    name: Validate L1-L5 Structure Standards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install validation tools
+        run: |
+          pip install pyyaml jsonschema
+
+      - name: Validate directory structure
+        run: |
+          echo "🔍 Validating L1-L5 directory structure..."
+          
+          # Check that all L1-L5 directories have required subdirectories
+          validation_errors=0
+          
+          for layer_dir in $(find . -type d -name "*-L[1-5]" | grep -E "^\./(0[1-9]|1[0-3])-"); do
+            echo "Checking $layer_dir"
+            
+            # Required directories
+            if [ ! -d "$layer_dir/src" ]; then
+              echo "❌ Missing src/ in $layer_dir"
+              ((validation_errors++))
+            fi
+            
+            if [ ! -d "$layer_dir/contracts" ]; then
+              echo "❌ Missing contracts/ in $layer_dir"
+              ((validation_errors++))
+            fi
+            
+            if [ ! -d "$layer_dir/manifests" ]; then
+              echo "❌ Missing manifests/ in $layer_dir"
+              ((validation_errors++))
+            fi
+            
+            if [ ! -d "$layer_dir/tests" ]; then
+              echo "❌ Missing tests/ in $layer_dir"
+              ((validation_errors++))
+            fi
+            
+            # Required files
+            if [ ! -f "$layer_dir/README.md" ]; then
+              echo "❌ Missing README.md in $layer_dir"
+              ((validation_errors++))
+            fi
+            
+            # Layer-specific checks
+            layer=$(basename "$layer_dir" | grep -oP 'L[1-5]')
+            
+            # L2+ requires integration tests
+            if [[ "$layer" =~ L[2-5] ]]; then
+              if [ ! -d "$layer_dir/tests/integration" ]; then
+                echo "❌ Missing tests/integration/ in $layer_dir (required for $layer)"
+                ((validation_errors++))
+              fi
+            fi
+            
+            # L3+ requires e2e tests and policies
+            if [[ "$layer" =~ L[3-5] ]]; then
+              if [ ! -d "$layer_dir/tests/e2e" ]; then
+                echo "❌ Missing tests/e2e/ in $layer_dir (required for $layer)"
+                ((validation_errors++))
+              fi
+              if [ ! -d "$layer_dir/manifests/policies" ]; then
+                echo "❌ Missing manifests/policies/ in $layer_dir (required for $layer)"
+                ((validation_errors++))
+              fi
+            fi
+            
+            # L4+ requires resilience tests
+            if [[ "$layer" =~ L[4-5] ]]; then
+              if [ ! -d "$layer_dir/tests/resilience" ]; then
+                echo "❌ Missing tests/resilience/ in $layer_dir (required for $layer)"
+                ((validation_errors++))
+              fi
+            fi
+          done
+          
+          if [ $validation_errors -gt 0 ]; then
+            echo "❌ Structure validation failed with $validation_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ Directory structure validation passed"
+
+      - name: Validate contract naming conventions
+        run: |
+          echo "🔍 Validating contract naming conventions..."
+          
+          naming_errors=0
+          
+          # Check contracts directory files follow naming pattern
+          for contract_file in $(find . -path "*/contracts/*" -type f \( -name "*.yaml" -o -name "*.yml" -o -name "*.json" \) ! -name "version-map.yaml" ! -name "CHANGELOG.md"); do
+            filename=$(basename "$contract_file")
+            
+            # Should match pattern: <domain>.<module>.<artifact>.<version>.(openapi|asyncapi|schema|proto).(yaml|yml|json)
+            if ! echo "$filename" | grep -qE '^[0-9]{2}-[a-z-]+\.[a-z-]+\.[a-z-]+\.v[0-9]+\.(openapi|asyncapi|schema|proto)\.(yaml|yml|json)$'; then
+              echo "⚠️  Warning: $contract_file may not follow naming convention"
+              echo "   Expected: <domain>.<module>.<artifact>.<version>.(openapi|asyncapi|schema|proto).(yaml|yml|json)"
+              # Don't fail on this, just warn for now
+            fi
+          done
+          
+          echo "✅ Contract naming validation completed"
+
+      - name: Validate test naming conventions
+        run: |
+          echo "🔍 Validating test naming conventions..."
+          
+          test_naming_errors=0
+          
+          # Check test files follow naming pattern
+          for test_file in $(find . -path "*/tests/*" -type f \( -name "*.spec.ts" -o -name "*.spec.js" -o -name "*.spec.py" -o -name "*.spec.go" -o -name "*.spec.sh" \)); do
+            filename=$(basename "$test_file")
+            
+            # Should match pattern: test_<area>_<case>.spec.(ts|js|py|go|sh)
+            if ! echo "$filename" | grep -qE '^test_[a-z0-9_-]+_[a-z0-9_-]+\.spec\.(ts|js|py|go|sh)$'; then
+              echo "⚠️  Warning: $test_file may not follow naming convention"
+              echo "   Expected: test_<area>_<case>.spec.(ts|js|py|go|sh)"
+              # Don't fail on this, just warn for now
+            fi
+          done
+          
+          echo "✅ Test naming validation completed"
+
+      - name: Validate version-map.yaml files
+        run: |
+          echo "🔍 Validating version-map.yaml files..."
+          
+          version_map_errors=0
+          
+          for version_map in $(find . -path "*/contracts/version-map.yaml"); do
+            echo "Validating $version_map"
+            
+            # Validate YAML syntax
+            if ! python3 -c "import yaml; yaml.safe_load(open('$version_map'))" 2>/dev/null; then
+              echo "❌ Invalid YAML in $version_map"
+              ((version_map_errors++))
+              continue
+            fi
+            
+            # Check required fields
+            if ! grep -q "apiVersion:" "$version_map"; then
+              echo "❌ Missing apiVersion in $version_map"
+              ((version_map_errors++))
+            fi
+            
+            if ! grep -q "kind: VersionMap" "$version_map"; then
+              echo "❌ Missing 'kind: VersionMap' in $version_map"
+              ((version_map_errors++))
+            fi
+          done
+          
+          if [ $version_map_errors -gt 0 ]; then
+            echo "❌ Version map validation failed with $version_map_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ Version map validation passed"
+
+      - name: Validate kustomization.yaml files
+        run: |
+          echo "🔍 Validating kustomization.yaml files..."
+          
+          kustomize_errors=0
+          
+          for kustomization in $(find . -path "*/manifests/kustomize/kustomization.yaml"); do
+            echo "Validating $kustomization"
+            
+            # Validate YAML syntax
+            if ! python3 -c "import yaml; yaml.safe_load(open('$kustomization'))" 2>/dev/null; then
+              echo "❌ Invalid YAML in $kustomization"
+              ((kustomize_errors++))
+              continue
+            fi
+            
+            # Check required fields
+            if ! grep -q "apiVersion: kustomize.config.k8s.io" "$kustomization"; then
+              echo "❌ Missing or invalid apiVersion in $kustomization"
+              ((kustomize_errors++))
+            fi
+            
+            if ! grep -q "kind: Kustomization" "$kustomization"; then
+              echo "❌ Missing 'kind: Kustomization' in $kustomization"
+              ((kustomize_errors++))
+            fi
+          done
+          
+          if [ $kustomize_errors -gt 0 ]; then
+            echo "❌ Kustomization validation failed with $kustomize_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ Kustomization validation passed"
+
+      - name: Generate validation report
+        if: always()
+        run: |
+          echo "# 📊 Layer Structure Validation Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Validation Mode:** ${{ env.VALIDATION_MODE }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Kubernetes Version:** ${{ env.K8S_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Standards Applied" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Directory structure (src/, contracts/, manifests/, tests/)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Contract naming: \`<domain>.<module>.<artifact>.<version>.(openapi|asyncapi|schema|proto).(yaml|json)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Test naming: \`test_<area>_<case>.spec.(py|ts|go|sh)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Layer-specific requirements (L1→L5)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Layer Requirements" >> $GITHUB_STEP_SUMMARY
+          echo "- **L1**: src/, contracts/, manifests/, tests/unit/" >> $GITHUB_STEP_SUMMARY
+          echo "- **L2**: L1 + tests/integration/" >> $GITHUB_STEP_SUMMARY
+          echo "- **L3**: L2 + tests/e2e/, manifests/policies/" >> $GITHUB_STEP_SUMMARY
+          echo "- **L4**: L3 + tests/resilience/" >> $GITHUB_STEP_SUMMARY
+          echo "- **L5**: L4 + all enterprise requirements" >> $GITHUB_STEP_SUMMARY

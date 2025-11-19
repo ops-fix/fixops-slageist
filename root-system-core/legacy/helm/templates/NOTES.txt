@@ -1,0 +1,96 @@
+🎉 Governance Core Platform has been deployed!
+
+Chart Version: {{ .Chart.Version }}
+App Version: {{ .Chart.AppVersion }}
+Release Name: {{ .Release.Name }}
+Namespace: {{ include "governance-core.namespace" . }}
+
+🔄 Core Features Enabled:
+{{- if .Values.governance.evolution.enabled }}
+  ✅ Auto-Evolution: Enabled (Check Interval: {{ .Values.governance.evolution.checkInterval }})
+{{- else }}
+  ❌ Auto-Evolution: Disabled
+{{- end }}
+{{- if .Values.governance.selfHealing.enabled }}
+  ✅ Self-Healing: Enabled (Detection Interval: {{ .Values.governance.selfHealing.detectionInterval }})
+{{- else }}
+  ❌ Self-Healing: Disabled
+{{- end }}
+{{- if .Values.governance.events.enabled }}
+  ✅ Event-Driven: Enabled (Channels: {{ join ", " .Values.governance.events.channels }})
+{{- else }}
+  ❌ Event-Driven: Disabled
+{{- end }}
+
+📊 Monitoring:
+{{- if .Values.observability.metrics.serviceMonitor.enabled }}
+  ✅ Prometheus ServiceMonitor: Enabled
+  📈 Metrics endpoint: http://{{ include "governance-core.fullname" . }}:{{ .Values.service.ports.metrics.port }}/metrics
+{{- else }}
+  ❌ Prometheus ServiceMonitor: Disabled
+{{- end }}
+
+🔍 Access the Governance API:
+{{- if .Values.ingress.enabled }}
+  {{- range .Values.ingress.hosts }}
+  External URL: https://{{ .host }}
+  {{- end }}
+{{- else }}
+  Internal Service: {{ include "governance-core.fullname" . }}.{{ include "governance-core.namespace" . }}.svc.cluster.local:{{ .Values.service.ports.api.port }}
+  
+  Port Forward Command:
+  kubectl port-forward -n {{ include "governance-core.namespace" . }} svc/{{ include "governance-core.fullname" . }} 8080:{{ .Values.service.ports.api.port }}
+  
+  Then access via: http://localhost:8080
+{{- end }}
+
+🩺 Health Check:
+  kubectl get pods -n {{ include "governance-core.namespace" . }} -l app.kubernetes.io/name={{ include "governance-core.name" . }}
+  
+  Health endpoint: http://{{ include "governance-core.fullname" . }}:{{ .Values.service.ports.health.port }}/healthz
+
+📦 Modules Enabled:
+{{- if .Values.modules.audit.enabled }}
+  ✅ Audit Logging (Retention: {{ .Values.modules.audit.retention }})
+{{- end }}
+{{- if .Values.modules.compliance.enabled }}
+  ✅ Compliance Scanning (Interval: {{ .Values.modules.compliance.scanInterval }})
+{{- end }}
+{{- if .Values.modules.orchestrator.enabled }}
+  ✅ Orchestrator (Conflict Detection: {{ .Values.modules.orchestrator.conflictDetection }})
+{{- end }}
+{{- if .Values.modules.supplyChain.enabled }}
+  ✅ Supply Chain Security
+  {{- if .Values.modules.supplyChain.sbom.enabled }}
+    - SBOM Generation (Format: {{ .Values.modules.supplyChain.sbom.format }})
+  {{- end }}
+  {{- if .Values.modules.supplyChain.attestation.enabled }}
+    - Attestation (Cosign: {{ .Values.modules.supplyChain.attestation.cosign }})
+  {{- end }}
+  {{- if .Values.modules.supplyChain.vulnerability.enabled }}
+    - Vulnerability Scanning (Scanner: {{ .Values.modules.supplyChain.vulnerability.scanner }})
+  {{- end }}
+{{- end }}
+
+📚 Documentation:
+  - Chart: https://github.com/root-gov-dev/regulatory-agency-proxy/tree/main/core/helm
+  - Core README: https://github.com/root-gov-dev/regulatory-agency-proxy/blob/main/core/README.md
+  - Architecture: https://github.com/root-gov-dev/regulatory-agency-proxy/blob/main/ARCHITECTURE.md
+
+🔧 Configuration:
+  View current configuration:
+  kubectl get configmap -n {{ include "governance-core.namespace" . }} {{ include "governance-core.fullname" . }}-config -o yaml
+
+⚠️  Important Notes:
+  - This is an autonomous governance platform that operates automatically
+  - Auto-evolution and self-healing happen without manual intervention
+  - Monitor logs and metrics to observe the system behavior
+  - Configuration changes trigger automatic system evolution
+
+🎯 Next Steps:
+  1. Monitor the deployment: kubectl get pods -n {{ include "governance-core.namespace" . }} -w
+  2. Check logs: kubectl logs -n {{ include "governance-core.namespace" . }} -l app.kubernetes.io/name={{ include "governance-core.name" . }} -f
+  3. View metrics: Access Prometheus or use port-forward to metrics endpoint
+  4. Configure policies: Update values.yaml and upgrade the release
+
+Happy Governing! 🚀

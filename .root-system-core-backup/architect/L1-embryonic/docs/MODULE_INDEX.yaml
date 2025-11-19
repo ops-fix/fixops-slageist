@@ -1,0 +1,69 @@
+---
+kind: ModuleIndex
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-module-registry
+  version: "1.0.0"
+  created_at: "2025-11-02T00:00:00Z"
+
+spec:
+  description: "模組索引與 Artifact Registry Schema"
+
+  modules:
+    - name: "governance-control-plane"
+      version: "1.0.0"
+      type: "core"
+      artifact_uri: "oci://registry.architect.platform/governance/control-plane:v1.0.0"
+      dependencies: ["opa-policy-engine", "nats-jetstream"]
+      enabled: true
+
+    - name: "opa-policy-engine"
+      version: "0.58.0"
+      type: "policy"
+      artifact_uri: "oci://registry.architect.platform/governance/opa:v0.58.0"
+      dependencies: []
+      enabled: true
+
+    - name: "gate-execution-engine"
+      version: "1.0.0"
+      type: "executor"
+      artifact_uri: "oci://registry.architect.platform/governance/gate-executor:v1.0.0"
+      dependencies: ["governance-control-plane", "opa-policy-engine"]
+      enabled: true
+
+    - name: "provenance-manager"
+      version: "1.0.0"
+      type: "evidence"
+      artifact_uri: "oci://registry.architect.platform/governance/provenance:v1.0.0"
+      dependencies: []
+      enabled: true
+
+    - name: "self-healing-engine"
+      version: "1.0.0"
+      type: "healing"
+      artifact_uri: "oci://registry.architect.platform/governance/healing:v1.0.0"
+      dependencies: ["governance-control-plane"]
+      enabled: true
+
+    - name: "policy-pack-pci-dss"
+      version: "1.0.0"
+      type: "policy_pack"
+      artifact_uri: "oci://registry.architect.platform/policies/pci-dss:v1.0.0"
+      dependencies: ["opa-policy-engine"]
+      enabled: true
+
+    - name: "policy-pack-cis-k8s"
+      version: "1.0.0"
+      type: "policy_pack"
+      artifact_uri: "oci://registry.architect.platform/policies/cis-k8s:v1.0.0"
+      dependencies: ["opa-policy-engine"]
+      enabled: true
+
+  versioning:
+    strategy: "semantic_versioning"
+    compatibility_check: true
+    auto_upgrade: false
+
+provenance:
+  generator: "ARCHITECT-GOVERNANCE-SYSTEM"
+  generated_at: "2025-11-02T00:00:00Z"
