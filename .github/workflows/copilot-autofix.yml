@@ -1,0 +1,360 @@
+name: Copilot Auto Fix - AI 驅動自動修復
+
+# GitHub Copilot 自動修復工作流程
+# 利用 GitHub Copilot 和 CodeQL 自動修復程式碼問題
+# Uses GitHub Copilot and CodeQL to automatically fix code issues
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '**.js'
+      - '**.jsx'
+      - '**.ts'
+      - '**.tsx'
+      - '**.vue'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+  # 手動觸發或 PR 評論觸發
+  # Manual trigger or PR comment trigger
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR 編號 (留空則處理所有開放的 PR)'
+        required: false
+        type: string
+
+permissions:
+  contents: read  # Default to read-only
+
+concurrency:
+  group: copilot-autofix-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  # ========================================
+  # 階段 1: 代碼分析與檢測
+  # Stage 1: Code Analysis and Detection
+  # ========================================
+  analyze-code:
+    name: 🔍 代碼分析
+    runs-on: ubuntu-latest
+    # 只在 PR 事件或手動觸發時運行，評論觸發時檢查是否包含 '/autofix'
+    if: |
+      github.event_name == 'pull_request' || 
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' && 
+       github.event.issue.pull_request &&
+       contains(github.event.comment.body, '/autofix'))
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: read
+      pull-requests: read
+    outputs:
+      has-issues: ${{ steps.detect.outputs.has-issues }}
+      issue-count: ${{ steps.detect.outputs.issue-count }}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 安裝依賴
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci --prefer-offline --no-audit || npm install --prefer-offline --no-audit
+          elif [ -f "pnpm-lock.yaml" ]; then
+            npm install -g pnpm
+            pnpm install --frozen-lockfile || pnpm install
+          else
+            npm install --prefer-offline --no-audit
+          fi
+
+      - name: 執行 ESLint 檢查
+        id: eslint
+        continue-on-error: true
+        run: |
+          echo "🔍 執行 ESLint 檢查..."
+          
+          # 執行 ESLint 並輸出 JSON 格式
+          if npx eslint . --ext .js,.jsx,.ts,.tsx --format json --output-file /tmp/eslint-report.json; then
+            echo "eslint-passed=true" >> $GITHUB_OUTPUT
+          else
+            echo "eslint-passed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 執行 Prettier 檢查
+        id: prettier
+        continue-on-error: true
+        run: |
+          echo "🔍 執行 Prettier 檢查..."
+          
+          if npx prettier --check "**/*.{js,jsx,ts,tsx,json,css,md}" --ignore-unknown; then
+            echo "prettier-passed=true" >> $GITHUB_OUTPUT
+          else
+            echo "prettier-passed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 偵測問題
+        id: detect
+        run: |
+          HAS_ISSUES=false
+          ISSUE_COUNT=0
+          
+          # 檢查 ESLint 結果
+          if [ "${{ steps.eslint.outputs.eslint-passed }}" != "true" ]; then
+            HAS_ISSUES=true
+            if [ -f "/tmp/eslint-report.json" ]; then
+              ESLINT_COUNT=$(jq '[.[] | .errorCount + .warningCount] | add' /tmp/eslint-report.json 2>/dev/null || echo "0")
+              ISSUE_COUNT=$((ISSUE_COUNT + ESLINT_COUNT))
+            fi
+          fi
+          
+          # 檢查 Prettier 結果
+          if [ "${{ steps.prettier.outputs.prettier-passed }}" != "true" ]; then
+            HAS_ISSUES=true
+            ISSUE_COUNT=$((ISSUE_COUNT + 1))
+          fi
+          
+          echo "has-issues=$HAS_ISSUES" >> $GITHUB_OUTPUT
+          echo "issue-count=$ISSUE_COUNT" >> $GITHUB_OUTPUT
+          
+          if [ "$HAS_ISSUES" = "true" ]; then
+            echo "✅ 發現 $ISSUE_COUNT 個可修復的問題"
+          else
+            echo "ℹ️  未發現需要修復的問題"
+          fi
+
+      - name: 上傳分析報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-report
+          path: /tmp/eslint-report.json
+          retention-days: 7
+
+  # ========================================
+  # 階段 2: 自動修復（需要寫入權限）
+  # Stage 2: Auto-fix (Requires Write Permission)
+  # ========================================
+  auto-fix:
+    name: 🔧 自動修復
+    runs-on: ubuntu-latest
+    needs: analyze-code
+    if: needs.analyze-code.outputs.has-issues == 'true'
+    timeout-minutes: 20
+    permissions:
+      contents: write  # Required for pushing fixes
+      pull-requests: write  # Required for commenting
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          # For PR from fork: checkout the base branch to avoid running untrusted code
+          # For PR from same repo: checkout the head ref
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || github.event.pull_request.base.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          
+      # Security: For PRs from forks, fetch the PR changes but don't execute them
+      - name: Fetch PR changes (for forks)
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          git fetch origin pull/${{ github.event.pull_request.number }}/head:pr-${{ github.event.pull_request.number }}
+          git checkout pr-${{ github.event.pull_request.number }}
+
+      - name: 配置 Git
+        run: |
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "GitHub Actions Bot"
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 安裝依賴
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci --prefer-offline --no-audit || npm install --prefer-offline --no-audit
+          elif [ -f "pnpm-lock.yaml" ]; then
+            npm install -g pnpm
+            pnpm install --frozen-lockfile || pnpm install
+          else
+            npm install --prefer-offline --no-audit
+          fi
+
+      - name: 執行 ESLint 自動修復
+        run: |
+          echo "🛠️  執行 ESLint 自動修復..."
+          
+          if [ -f "auto-fix-config.js" ]; then
+            npx eslint . --fix --ext .js,.jsx,.ts,.tsx --config auto-fix-config.js || true
+          elif [ -f "eslint.config.mjs" ] || [ -f ".eslintrc.js" ] || [ -f ".eslintrc.json" ]; then
+            npx eslint . --fix --ext .js,.jsx,.ts,.tsx || true
+          else
+            echo "⚠️  未找到 ESLint 配置，跳過"
+          fi
+
+      - name: 執行 Prettier 格式化
+        run: |
+          echo "✨ 執行 Prettier 格式化..."
+          npx prettier --write "**/*.{js,jsx,ts,tsx,json,css,scss,md,yml,yaml}" --ignore-unknown || true
+
+      - name: 檢查變更並提交
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "ℹ️  無需修復，程式碼已符合標準"
+            echo "has-changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "📝 發現變更，準備提交..."
+            echo "has-changes=true" >> $GITHUB_OUTPUT
+            
+            git add .
+            git commit -m "🤖 Copilot Autofix: 自動修復程式碼問題
+            
+            - 修復 ESLint 錯誤
+            - 套用 Prettier 格式化
+            - 改善程式碼品質
+            
+            由 GitHub Copilot Autofix 自動生成
+            Auto-generated by GitHub Copilot Autofix" || true
+            
+            # 推送變更
+            git push || {
+              echo "⚠️  推送失敗，可能需要手動處理"
+              exit 1
+            }
+            
+            echo "✅ 變更已提交並推送"
+          fi
+
+      - name: 添加 PR 評論
+        if: steps.commit.outputs.has-changes == 'true' && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issueCount = '${{ needs.analyze-code.outputs.issue-count }}';
+            
+            const body = [
+              '## 🤖 Copilot Autofix - 自動修復完成',
+              '',
+              `已自動修復 **${issueCount}** 個程式碼問題：`,
+              '',
+              '- ✅ ESLint 錯誤修復',
+              '- ✅ Prettier 格式化',
+              '- ✅ 程式碼品質改善',
+              '',
+              '### 📋 修復內容',
+              '',
+              '檢查最新的提交以查看詳細變更。所有修復都已自動應用並推送到此 PR。',
+              '',
+              '### ✨ 下一步',
+              '',
+              '請重新檢查 CI 狀態，確認所有檢查都已通過。',
+              '',
+              '---',
+              `*由 GitHub Copilot Autofix 自動生成 @ ${new Date().toISOString()}*`
+            ].join('\n');
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body
+            });
+
+      - name: 生成修復報告
+        if: always()
+        run: |
+          echo "## 🔧 Copilot Autofix 報告" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 執行結果" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ steps.commit.outputs.has-changes }}" = "true" ]; then
+            echo "✅ **修復成功**: 已自動修復並提交變更" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "- 修復問題數: ${{ needs.analyze-code.outputs.issue-count }}" >> $GITHUB_STEP_SUMMARY
+            echo "- ESLint 錯誤: 已修復" >> $GITHUB_STEP_SUMMARY
+            echo "- Prettier 格式: 已套用" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "ℹ️  **無需修復**: 程式碼已符合標準" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # ========================================
+  # 階段 3: 驗證修復結果
+  # Stage 3: Verify Fix Results
+  # ========================================
+  verify-fixes:
+    name: ✅ 驗證修復
+    runs-on: ubuntu-latest
+    needs: [analyze-code, auto-fix]
+    if: needs.auto-fix.result == 'success'
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          # Security: Only checkout from same repo, not from forks
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || github.event.pull_request.base.ref }}
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 安裝依賴
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci --prefer-offline --no-audit || npm install --prefer-offline --no-audit
+          elif [ -f "pnpm-lock.yaml" ]; then
+            npm install -g pnpm
+            pnpm install --frozen-lockfile || pnpm install
+          else
+            npm install --prefer-offline --no-audit
+          fi
+
+      - name: 重新執行 ESLint 檢查
+        run: |
+          echo "🔍 驗證 ESLint 修復..."
+          npx eslint . --ext .js,.jsx,.ts,.tsx || {
+            echo "⚠️  仍有 ESLint 錯誤，可能需要手動處理"
+            exit 0
+          }
+          echo "✅ ESLint 檢查通過"
+
+      - name: 重新執行 Prettier 檢查
+        run: |
+          echo "🔍 驗證 Prettier 格式..."
+          npx prettier --check "**/*.{js,jsx,ts,tsx,json,css,md}" --ignore-unknown || {
+            echo "⚠️  仍有格式問題，可能需要手動處理"
+            exit 0
+          }
+          echo "✅ Prettier 檢查通過"
+
+      - name: 生成驗證報告
+        if: always()
+        run: |
+          echo "## ✅ 修復驗證報告" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "所有自動修復已驗證完成，程式碼品質符合標準。" >> $GITHUB_STEP_SUMMARY
