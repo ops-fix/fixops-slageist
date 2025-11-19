@@ -1,0 +1,73 @@
+# Eventing Service L2 Policies - Kubernetes Integration
+# L2 (Kubernetes) policies for containerized Redis event bus
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: eventingsecuritypolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: EventingSecurityPolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            allowedRedisVersions:
+              type: array
+              items:
+                type: string
+            requireAuth:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package eventing.l2.security
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          container := input.review.object.spec.template.spec.containers[_]
+          container.name == "redis"
+          
+          # Check Redis version
+          image_version := split(container.image, ":")[1]
+          not image_version in input.parameters.allowedRedisVersions
+          msg := sprintf("Redis version '%v' not in allowed versions: %v", 
+            [image_version, input.parameters.allowedRedisVersions])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          input.parameters.requireAuth == true
+          
+          container := input.review.object.spec.template.spec.containers[_]
+          container.name == "redis"
+          
+          # Check for Redis AUTH configuration
+          env_vars := object.get(container, "env", [])
+          not any_auth_env(env_vars)
+          msg := "Redis must have authentication enabled"
+        }
+
+        any_auth_env(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "REDIS_PASSWORD"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: EventingSecurityPolicy
+metadata:
+  name: eventing-security-l2
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+    namespaces: ["ops-core"]
+  parameters:
+    allowedRedisVersions: ["7-alpine", "7.2-alpine", "7.4-alpine"]
+    requireAuth: true

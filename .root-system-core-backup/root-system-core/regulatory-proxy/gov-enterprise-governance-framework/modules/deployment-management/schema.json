@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platform-governance/schemas/deployment-management/v1.0.0",
+  "title": "部署管理验证架构",
+  "description": "验证CI/CD与部署配置的完整契约",
+  "type": "object",
+  "properties": {
+    "CI_PIPELINE_TIMEOUT": {
+      "type": "string",
+      "pattern": "^\\d+[smh]$",
+      "description": "CI pipeline timeout duration"
+    },
+    "DEPLOYMENT_STRATEGY": {
+      "type": "string",
+      "enum": ["rolling", "recreate", "blue-green", "canary"],
+      "description": "部署策略类型"
+    },
+    "ROLLBACK_ENABLED": {
+      "type": "boolean",
+      "description": "启用自动回滚"
+    },
+    "BLUE_GREEN_ENABLED": {
+      "type": "boolean",
+      "description": "启用蓝绿部署"
+    },
+    "CANARY_ENABLED": {
+      "type": "boolean",
+      "description": "启用金丝雀部署"
+    },
+    "CANARY_TRAFFIC_PERCENTAGE": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "金丝雀部署流量百分比"
+    },
+    "HEALTH_CHECK_ENDPOINT": {
+      "type": "string",
+      "pattern": "^/[a-zA-Z0-9/_-]*$",
+      "description": "健康检查端点路径"
+    },
+    "READINESS_PROBE_PATH": {
+      "type": "string",
+      "pattern": "^/[a-zA-Z0-9/_-]*$",
+      "description": "就绪探针路径"
+    },
+    "AUTO_SCALING_ENABLED": {
+      "type": "boolean",
+      "description": "启用自动扩缩容"
+    },
+    "MIN_REPLICAS": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "最小副本数"
+    },
+    "MAX_REPLICAS": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "最大副本数"
+    }
+  },
+  "required": [
+    "DEPLOYMENT_STRATEGY",
+    "ROLLBACK_ENABLED",
+    "MIN_REPLICAS",
+    "MAX_REPLICAS"
+  ],
+  "additionalProperties": false
+}
