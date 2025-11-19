@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: fixops-governance
+  tier: L1
+  description: FixOps governance layer with policy management
+  owner: governance-team@ops-core.io
+  tags:
+    - domain:ai-governance
+    - component:fixops-governance
+    - tier:L1
+spec:
+  moduleId: ai-governance.fixops-governance@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - policy-validate
+  
+  capabilities:
+    - governance_layer
+        - policy_management
+        - compliance_tracking
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3031
+    healthCheck: /health
+    readinessCheck: /ready

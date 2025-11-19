@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: identity
+  tier: L1
+  description: Basic authentication and authorization with simple JWT tokens
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:identity
+    - tier:L1
+spec:
+  moduleId: core.identity@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - auth-validate
+  
+  capabilities:
+    - jwt_authentication
+    - basic_authorization
+    - user_management
+  
+  dependencies:
+    - core.eventing@L1
+  
+  provides:
+    api:
+      - auth_api
+      - user_endpoint
+      - token_endpoint
+    
+  deployment:
+    runtime: nodejs
+    port: 3001
+    healthCheck: /health
+    readinessCheck: /ready

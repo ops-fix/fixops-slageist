@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  auto-remediation:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: auto-remediation-engine
+    environment:
+      # Required
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - GITHUB_REPOSITORY=${GITHUB_REPOSITORY}
+
+      # Automation Settings
+      - AUTOMATION_LEVEL=${AUTOMATION_LEVEL:-B}
+      - AUTO_MERGE_ENABLED=${AUTO_MERGE_ENABLED:-false}
+      - CONFIDENCE_THRESHOLD=${CONFIDENCE_THRESHOLD:-0.85}
+
+      # Optional
+      - DRY_RUN=${DRY_RUN:-false}
+      - PORT=${PORT:-3015}
+      - AUTO_RUN_ON_STARTUP=${AUTO_RUN_ON_STARTUP:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+
+      # Node environment
+      - NODE_ENV=${NODE_ENV:-production}
+
+    ports:
+      - "${PORT:-3015}:3015"
+
+    volumes:
+      # Mount git config if needed
+      - ~/.gitconfig:/home/appuser/.gitconfig:ro
+      # Persist logs
+      - ./logs:/app/logs
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3015/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    networks:
+      - remediation-network
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+networks:
+  remediation-network:
+    driver: bridge

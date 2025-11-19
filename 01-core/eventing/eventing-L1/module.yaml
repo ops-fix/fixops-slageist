@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: eventing
+  tier: L1
+  description: Basic event-driven architecture with in-memory message bus
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:eventing
+    - tier:L1
+spec:
+  moduleId: core.eventing@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - event-validate
+  
+  capabilities:
+    - in_memory_event_bus
+    - basic_pub_sub
+    - event_logging
+  
+  dependencies: []
+  
+  provides:
+    api:
+      - event_bus_api
+      - publish_endpoint
+      - subscribe_endpoint
+    events:
+      - system.event.published
+      - system.event.consumed
+    
+  deployment:
+    runtime: nodejs
+    port: 3005
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready

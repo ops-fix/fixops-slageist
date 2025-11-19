@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "fixops-slageist"
+  owner: "fixops-team@example.com"
+  description: "FixOpsSLAgeist AI Core - Intelligent SLA monitoring and auto-remediation"
+  tags: ["domain:core", "tiered:L1-L5", "ai-powered", "sla-management"]
+spec:
+  moduleIdBase: "core.fixops-slageist"
+  tiers:
+    - name: L1
+      moduleId: "core.fixops-slageist@L1"
+      path: "fixops-slageist-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "ai-provider-test"]
+    - name: L2
+      moduleId: "core.fixops-slageist@L2"
+      path: "fixops-slageist-L2"
+      stability: "beta"
+      risk: "medium"
+      required_checks: ["schema-validate", "ai-provider-test", "k8s-test"]
