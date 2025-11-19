@@ -1,0 +1,27 @@
+{{- if .Values.monitoring.prometheus.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "level-1-embryonic.fullname" . }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "level-1-embryonic.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "level-1-embryonic.selectorLabels" . | nindent 6 }}
+  namespaceSelector:
+    matchNames:
+    - {{ .Values.global.namespace }}
+  endpoints:
+  {{- if .Values.canonicalEngine.enabled }}
+  - port: metrics
+    path: /metrics
+    interval: {{ .Values.monitoring.prometheus.serviceMonitor.interval }}
+    relabelings:
+    - sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod
+    - sourceLabels: [__meta_kubernetes_pod_label_component]
+      targetLabel: component
+  {{- end }}
+{{- end }}

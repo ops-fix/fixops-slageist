@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: contracts
+  tier: L2
+  description: Kubernetes-native contract testing with automated validation
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:contracts
+    - tier:L2
+    - kubernetes:enabled
+spec:
+  moduleId: core.contracts@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - contract-validate
+    - container-tests
+
+  capabilities:
+    - openapi_validation
+    - schema_enforcement
+    - contract_testing
+    - automated_validation
+    - versioning_support
+    - containerized_deployment
+
+  dependencies:
+    - core.identity@L2
+    - core.eventing@L2
+    - core.lifecycle@L2
+
+  provides:
+    api:
+      - contract_api
+      - validation_endpoint
+      - testing_api
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3400
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2
+    monitoring: enabled
+    logging: structured

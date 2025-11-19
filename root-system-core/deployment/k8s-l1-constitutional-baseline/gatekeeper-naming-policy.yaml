@@ -1,0 +1,67 @@
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: k8sconstitutionalnaming
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sConstitutionalNaming
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            namingPattern:
+              type: string
+            maxLength:
+              type: integer
+            requiredLabels:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package constitutionalnaming
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          pattern := input.parameters.namingPattern
+          not re_match(pattern, input.review.object.metadata.name)
+          msg := sprintf("Namespace '%s' violates constitutional naming pattern: %s", [input.review.object.metadata.name, pattern])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          required := {label | label := input.parameters.requiredLabels[_]}
+          missing := {l | l := required[_]; not input.review.object.metadata.labels[l]}
+          count(missing) > 0
+          msg := sprintf("Namespace '%s' missing required labels: %v", [input.review.object.metadata.name, missing])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          max := input.parameters.maxLength
+          count(input.review.object.metadata.name) > max
+          msg := sprintf("Namespace '%s' exceeds maximum length of %d characters", [input.review.object.metadata.name, max])
+        }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sConstitutionalNaming
+metadata:
+  name: constitutional-naming-policy
+spec:
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Namespace']
+  parameters:
+    namingPattern: '^(platform|ai)-[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+    maxLength: 63
+    requiredLabels:
+      - 'namespace.io/team'
+      - 'namespace.io/domain'
+      - 'namespace.io/environment'
+      - 'namespace.io/lifecycle'
+      - 'baseline.level'
+      - 'governance.io/constitutional'

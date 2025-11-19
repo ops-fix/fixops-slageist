@@ -1,0 +1,105 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSSecurityParams
+metadata:
+  name: pci-2-2-4-security-parameters
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    disallowPrivileged: true
+    disallowHostNetwork: true
+    disallowHostPID: true
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSEncryption
+metadata:
+  name: pci-3-4-1-data-encryption
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['ConfigMap', 'Secret']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    requireEncryptionAnnotation: true
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSTLS
+metadata:
+  name: pci-4-2-1-strong-crypto
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['networking.k8s.io']
+        kinds: ['Ingress']
+      - apiGroups: ['']
+        kinds: ['Service']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    requireTLS: true
+    minTLSVersion: '1.2'
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSImageSecurity
+metadata:
+  name: pci-6-3-2-vulnerability-management
+spec:
+  enforcementAction: warn
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    requireDigestPinning: true
+    requireImageScanning: true
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSAuditLogging
+metadata:
+  name: pci-10-2-1-audit-logs
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    requireAuditSidecar: true
+    requireLogRetention: true
+    minRetentionDays: 90
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: PCIDSSNetworkSegmentation
+metadata:
+  name: pci-11-3-1-network-segmentation
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['networking.k8s.io']
+        kinds: ['NetworkPolicy']
+    labelSelector:
+      matchLabels:
+        pci-dss: 'true'
+  parameters:
+    requirePolicyTypes: true
+    requireIngressRules: true
+    requireEgressRules: true

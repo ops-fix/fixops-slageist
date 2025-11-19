@@ -1,0 +1,61 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# 抓取配置
+scrape_configs:
+  # 01-core: 身份認證服務
+  - job_name: 'identity-service'
+    static_configs:
+      - targets: ['identity-service:3000']
+        labels:
+          tier: '01-core'
+          service: 'identity'
+
+  # 02-intelligence: AI 代理
+  - job_name: 'ai-agent'
+    static_configs:
+      - targets: ['ai-agent:3000']
+        labels:
+          tier: '02-intelligence'
+          service: 'ai-agent'
+
+  # 03-ai-governance: 策略評估
+  - job_name: 'policy-evaluator'
+    static_configs:
+      - targets: ['policy-evaluator:3000']
+        labels:
+          tier: '03-ai-governance'
+          service: 'policy'
+
+  # 05-applications: 後端
+  - job_name: 'backend'
+    static_configs:
+      - targets: ['backend:3000']
+        labels:
+          tier: '05-applications'
+          service: 'backend'
+
+  # 04-platform: API Gateway
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:80']
+        labels:
+          tier: '04-platform'
+          service: 'gateway'
+
+  # 資料庫
+  - job_name: 'postgresql'
+    static_configs:
+      - targets: ['database:5432']
+        labels:
+          tier: 'infrastructure'
+          service: 'postgres'
+
+  # Redis (事件總線)
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['event-bus:6379']
+        labels:
+          tier: '01-core'
+          service: 'event-bus'

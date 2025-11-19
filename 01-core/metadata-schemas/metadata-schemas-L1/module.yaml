@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: metadata-schemas
+  tier: L1
+  description: Basic schema validation with JSON Schema support
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:metadata-schemas
+    - tier:L1
+spec:
+  moduleId: core.metadata-schemas@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+
+  capabilities:
+    - json_schema_validation
+    - schema_registry
+    - basic_versioning
+
+  dependencies:
+    - core.eventing@L1
+
+  provides:
+    api:
+      - schema_api
+      - validate_endpoint
+      - registry_endpoint
+    events:
+      - system.schema.registered
+      - system.schema.validated
+
+  deployment:
+    runtime: nodejs
+    port: 3007
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready
