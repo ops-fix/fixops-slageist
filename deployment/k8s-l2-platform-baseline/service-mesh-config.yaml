@@ -1,0 +1,100 @@
+# L2 平台级服务网格配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: service-mesh-baseline
+  namespace: platform-l2-baseline
+data:
+  mesh-config.yaml: |
+    version: v2.0.0
+    serviceMesh:
+      enabled: true
+      provider: istio
+      features:
+        - mTLS: true
+        - trafficManagement: true
+        - observability: true
+        - security: true
+    trafficPolicy:
+      loadBalancer:
+        simple: ROUND_ROBIN
+      connectionPool:
+        tcp:
+          maxConnections: 100
+          connectTimeout: 30s
+        http:
+          http1MaxPendingRequests: 1024
+          http2MaxRequests: 1024
+          maxRequestsPerConnection: 1024
+      outlierDetection:
+        consecutive5xxErrors: 5
+        interval: 30s
+        baseEjectionTime: 30s
+        maxEjectionPercent: 50
+---
+# 虚拟服务配置
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: platform-api-gateway
+  namespace: platform-l2-baseline
+spec:
+  hosts:
+  - "platform-api.example.com"
+  gateways:
+  - platform-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /api/v1
+    route:
+    - destination:
+        host: platform-api-service
+        port:
+          number: 8080
+    timeout: 30s
+    retries:
+      attempts: 3
+      perTryTimeout: 2s
+---
+# 目标规则
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: platform-api-destination
+  namespace: platform-l2-baseline
+spec:
+  host: platform-api-service
+  trafficPolicy:
+    loadBalancer:
+      simple: LEAST_CONN
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 1024
+        maxRequestsPerConnection: 1024
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 30s
+      baseEjectionTime: 30s
+---
+# 服务入口
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: external-platform-services
+  namespace: platform-l2-baseline
+spec:
+  hosts:
+  - "api.github.com"
+  - "registry.docker.io"
+  ports:
+  - number: 443
+    name: https
+    protocol: HTTPS
+  - number: 80
+    name: http
+    protocol: HTTP
+  resolution: DNS
+  location: MESH_EXTERNAL

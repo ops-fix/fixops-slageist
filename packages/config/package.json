@@ -1,0 +1,10 @@
+{
+  "name": "@ai-architect/config",
+  "version": "2.0.0",
+  "description": "Shared configuration for ESLint, TypeScript, and other tools",
+  "private": true,
+  "files": [
+    "eslint",
+    "typescript"
+  ]
+}
