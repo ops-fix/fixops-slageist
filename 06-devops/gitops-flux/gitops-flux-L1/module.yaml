@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: gitops-flux
+  tier: L1
+  description: Basic GitOps with Flux for simple deployments
+  owner: devops-team@ops-core.io
+  tags:
+    - domain:devops
+    - component:gitops-flux
+    - tier:L1
+spec:
+  moduleId: devops.gitops-flux@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - gitops_deployment
+      - continuous_delivery
+      - declarative_config
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3061
+    healthCheck: /health
+    readinessCheck: /ready

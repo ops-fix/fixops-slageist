@@ -1,0 +1,118 @@
+# L2 平台级安全策略 - Pod Security Standards
+apiVersion: policy/v1
+kind: PodSecurityPolicy
+metadata:
+  name: platform-restricted-psp
+  namespace: platform-l2-baseline
+spec:
+  privileged: false
+  allowPrivilegeEscalation: false
+  requiredDropCapabilities:
+    - ALL
+  volumes:
+    - 'configMap'
+    - 'emptyDir'
+    - 'projected'
+    - 'secret'
+    - 'downwardAPI'
+    - 'persistentVolumeClaim'
+  hostNetwork: false
+  hostIPC: false
+  hostPID: false
+  runAsUser:
+    rule: 'MustRunAsNonRoot'
+  seLinux:
+    rule: 'RunAsAny'
+  fsGroup:
+    rule: 'RunAsAny'
+  readOnlyRootFilesystem: false
+---
+# 网络策略 - 平台服务间通信
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-platform-services
+  namespace: platform-l2-baseline
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              baseline.level: L2
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              baseline.level: L2
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 80
+---
+# 服务网格策略
+apiVersion: networking.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: platform-mtls-strict
+  namespace: platform-l2-baseline
+spec:
+  mtls:
+    mode: STRICT
+  selector:
+    matchLabels:
+      app: platform-service
+---
+apiVersion: networking.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: platform-service-auth
+  namespace: platform-l2-baseline
+spec:
+  selector:
+    matchLabels:
+      app: platform-service
+  rules:
+    - from:
+        - source:
+            namespaces: ['platform-l2-baseline', 'ai-platform-baseline']
+      to:
+        - operation:
+            methods: ['GET', 'POST', 'PUT']
+            paths: ['/api/*']
+---
+# 安全上下文约束
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-security-context
+  namespace: platform-l2-baseline
+data:
+  security-context.yaml: |
+    version: v2.0.0
+    security:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+      capabilities:
+        drop:
+          - ALL
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
