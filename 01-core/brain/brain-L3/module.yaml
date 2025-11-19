@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: brain
+  tier: L3
+  description: Enterprise reasoning with cross-module decision coordination
+  owner: ai-architecture-team@ops-core.io
+  tags:
+    - domain:core
+    - component:brain
+    - tier:L3
+    - consciousness:reasoning
+    - enterprise:enabled
+spec:
+  moduleId: core.brain@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - reasoning-validate
+    - ml-model-tests
+    - enterprise-compliance
+
+  capabilities:
+    - rule_based_reasoning
+    - machine_learning_inference
+    - deep_learning_models
+    - cross_module_coordination
+    - enterprise_governance
+
+  dependencies:
+    - core.identity@L3
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - intelligence.model-registry@L3
+    - ai-governance.policy-evaluation@L3
+
+  provides:
+    api:
+      - reasoning_api
+      - decision_endpoint
+      - ml_inference_api
+      - coordination_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3100
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

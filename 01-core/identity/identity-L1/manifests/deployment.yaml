@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service-l1
+  namespace: ops-core
+  labels:
+    app: identity-service
+    tier: L1
+    component: core
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-service
+      tier: L1
+  template:
+    metadata:
+      labels:
+        app: identity-service
+        tier: L1
+        component: core
+    spec:
+      containers:
+        - name: identity-service
+          image: ops-core/identity-service:l1-latest
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: NODE_ENV
+              value: 'production'
+            - name: IDENTITY_SERVICE_PORT
+              value: '3001'
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: identity-secrets
+                  key: jwt-secret
+          resources:
+            requests:
+              memory: '128Mi'
+              cpu: '100m'
+            limits:
+              memory: '256Mi'
+              cpu: '200m'
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service-l1
+  namespace: ops-core
+  labels:
+    app: identity-service
+    tier: L1
+spec:
+  selector:
+    app: identity-service
+    tier: L1
+  ports:
+    - name: http
+      port: 3001
+      targetPort: 3001
+      protocol: TCP
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: identity-secrets
+  namespace: ops-core
+  labels:
+    app: identity-service
+    tier: L1
+type: Opaque
+data:
+  # jwt-secret: base64 encoded secret (change this in production)
+  jwt-secret: eW91ci1zZWNyZXQta2V5LWNoYW5nZS10aGlz
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-config-l1
+  namespace: ops-core
+  labels:
+    app: identity-service
+    tier: L1
+data:
+  NODE_ENV: 'production'
+  IDENTITY_SERVICE_PORT: '3001'
+  JWT_EXPIRATION: '24h'

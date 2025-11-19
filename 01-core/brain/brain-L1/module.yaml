@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: brain
+  tier: L1
+  description: Basic reasoning engine with rule-based decision making
+  owner: ai-architecture-team@ops-core.io
+  tags:
+    - domain:core
+    - component:brain
+    - tier:L1
+    - consciousness:reasoning
+spec:
+  moduleId: core.brain@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - reasoning-validate
+
+  capabilities:
+    - rule_based_reasoning
+    - basic_decision_making
+    - event_driven_logic
+
+  dependencies:
+    - core.identity@L1
+    - core.eventing@L1
+
+  provides:
+    api:
+      - reasoning_api
+      - decision_endpoint
+
+  deployment:
+    runtime: nodejs
+    port: 3100
+    healthCheck: /health
+    readinessCheck: /ready

@@ -1,0 +1,89 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: namespacenaming
+  labels:
+    governance-tier: foundation
+    policy-type: naming-convention
+  annotations:
+    description: 'Enforces namespace naming conventions and required labels'
+    metadata.gatekeeper.sh/title: 'Namespace Naming Convention'
+    metadata.gatekeeper.sh/version: '1.0.0'
+spec:
+  crd:
+    spec:
+      names:
+        kind: NamespaceNaming
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            namespacePattern:
+              type: string
+              description: 'Regex pattern for namespace names'
+            requiredLabels:
+              type: array
+              description: 'List of required labels'
+              items:
+                type: string
+            lifecycleValues:
+              type: array
+              description: 'Allowed values for namespace.io/lifecycle label'
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package namespacenaming
+
+        # Violation if namespace name doesn't match pattern
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          namespace_name := input.review.object.metadata.name
+          pattern := input.parameters.namespacePattern
+          not re_match(pattern, namespace_name)
+          msg := sprintf("Namespace name '%v' does not match required pattern '%v'. Use format: team|tenant|feature-<name>", [namespace_name, pattern])
+        }
+
+        # Violation if required labels are missing
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          required_label := input.parameters.requiredLabels[_]
+          not input.review.object.metadata.labels[required_label]
+          msg := sprintf("Namespace is missing required label: '%v'", [required_label])
+        }
+
+        # Violation if lifecycle label has invalid value
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          lifecycle := input.review.object.metadata.labels["namespace.io/lifecycle"]
+          allowed_values := input.parameters.lifecycleValues
+          not lifecycle_value_allowed(lifecycle, allowed_values)
+          msg := sprintf("Namespace lifecycle label '%v' is not in allowed values: %v", [lifecycle, allowed_values])
+        }
+
+        lifecycle_value_allowed(value, allowed) {
+          allowed[_] == value
+        }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: NamespaceNaming
+metadata:
+  name: namespace-naming-convention
+  labels:
+    governance-tier: foundation
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Namespace']
+  parameters:
+    namespacePattern: '^(team|tenant|feature)-[a-z0-9-]+$'
+    requiredLabels:
+      - 'namespace.io/lifecycle'
+      - 'namespace.io/name'
+    lifecycleValues:
+      - 'active'
+      - 'deprecated'
+      - 'retired'

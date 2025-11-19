@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'alerting-rules'
+  owner: 'team@example.com'
+  description: 'Alerting rules and notifications'
+  tags: ['domain:observability', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'observability.alerting-rules'
+  tiers:
+    - name: L1
+      moduleId: 'observability.alerting-rules@L1'
+      path: 'alerting-rules-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'observability.alerting-rules@L2'
+      path: 'alerting-rules-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'observability.alerting-rules@L3'
+      path: 'alerting-rules-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'observability.alerting-rules@L4'
+      path: 'alerting-rules-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'observability.alerting-rules@L5'
+      path: 'alerting-rules-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]
