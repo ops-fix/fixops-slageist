@@ -1,0 +1,19 @@
+app:
+  image:
+    repository: ghcr.io/ai-platform
+    tag: staging-v1.2.3
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  config:
+    environment: staging
+    logLevel: debug
+    enableMetrics: true
+service:
+  type: ClusterIP
+  port: 80

@@ -1,0 +1,32 @@
+{{- if .Values.governance.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  namespace: {{ include "governance-core.namespace" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+    app.kubernetes.io/component: governance-engine
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+  - name: api
+    port: {{ .Values.service.ports.api.port }}
+    targetPort: {{ .Values.service.ports.api.targetPort }}
+    protocol: {{ .Values.service.ports.api.protocol }}
+  - name: metrics
+    port: {{ .Values.service.ports.metrics.port }}
+    targetPort: {{ .Values.service.ports.metrics.targetPort }}
+    protocol: {{ .Values.service.ports.metrics.protocol }}
+  - name: health
+    port: {{ .Values.service.ports.health.port }}
+    targetPort: {{ .Values.service.ports.health.targetPort }}
+    protocol: {{ .Values.service.ports.health.protocol }}
+  selector:
+    {{- include "governance-core.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: governance-engine
+{{- end }}

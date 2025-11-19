@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: prompt-policies-l2
+namespace: 02-intelligence-prompt-policies
+commonLabels:
+  app.kubernetes.io/name: prompt-policies
+  app.kubernetes.io/part-of: 02-intelligence
+  app.kubernetes.io/layer: L2
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []
