@@ -1,0 +1,58 @@
+🎉 Level 1 (Embryonic) Governance Platform has been deployed!
+
+Version: {{ .Chart.Version }}
+Namespace: {{ .Values.global.namespace }}
+Release: {{ .Release.Name }}
+
+📊 Deployed Components:
+{{- if .Values.canonicalEngine.enabled }}
+  ✅ Canonical Engine ({{ .Values.canonicalEngine.replicas }} replicas)
+{{- end }}
+{{- if .Values.schemaValidator.enabled }}
+  ✅ Schema Validator ({{ .Values.schemaValidator.replicas }} replicas)
+{{- end }}
+{{- if .Values.policyEnforcer.enabled }}
+  ✅ Policy Enforcer ({{ .Values.policyEnforcer.replicas }} replicas)
+{{- end }}
+{{- if .Values.gateExecutionEngine.enabled }}
+  ✅ Gate Execution Engine ({{ .Values.gateExecutionEngine.replicas }} replicas)
+{{- end }}
+{{- if .Values.provenanceManager.enabled }}
+  ✅ Provenance Manager ({{ .Values.provenanceManager.replicas }} replicas)
+{{- end }}
+
+🚀 Quick Start:
+
+1. Check deployment status:
+   kubectl get pods -n {{ .Values.global.namespace }}
+
+2. View logs:
+   kubectl logs -n {{ .Values.global.namespace }} -l app.kubernetes.io/name={{ include "level-1-embryonic.name" . }}
+
+3. Access Canonical Engine API:
+   kubectl port-forward -n {{ .Values.global.namespace }} svc/canonical-engine 8080:8080
+   curl http://localhost:8080/health
+
+4. View metrics:
+   kubectl port-forward -n {{ .Values.global.namespace }} svc/canonical-engine 8081:8081
+   curl http://localhost:8081/metrics
+
+5. Check health score:
+   kubectl logs -n {{ .Values.global.namespace }} deployment/canonical-engine | grep "health"
+
+📚 Documentation:
+  - Architecture: https://github.com/root-gov-dev/architect
+  - L1 README: https://github.com/root-gov-dev/architect/tree/main/L1-embryonic
+
+🔄 Upgrade to Level 2:
+  Once health score ≥ 95% and uptime ≥ 72h:
+  ./scripts/L1-L2-upgrade.sh --check
+
+⚠️  Important:
+  - Ensure Prometheus is installed for metrics collection
+  - Configure persistent storage for production use
+  - Review security settings in values.yaml
+
+Need help? Check the troubleshooting guide or reach out to the platform team.
+
+Happy governing! 🌱
