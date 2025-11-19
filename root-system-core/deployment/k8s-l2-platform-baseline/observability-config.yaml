@@ -1,0 +1,117 @@
+# L2 平台级可观测性配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: observability-baseline
+  namespace: platform-l2-baseline
+data:
+  observability-config.yaml: |
+    version: v2.0.0
+    metrics:
+      collectionInterval: "30s"
+      retention: "30d"
+      exporters:
+        - prometheus
+        - otlp
+    logging:
+      level: "info"
+      format: "json"
+      retention: "7d"
+    tracing:
+      sampler: "probabilistic"
+      sampleRate: 0.1
+      exporters:
+        - jaeger
+        - zipkin
+    alerts:
+      - name: "high-error-rate"
+        condition: "rate(http_requests_total{status=~\"5..\"}[5m]) > 0.1"
+        severity: "critical"
+      - name: "high-latency"
+        condition: "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1"
+        severity: "warning"
+---
+# Prometheus 监控规则
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-monitoring-rules
+  namespace: platform-l2-baseline
+spec:
+  groups:
+    - name: platform-services
+      rules:
+        - alert: PlatformServiceDown
+          expr: up{job=~\".*platform.*\"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Platform service {{ $labels.instance }} is down'
+            description: 'Platform service {{ $labels.instance }} has been down for more than 5 minutes.'
+        - alert: HighPlatformErrorRate
+          expr: rate(http_requests_total{status=~\"5..\", job=~\".*platform.*\"}[5m]) > 0.1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'High error rate on platform service {{ $labels.instance }}'
+            description: 'Platform service {{ $labels.instance }} has error rate above 10% for the last 2 minutes.'
+        - alert: PlatformHighLatency
+          expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job=~\".*platform.*\"}[5m])) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'High latency on platform service {{ $labels.instance }}'
+            description: 'Platform service {{ $labels.instance }} has 95th percentile latency above 1 second for the last 5 minutes.'
+---
+# Grafana 仪表板配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-dashboards
+  namespace: platform-l2-baseline
+data:
+  platform-overview.json: |
+    {
+      "dashboard": {
+        "title": "Platform Services Overview",
+        "panels": [
+          {
+            "title": "Request Rate",
+            "type": "graph",
+            "targets": [
+              {
+                "expr": "rate(http_requests_total[5m])",
+                "legendFormat": "{{instance}}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+---
+# 分布式追踪配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tracing-config
+  namespace: platform-l2-baseline
+data:
+  jaeger-config.yaml: |
+    collector:
+      zipkin:
+        http-port: 9411
+    query:
+      base-path: /jaeger
+    agent:
+      enabled: false
+  zipkin-config.yaml: |
+    storage:
+      type: elasticsearch
+      elasticsearch:
+        server-urls: http://elasticsearch-logging:9200
+        username: ""
+        password: ""
+        index: zipkin
