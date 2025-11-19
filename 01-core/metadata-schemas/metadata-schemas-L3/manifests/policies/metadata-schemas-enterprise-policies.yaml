@@ -1,0 +1,130 @@
+# Metadata Schemas Service L3 Policies - Enterprise Schema Governance  
+# L3 (Enterprise) policies for cross-module schema management
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: metadata-schemas-enterprise-governance
+  annotations:
+    policies.kyverno.io/title: Metadata Schemas Enterprise Governance
+    policies.kyverno.io/category: Schema Governance, Integration
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-enterprise-schema-validation
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Enterprise schemas must include cross-module validation"
+      pattern:
+        metadata:
+          annotations:
+            "schema.ops-core.io/enterprise-validated": "true"
+            "schema.ops-core.io/cross-module-compatibility": "verified"
+            "schema.ops-core.io/compliance-level": "enterprise"
+        data:
+          schema_validation_level: "strict"
+          enterprise_compliance: "enabled"
+
+  - name: require-schema-governance-metadata
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-schema*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Schema must include governance metadata"
+      pattern:
+        metadata:
+          labels:
+            "governance.ops-core.io/owner": "*"
+            "governance.ops-core.io/classification": "*"
+        data:
+          schema_owner: "*"
+          data_classification: "public|internal|confidential|secret"
+          retention_policy: "*"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: metadataschemascompliancepolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: MetadataSchemasCompliancePolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredSchemaTypes:
+              type: array
+              items:
+                type: string
+            enforceDataGovernance:
+              type: boolean
+            requiredClassifications:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package metadataschemas.l3.compliance
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          input.parameters.enforceDataGovernance == true
+          
+          # Check for data governance classification
+          labels := object.get(input.review.object.metadata, "labels", {})
+          classification := object.get(labels, "governance.ops-core.io/classification", "")
+          
+          classification != ""
+          not classification in input.parameters.requiredClassifications
+          
+          msg := sprintf("Schema classification '%v' not in allowed values: %v", 
+            [classification, input.parameters.requiredClassifications])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          
+          # Check for schema cross-module validation
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["schema.ops-core.io/cross-module-compatibility"]
+          
+          msg := "Enterprise schema must have cross-module compatibility validation"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: MetadataSchemasCompliancePolicy
+metadata:
+  name: metadata-schemas-compliance-l3
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredSchemaTypes: ["json-schema", "openapi", "governance", "module-config"]
+    enforceDataGovernance: true
+    requiredClassifications: ["public", "internal", "confidential"]

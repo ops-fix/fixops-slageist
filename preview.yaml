@@ -1,0 +1,152 @@
+# Migration Preview Mapping
+# Generated: 2025-11-06T17:35:12.379Z
+# Total files to process: 1936
+# Migration strategy: Incremental expansion with AI governance enhancement
+
+metadata:
+  version: "1.0.0"
+  migration_level: "Phase1-DryRun"
+  total_files: 1936
+  target_structure_version: "v2.0-ai-governance"
+  validation_required: true
+  
+migration_rules:
+  # Core identity and eventing
+  - pattern: "**/events/**"
+    target: "01-core/eventing/"
+    risk_level: "medium"
+    
+  - pattern: "**/metadata-schemas/**"
+    target: "01-core/metadata-schemas/"
+    risk_level: "low"
+    
+  # Intelligence and AI components
+  - pattern: "**/ai-architect/**"
+    target: "02-intelligence/agents/"
+    risk_level: "high"
+    
+  - pattern: "**/models/**"
+    target: "02-intelligence/model-registry/"
+    risk_level: "medium"
+    
+  # AI Governance
+  - pattern: "**/governance/**"
+    target: "03-ai-governance/governance-metadata/"
+    risk_level: "high"
+    
+  - pattern: "**/policies/**"
+    target: "03-ai-governance/policy-evaluator/"
+    risk_level: "high"
+    
+  # Platform components
+  - pattern: "**/operators/**"
+    target: "04-platform/operators/"
+    risk_level: "high"
+    
+  - pattern: "**/platform/**"
+    target: "04-platform/platform-apis/"
+    risk_level: "medium"
+    
+  # Applications
+  - pattern: "**/apps/**"
+    target: "05-applications/apps/"
+    risk_level: "medium"
+    
+  - pattern: "**/frontend/**"
+    target: "05-applications/frontend/"
+    risk_level: "low"
+    
+  - pattern: "**/backend/**"
+    target: "05-applications/backend/"
+    risk_level: "low"
+    
+  # DevOps
+  - pattern: ".github/workflows/**"
+    target: "06-devops/pipelines/"
+    risk_level: "critical"
+    
+  - pattern: "**/gitops/**"
+    target: "06-devops/gitops-flux/"
+    risk_level: "high"
+    
+  # Security
+  - pattern: "**/sbom/**"
+    target: "07-security/sbom-tools/"
+    risk_level: "high"
+    
+  - pattern: "**/security/**"
+    target: "07-security/policy-enforcement/"
+    risk_level: "critical"
+    
+  # Observability
+  - pattern: "**/observability/**"
+    target: "08-observability/telemetry/"
+    risk_level: "medium"
+    
+  - pattern: "**/monitoring/**"
+    target: "08-observability/alerting-rules/"
+    risk_level: "medium"
+    
+  # Shared components
+  - pattern: "**/packages/**"
+    target: "10-shared/libs/"
+    risk_level: "low"
+    
+  - pattern: "**/tools/**"
+    target: "10-shared/cli/"
+    risk_level: "medium"
+    
+  # Documentation
+  - pattern: "**/*.md"
+    target: "12-documentation/docs-site/"
+    risk_level: "low"
+    condition: "not_in_module"
+    
+  # Testing
+  - pattern: "**/tests/**"
+    target: "13-testing/e2e/"
+    risk_level: "medium"
+
+file_mappings:
+  # Sample mappings - full list generated during scan
+  - original_path: ".github/workflows/governance.yml"
+    suggested_new_path: "06-devops/pipelines/governance.yml"
+    file_type: "workflow"
+    bytes: 14914
+    sha256: "to_be_calculated"
+    reason: "Governance workflow should be in DevOps pipelines"
+    estimated_changes: 3
+    risk_level: "high"
+    suggested_migration_level: "B"
+    
+  - original_path: "policies/kyverno/naming-validation.yaml"
+    suggested_new_path: "03-ai-governance/policy-evaluator/kyverno/naming-validation.yaml"
+    file_type: "policy"
+    bytes: 0
+    sha256: "to_be_calculated"
+    reason: "Kyverno policy belongs in AI governance policy evaluator"
+    estimated_changes: 0
+    risk_level: "high"
+    suggested_migration_level: "B"
+
+validation_gates:
+  - name: "schema_validation"
+    required: true
+    description: "All YAML/JSON files must pass schema validation"
+    
+  - name: "build_validation"
+    required: true
+    description: "All modules must build successfully"
+    
+  - name: "import_validation"
+    required: true
+    description: "All import paths must be resolvable"
+    
+  - name: "workflow_sha_check"
+    required: true
+    description: "All GitHub Actions must use fixed SHAs"
+
+notes: |
+  This is a preview mapping for the comprehensive monorepo restructuring.
+  The actual migration will be executed in phases with validation gates.
+  All changes will be tracked in migration-log.yaml with full audit trail.

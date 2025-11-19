@@ -1,0 +1,277 @@
+version: '3.8'
+
+# GitOps Autopilot - 完整系統編排
+# 將 01-13 tier 整合為可互相通信的微服務系統
+
+services:
+  # ============================================
+  # 01-core: 核心服務層
+  # ============================================
+  
+  # 身份認證服務
+  identity-service:
+    build:
+      context: ./01-core/identity/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
+      - PORT=3000
+      - NODE_ENV=development
+    volumes:
+      - identity-data:/data
+    networks:
+      - core-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # 事件總線
+  event-bus:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - core-network
+    command: redis-server --appendonly yes
+
+  # FixOpsSLAgeist - SLA監控與運維智能
+  fixops-slageist:
+    build:
+      context: ./01-core/lifecycle/fixops-slageist
+      dockerfile: Dockerfile
+    ports:
+      - "3010:3010"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3010
+      # GitHub Discussions 配置（可選）
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - GITHUB_OWNER=${GITHUB_OWNER:-root-gov-dev}
+      - GITHUB_REPO=${GITHUB_REPO:-ops-core-root-system}
+    volumes:
+      - fixops-slageist-memories:/data
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+    depends_on:
+      - event-bus
+    restart: unless-stopped
+
+  # ============================================
+  # 02-intelligence: AI 服務層
+  # ============================================
+  
+  # AI 代理服務（暫用 mock）
+  ai-agent:
+    build:
+      context: ./02-intelligence/agents/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3000"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+      - ai-network
+    depends_on:
+      - event-bus
+      - identity-service
+
+  # ============================================
+  # 03-ai-governance: 治理服務層
+  # ============================================
+  
+  # 策略評估引擎
+  policy-evaluator:
+    build:
+      context: ./03-ai-governance/policy-evaluator/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3000"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - identity-service
+
+  # ============================================
+  # 04-platform: 平台服務層
+  # ============================================
+  
+  # API Gateway
+  api-gateway:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./04-platform/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+    depends_on:
+      - identity-service
+      - ai-agent
+      - policy-evaluator
+
+  # ============================================
+  # 05-applications: 應用層
+  # ============================================
+  
+  # 前端應用
+  frontend:
+    build:
+      context: ./root-system-core/apps/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://api-gateway:80
+    networks:
+      - app-network
+    depends_on:
+      - backend
+
+  # 後端 API
+  backend:
+    build:
+      context: ./root-system-core/apps/backend
+      dockerfile: Dockerfile
+    ports:
+      - "3004:3000"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+      - DATABASE_URL=postgresql://postgres:postgres@database:5432/gitops
+    networks:
+      - app-network
+      - core-network
+    depends_on:
+      - database
+      - event-bus
+      - identity-service
+
+  # ============================================
+  # 07-security: 安全服務層
+  # ============================================
+  
+  # 漏洞掃描服務
+  vulnerability-scanner:
+    build:
+      context: ./07-security/vulnerability-scanner/L2-kubernetes
+      dockerfile: Dockerfile
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - identity-service
+
+  # ============================================
+  # 08-observability: 可觀測性層
+  # ============================================
+  
+  # Prometheus 監控
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./08-observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+
+  # Grafana 儀表板
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3005:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./08-observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    networks:
+      - core-network
+      - app-network
+    depends_on:
+      - prometheus
+
+  # ============================================
+  # 資料庫層
+  # ============================================
+  
+  # PostgreSQL
+  database:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=gitops
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - core-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# ============================================
+# 網路定義
+# ============================================
+networks:
+  # 核心服務網路（identity, event-bus, policy）
+  core-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+  # AI 服務網路
+  ai-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+
+  # 應用層網路
+  app-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16
+
+# ============================================
+# 持久化存儲
+# ============================================
+volumes:
+  identity-data:
+  redis-data:
+  postgres-data:
+  prometheus-data:
+  grafana-data:
+  fixops-slageist-memories:
