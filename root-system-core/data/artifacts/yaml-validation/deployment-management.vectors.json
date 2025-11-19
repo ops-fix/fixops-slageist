@@ -1,0 +1,50 @@
+{
+  "module": "deployment-management",
+  "schema": "governance/modules/deployment-management/schema.json",
+  "vectors": [
+    {
+      "name": "conflicting_strategies",
+      "file": "governance/modules/deployment-management/test-vectors/conflicting_strategies.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+        "<root>: 'ROLLBACK_ENABLED' is a required property",
+        "<root>: 'MIN_REPLICAS' is a required property",
+        "<root>: 'MAX_REPLICAS' is a required property"
+      ]
+    },
+    {
+      "name": "invalid_canary_percentage",
+      "file": "governance/modules/deployment-management/test-vectors/invalid_canary_percentage.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+        "<root>: 'ROLLBACK_ENABLED' is a required property",
+        "<root>: 'MIN_REPLICAS' is a required property",
+        "<root>: 'MAX_REPLICAS' is a required property"
+      ]
+    },
+    {
+      "name": "valid_rolling_deployment",
+      "file": "governance/modules/deployment-management/test-vectors/valid_rolling_deployment.yaml",
+      "expected_valid": true,
+      "actual_valid": false,
+      "passed": false,
+      "errors": [
+        "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+        "<root>: 'ROLLBACK_ENABLED' is a required property",
+        "<root>: 'MIN_REPLICAS' is a required property",
+        "<root>: 'MAX_REPLICAS' is a required property"
+      ]
+    }
+  ],
+  "stats": {
+    "total": 3,
+    "passed": 2,
+    "failed": 1
+  }
+}
