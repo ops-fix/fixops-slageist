@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - 00-namespace.yaml
+  - 10-resourcequota.yaml
+  - 20-limitrange.yaml
+  - 30-networkpolicy-deny-all.yaml
+  - 31-networkpolicy-allow-internal.yaml
+
+namespace: agency-proxy
+
+commonLabels:
+  app.kubernetes.io/name: regulatory-agency-proxy
+  app.kubernetes.io/part-of: agency-proxy
+  managed-by: kustomize
