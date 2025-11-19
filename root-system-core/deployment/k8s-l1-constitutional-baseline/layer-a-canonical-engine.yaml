@@ -1,0 +1,536 @@
+# ============================================================================
+# L-1 基础认知层 - 通用规范引擎部署编排器
+# Universal Canonical Engine Deployment Orchestrator for Layer-1
+# ============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: layer-1-canonical-engine
+  namespace: governance-system
+  labels:
+    app: canonical-engine
+    layer: L-1
+    component: core
+    version: v1.0.0
+    governance.io/type: constitutional
+
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: canonical-engine
+      layer: L-1
+
+  template:
+    metadata:
+      labels:
+        app: canonical-engine
+        layer: L-1
+        component: core
+        security.governance.io/tls: required
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '9090'
+        governance.io/description: 'Universal Canonical Transformation Engine'
+
+    spec:
+      serviceAccountName: layer-1-canonical
+
+      # 反亲和性确保高可用
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values: ['canonical-engine']
+              topologyKey: kubernetes.io/hostname
+
+      initContainers:
+        # Schema加载初始化
+        - name: schema-loader
+          image: governance/schema-loader:1.0.0
+          command: ['/bin/sh']
+          args:
+            - -c
+            - |
+              echo "Loading schemas from registry..."
+              /app/load-schemas.sh
+              echo "Schemas loaded successfully"
+          volumeMounts:
+            - name: schema-cache
+              mountPath: /schemas
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '128Mi'
+            limits:
+              cpu: '500m'
+              memory: '512Mi'
+
+        # PolicyBundle初始化
+        - name: policy-loader
+          image: governance/policy-loader:1.0.0
+          command: ['/bin/sh']
+          args:
+            - -c
+            - |
+              echo "Loading OPA policy bundles..."
+              /app/load-policies.sh
+              echo "Policies loaded successfully"
+          volumeMounts:
+            - name: policy-bundle
+              mountPath: /policies
+          resources:
+            requests:
+              cpu: '100m'
+              memory: '128Mi'
+            limits:
+              cpu: '500m'
+              memory: '512Mi'
+
+      containers:
+        # 主要Canonical引擎容器
+        - name: canonical-engine
+          image: governance/canonical-engine:1.0.0
+          ports:
+            - name: grpc
+              containerPort: 8081
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+
+          env:
+            - name: GOVERNANCE_LAYER
+              value: 'L-1'
+            - name: ENGINE_MODE
+              value: 'strict'
+            - name: LOG_LEVEL
+              value: 'info'
+            - name: CACHE_TTL
+              value: '3600'
+            - name: IDEMPOTENCY_ROUNDS
+              value: '3'
+            - name: CANONICAL_FORMAT
+              value: 'json'
+
+          resources:
+            requests:
+              cpu: '1000m'
+              memory: '2Gi'
+            limits:
+              cpu: '2000m'
+              memory: '4Gi'
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+
+          volumeMounts:
+            - name: schema-cache
+              mountPath: /schemas
+              readOnly: true
+            - name: policy-bundle
+              mountPath: /policies
+              readOnly: true
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tls-certs
+              mountPath: /certs
+              readOnly: true
+
+        # Sidecar: Schema验证器
+        - name: schema-validator
+          image: governance/schema-validator:1.0.0
+          ports:
+            - name: rest
+              containerPort: 8082
+              protocol: TCP
+
+          env:
+            - name: VALIDATION_MODE
+              value: 'strict'
+            - name: SCHEMA_REGISTRY
+              value: 'etcd-cluster.governance-system:2379'
+
+          resources:
+            requests:
+              cpu: '500m'
+              memory: '1Gi'
+            limits:
+              cpu: '1000m'
+              memory: '2Gi'
+
+        # Sidecar: Policy执行器
+        - name: policy-enforcer
+          image: openpolicyagent/opa:0.55.0
+          ports:
+            - name: opa
+              containerPort: 8083
+              protocol: TCP
+
+          args:
+            - 'run'
+            - '--server'
+            - '--addr=:8083'
+            - '--bundle=/policies'
+            - '--log-level=info'
+
+          resources:
+            requests:
+              cpu: '500m'
+              memory: '512Mi'
+            limits:
+              cpu: '1000m'
+              memory: '1Gi'
+
+      volumes:
+        - name: schema-cache
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: policy-bundle
+          configMap:
+            name: layer-1-policies
+        - name: config
+          configMap:
+            name: layer-1-config
+        - name: tls-certs
+          secret:
+            secretName: layer-1-tls
+
+---
+# ============================================================================
+# Service定义
+# ============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: layer-1-canonical-service
+  namespace: governance-system
+  labels:
+    app: canonical-engine
+    layer: L-1
+    governance.io/type: constitutional
+
+spec:
+  type: ClusterIP
+  selector:
+    app: canonical-engine
+    layer: L-1
+
+  ports:
+    - name: grpc
+      port: 8081
+      targetPort: 8081
+      protocol: TCP
+    - name: rest
+      port: 8082
+      targetPort: 8082
+      protocol: TCP
+    - name: policy
+      port: 8083
+      targetPort: 8083
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+
+---
+# ============================================================================
+# HorizontalPodAutoscaler
+# ============================================================================
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: layer-1-canonical-hpa
+  namespace: governance-system
+  labels:
+    governance.io/component: autoscaling
+
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: layer-1-canonical-engine
+
+  minReplicas: 3
+  maxReplicas: 10
+
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+    - type: Pods
+      pods:
+        metric:
+          name: canonical_transformation_rate
+        target:
+          type: AverageValue
+          averageValue: '1000'
+
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+
+---
+# ============================================================================
+# NetworkPolicy
+# ============================================================================
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: layer-1-network-policy
+  namespace: governance-system
+  labels:
+    governance.io/type: network-security
+
+spec:
+  podSelector:
+    matchLabels:
+      layer: L-1
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # 允许从L-2层访问
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: governance-system
+          podSelector:
+            matchLabels:
+              layer: L-2
+      ports:
+        - protocol: TCP
+          port: 8081
+        - protocol: TCP
+          port: 8082
+
+    # 允许从L-3层访问
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: governance-system
+          podSelector:
+            matchLabels:
+              layer: L-3
+      ports:
+        - protocol: TCP
+          port: 8081
+
+    # 允许Prometheus抓取指标
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+
+  egress:
+    # 允许访问etcd
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: governance-system
+          podSelector:
+            matchLabels:
+              app: etcd
+      ports:
+        - protocol: TCP
+          port: 2379
+
+    # 允许访问Redis缓存
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: governance-system
+          podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+
+    # 允许DNS查询
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+
+---
+# ============================================================================
+# ServiceAccount
+# ============================================================================
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: layer-1-canonical
+  namespace: governance-system
+  labels:
+    governance.io/component: service-account
+
+---
+# ============================================================================
+# ConfigMap - 基础配置
+# ============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: layer-1-config
+  namespace: governance-system
+  labels:
+    governance.io/component: configuration
+
+data:
+  engine-config.yaml: |
+    version: "1.0.0"
+    canonical:
+      supported_formats:
+        - yaml
+        - json
+        - toml
+        - hcl
+      output_format: "canonical-json"
+      strict_mode: true
+      
+    validation:
+      structural: true
+      semantic: true
+      custom_rules: true
+      
+    caching:
+      enabled: true
+      strategy: "lru"
+      ttl: "3600s"
+      
+    performance:
+      workers: 16
+      batch_size: 100
+      queue_size: 1000
+
+  schema-registry.yaml: |
+    endpoints:
+      - "etcd-cluster.governance-system:2379"
+    timeout: "30s"
+    retry_attempts: 3
+
+---
+# ============================================================================
+# ConfigMap - 策略包
+# ============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: layer-1-policies
+  namespace: governance-system
+  labels:
+    governance.io/component: policy-bundle
+
+data:
+  # 基础命名策略
+  naming-policy.rego: |
+    package constitutional.naming
+
+    violation[{"msg": msg}] {
+      input.kind == "Namespace"
+      not re_match("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", input.metadata.name)
+      msg := sprintf("Namespace name '%s' violates naming convention", [input.metadata.name])
+    }
+
+    violation[{"msg": msg}] {
+      input.kind == "Namespace"
+      count(input.metadata.name) > 63
+      msg := sprintf("Namespace name '%s' exceeds 63 character limit", [input.metadata.name])
+    }
+
+  # 资源验证策略
+  resource-policy.rego: |
+    package constitutional.resources
+
+    violation[{"msg": msg}] {
+      input.kind == "Pod"
+      not input.spec.containers[_].resources.limits
+      msg := "Pod must have resource limits defined"
+    }
+
+    violation[{"msg": msg}] {
+      input.kind == "Pod"
+      input.spec.securityContext.runAsNonRoot != true
+      msg := "Pod must run as non-root user"
+    }
+
+---
+# ============================================================================
+# Secret - TLS证书
+# ============================================================================
+
+apiVersion: v1
+kind: Secret
+metadata:
+  name: layer-1-tls
+  namespace: governance-system
+  labels:
+    governance.io/component: security
+
+type: kubernetes.io/tls
+data:
+  # 这里应该是base64编码的证书和密钥
+  # 在实际部署时需要用真实的证书替换
+  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t...
+  tls.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0t...
