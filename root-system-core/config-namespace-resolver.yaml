@@ -1,0 +1,151 @@
+# Namespace Resolver Configuration
+# Converted from: governance/namespace-resolver.ts
+# Purpose: Bidirectional mapping between physical paths and virtual namespaces
+
+type: namespace-resolver-config
+version: 2.0.0
+namespace: gov.core.namespace-resolver
+description: |
+  Provides bidirectional mapping between physical file paths and virtual namespaces.
+  Enables namespace-aware module access while maintaining backwards compatibility.
+
+# Namespace Registry Configuration
+registry:
+  version: "2.0.0"
+  description: "Root system namespace registry"
+  location: "governance-artifacts/namespace-registry.yaml"
+  fallback_location: "registry/namespace-registry.yaml"
+
+# Module Resolution Settings
+resolution:
+  enable_virtual_names: true
+  enable_physical_paths: true
+  backward_compatible: true
+  case_sensitive: false
+
+# Module Information Schema
+module_schema:
+  required_fields:
+    - id
+    - namespace
+    - virtualName
+    - physicalPath
+    - version
+  optional_fields:
+    - name
+    - type
+    - category
+    - owner
+    - tags
+    - exports
+
+# Namespace Definitions
+namespaces:
+  gov.core:
+    description: "核心治理系統"
+    prefix: "gov.core"
+    owner: "core-team"
+    physical_base: "01-core"
+    
+  gov.intelligence:
+    description: "智能系統"
+    prefix: "gov.intelligence"
+    owner: "ai-team"
+    physical_base: "02-intelligence"
+    
+  gov.ai-governance:
+    description: "AI 治理"
+    prefix: "gov.ai-governance"
+    owner: "governance-team"
+    physical_base: "03-ai-governance"
+    
+  gov.platform:
+    description: "平台服務"
+    prefix: "gov.platform"
+    owner: "platform-team"
+    physical_base: "04-platform"
+    
+  gov.applications:
+    description: "應用程式"
+    prefix: "gov.applications"
+    owner: "app-team"
+    physical_base: "05-applications"
+    
+  gov.devops:
+    description: "DevOps 工具"
+    prefix: "gov.devops"
+    owner: "devops-team"
+    physical_base: "06-devops"
+    
+  gov.security:
+    description: "安全模組"
+    prefix: "gov.security"
+    owner: "security-team"
+    physical_base: "07-security"
+    
+  gov.observability:
+    description: "可觀測性"
+    prefix: "gov.observability"
+    owner: "sre-team"
+    physical_base: "08-observability"
+    
+  gov.integration:
+    description: "整合服務"
+    prefix: "gov.integration"
+    owner: "integration-team"
+    physical_base: "09-integration"
+    
+  gov.shared:
+    description: "共享模組"
+    prefix: "gov.shared"
+    owner: "core-team"
+    physical_base: "10-shared"
+
+# Path Resolution Rules
+path_resolution:
+  # Virtual to Physical
+  virtual_to_physical:
+    pattern: "gov.{namespace}.{module}"
+    resolution: "{physical_base}/{module}"
+    
+  # Physical to Virtual
+  physical_to_virtual:
+    pattern: "{tier}-{category}/{module}"
+    resolution: "gov.{category}.{module}"
+
+# Validation Rules
+validation:
+  enforce_namespace_governed: true
+  require_version: true
+  validate_exports: false
+  check_duplicates: true
+
+# Caching Configuration
+cache:
+  enabled: true
+  ttl_seconds: 300
+  max_entries: 1000
+
+# Error Handling
+error_handling:
+  strict_mode: false
+  log_warnings: true
+  fallback_to_physical: true
+
+# NOTE: This is a reference-only configuration
+# For active usage, move to an active source location outside root-system-core
+migration_note: |
+  此配置檔案位於 root-system-core（參考專區）
+  如需在工作流中使用，請將此配置移至活躍來源位置
+  建議位置: /governance-artifacts/namespace-resolver-config.yaml
+
+# Version and Lifecycle
+version_info:
+  config_version: "1.0.0"
+  created: "2025-11-07"
+  converted_from: "governance/namespace-resolver.ts"
+  deprecation_timeline:
+    review_date: "2026-02-07"  # 3 months from creation
+    sunset_date: "2026-05-07"  # 6 months from creation
+  migration_status: "pending"
+  migration_required: true

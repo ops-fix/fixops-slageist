@@ -1,0 +1,127 @@
+# AI Comment Generator Configuration
+# Converted from: integrations/github/aiCommentGenerator.ts
+# Purpose: Configuration for automatic AI comment generation system
+
+type: ai-comment-generator-config
+version: 1.0.0
+description: |
+  自動生成 AI 評論和回覆的配置，類似 CodeRabbit AI 的功能
+  整合進事件驅動的治理平台中
+
+# Comment Language Options
+comment_language:
+  default: zh-TW
+  supported:
+    - zh-TW
+    - en
+
+# Comment Types
+comment_types:
+  pr_analysis:
+    enabled: true
+    description: "PR 變更分析與智能評論"
+  issue_reply:
+    enabled: true
+    description: "自動回覆 Issue"
+  compliance_report:
+    enabled: true
+    description: "合規性檢查報告"
+  security_alert:
+    enabled: true
+    description: "安全警報"
+  architecture_review:
+    enabled: true
+    description: "架構審查"
+  task_creation:
+    enabled: true
+    description: "自動創建治理任務"
+
+# Severity Levels
+severity_levels:
+  info:
+    priority: 1
+    color: "#0366d6"
+  low:
+    priority: 2
+    color: "#28a745"
+  medium:
+    priority: 3
+    color: "#ffd33d"
+  high:
+    priority: 4
+    color: "#fd8c73"
+  critical:
+    priority: 5
+    color: "#d73a49"
+
+# PR Analysis Configuration
+pr_analysis:
+  compliance:
+    enabled: true
+    checks:
+      - naming_convention
+      - file_structure
+      - documentation
+      - tests
+  security:
+    enabled: true
+    checks:
+      - secrets_scan
+      - dependency_check
+      - code_quality
+  architecture:
+    enabled: true
+    checks:
+      - layer_structure
+      - module_coupling
+      - design_patterns
+
+# Issue Reply Configuration
+issue_reply:
+  auto_label: true
+  auto_assign: false
+  template_path: "templates/issue-reply"
+  
+# Template Configuration
+templates:
+  pr_comment:
+    header: "## 🤖 AI 治理助手自動分析"
+    sections:
+      - compliance
+      - security
+      - architecture
+      - recommendations
+  issue_reply:
+    header: "## 🤖 AI 自動回覆"
+    sections:
+      - summary
+      - analysis
+      - suggestions
+
+# Integration Settings
+integrations:
+  github:
+    enabled: true
+    events:
+      - pull_request
+      - issues
+  observability:
+    enabled: true
+    logger: governance-logger
+
+# NOTE: This is a reference-only configuration
+# For active usage, move to an active source location outside root-system-core
+migration_note: |
+  此配置檔案位於 root-system-core（參考專區）
+  如需在工作流中使用，請將此配置移至活躍來源位置
+  建議位置: /config/ai-comment-generator.yaml
+
+# Version and Lifecycle
+version_info:
+  config_version: "1.0.0"
+  created: "2025-11-07"
+  deprecation_timeline:
+    review_date: "2026-02-07"  # 3 months from creation
+    sunset_date: "2026-05-07"  # 6 months from creation
+  migration_status: "pending"
+  migration_required: true
