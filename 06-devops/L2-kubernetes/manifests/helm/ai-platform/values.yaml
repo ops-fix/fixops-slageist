@@ -1,0 +1,146 @@
+global:
+  imageRegistry: 'ghcr.io'
+  imagePullSecrets:
+    - name: ghcr-secret
+
+app:
+  name: ai-platform
+  version: '1.0.0'
+  replicaCount: 3
+
+  image:
+    repository: ai-platform
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+      nginx.ingress.kubernetes.io/force-ssl-redirect: 'true'
+      cert-manager.io/cluster-issuer: 'letsencrypt-prod'
+    hosts:
+      - host: ai-platform.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: ai-platform-tls
+        hosts:
+          - ai-platform.example.com
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  livenessProbe:
+    httpGet:
+      path: /health/live
+      port: 8080
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /health/ready
+      port: 8080
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  env:
+    - name: ENV
+      value: 'production'
+    - name: LOG_LEVEL
+      value: 'info'
+    - name: DB_HOST
+      value: '{{ .Release.Name }}-postgresql'
+    - name: DB_PORT
+      value: '5432'
+    - name: DB_NAME
+      valueFrom:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-db-secret'
+          key: database
+    - name: DB_USER
+      valueFrom:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-db-secret'
+          key: username
+    - name: DB_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: '{{ .Release.Name }}-db-secret'
+          key: password
+    - name: REDIS_URL
+      value: 'redis://{{ .Release.Name }}-redis-master:6379'
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: ''
+    username: 'aiplatform'
+    password: ''
+    database: 'aiplatform'
+    # WARNING: Set 'postgresPassword' and 'password' via a secure values file or Helm --set, not in version control.
+
+  primary:
+    persistence:
+      enabled: true
+      size: 100Gi
+      storageClass: 'gp3'
+
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 2Gi
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    # password: ""  # Provide via Kubernetes Secret or a separate values file excluded from version control
+
+  master:
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: 'gp3'
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    path: /metrics
+    interval: 30s

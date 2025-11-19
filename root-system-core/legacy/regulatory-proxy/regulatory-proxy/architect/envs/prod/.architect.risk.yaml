@@ -1,0 +1,55 @@
+---
+# 風險分級與行動策略
+apiVersion: architect.platform/v1alpha1
+kind: RiskConfig
+metadata:
+  name: production-risk
+  environment: production
+
+spec:
+  risk_levels:
+    - level: 'critical'
+      score_range: [9.0, 10.0]
+      actions:
+        - 'block_immediately'
+        - 'page_oncall'
+        - 'create_incident'
+        - 'escalate_to_ciso'
+      response_time: '< 5m'
+
+    - level: 'high'
+      score_range: [7.0, 8.9]
+      actions:
+        - 'require_approval'
+        - 'alert_team'
+        - 'enhanced_logging'
+      response_time: '< 15m'
+
+    - level: 'medium'
+      score_range: [4.0, 6.9]
+      actions:
+        - 'log_and_monitor'
+        - 'notify_team'
+      response_time: '< 1h'
+
+    - level: 'low'
+      score_range: [0.0, 3.9]
+      actions:
+        - 'log_only'
+      response_time: '< 24h'
+
+  risk_scoring:
+    factors:
+      - name: 'vulnerability_severity'
+        weight: 0.35
+      - name: 'exploit_availability'
+        weight: 0.25
+      - name: 'data_sensitivity'
+        weight: 0.20
+      - name: 'attack_surface'
+        weight: 0.20
+
+  continuous_assessment:
+    enabled: true
+    interval: '1h'
+    auto_remediation: true

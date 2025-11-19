@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    policies.kyverno.io/category: Pod Security Standards
+    policies.kyverno.io/description: Prevent privileged pod specifications from being admitted.
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: check-privileged
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: 'Privileged containers are not allowed'
+        pattern:
+          spec:
+            containers:
+              - =(securityContext):
+                  =(privileged): 'false'
+            =(initContainers):
+              - =(securityContext):
+                  =(privileged): 'false'
+            =(ephemeralContainers):
+              - =(securityContext):
+                  =(privileged): 'false'

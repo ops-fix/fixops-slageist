@@ -1,0 +1,152 @@
+version: '3.8'
+
+# FixOpsSLAgeist Demo Environment
+# Complete working demo with sample data and AI capabilities
+# Usage: docker-compose -f docker-compose-demo.yml up
+
+services:
+  # FixOpsSLAgeist Core API
+  fixops-api:
+    image: fixops/slageist-api:demo
+    build:
+      context: ../../../01-core/fixops-slageist/fixops-slageist-L1
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-demo-key}
+      - DATABASE_URL=postgresql://fixops:fixops@postgres:5432/fixops
+      - REDIS_URL=redis://redis:6379
+      - PROMETHEUS_URL=http://prometheus:9090
+    depends_on:
+      - postgres
+      - redis
+      - prometheus
+    volumes:
+      - ./demo-data:/app/demo-data
+    labels:
+      - 'com.fixops.demo=true'
+
+  # Demo Web UI
+  fixops-web:
+    image: fixops/slageist-web:demo
+    ports:
+      - '3000:3000'
+    environment:
+      - API_URL=http://fixops-api:8080
+      - DEMO_MODE=true
+    depends_on:
+      - fixops-api
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=fixops
+      - POSTGRES_PASSWORD=fixops
+      - POSTGRES_DB=fixops
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./demo-data/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - '5432:5432'
+
+  # Redis for Caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+
+  # Prometheus for Metrics
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./demo-data/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./demo-data/alerts.yml:/etc/prometheus/alerts.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+
+  # Grafana for Dashboards
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - '3001:3000'
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./demo-data/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./demo-data/grafana/datasources:/etc/grafana/provisioning/datasources
+    depends_on:
+      - prometheus
+
+  # Demo Data Generator
+  demo-generator:
+    image: fixops/demo-generator:latest
+    environment:
+      - API_URL=http://fixops-api:8080
+      - SCENARIO=enterprise-demo
+    depends_on:
+      - fixops-api
+    command: >
+      /bin/sh -c "
+        echo 'Waiting for API to be ready...' &&
+        sleep 10 &&
+        echo 'Generating demo data...' &&
+        /app/generate-demo-data.sh
+      "
+
+  # Simulated Microservices (for demo SLA monitoring)
+  demo-service-1:
+    image: hashicorp/http-echo
+    command: ['-text=Service 1 OK']
+    ports:
+      - '8081:5678'
+    labels:
+      - 'fixops.monitor=true'
+      - 'fixops.sla.availability=99.9'
+
+  demo-service-2:
+    image: hashicorp/http-echo
+    command: ['-text=Service 2 OK']
+    ports:
+      - '8082:5678'
+    labels:
+      - 'fixops.monitor=true'
+      - 'fixops.sla.latency=100ms'
+
+  # Failing service (to demonstrate SLA breach detection)
+  demo-service-failing:
+    image: alpine
+    command: >
+      sh -c "while true; do
+        if [ $$((RANDOM % 10)) -lt 3 ]; then
+          echo 'Service failing...'
+          sleep 30
+        else
+          nc -l -p 8083
+        fi
+      done"
+    ports:
+      - '8083:8083'
+    labels:
+      - 'fixops.monitor=true'
+      - 'fixops.sla.availability=95.0'
+      - 'fixops.demo.failure=true'
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  default:
+    name: fixops-demo
