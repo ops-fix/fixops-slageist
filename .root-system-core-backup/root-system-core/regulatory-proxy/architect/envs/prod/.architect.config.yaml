@@ -1,0 +1,38 @@
+---
+# 全域配置與環境設定
+apiVersion: architect.platform/v1alpha1
+kind: ArchitectConfig
+metadata:
+  name: production-global-config
+  environment: production
+
+spec:
+  global_settings:
+    environment: production
+    multi_tenancy: true
+    governance_mode: autonomous  # autonomous | supervised | manual
+    region: us-east-1
+    cluster_name: architect-prod-primary
+
+  platform:
+    kubernetes_version: "1.28+"
+    service_mesh: "istio-1.20+"
+    runtime: "containerd"
+
+  features:
+    self_healing: true
+    shadow_environment: true
+    automatic_rollback: true
+    compliance_scanning: true
+    supply_chain_verification: true
+
+  timeouts:
+    gate_execution: "5m"
+    policy_evaluation: "30s"
+    api_request: "30s"
+    healing_action: "10m"
+
+  limits:
+    max_concurrent_gates: 1000
+    max_events_per_second: 10000
+    max_tenants: 100

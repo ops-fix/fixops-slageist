@@ -1,0 +1,206 @@
+name: AI Architect Platform - Deployment
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'root-system-core/**'
+  release:
+    types: [ published ]
+
+env:
+  NODE_VERSION: '18'
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    name: Build & Push Container Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run AI optimization
+        run: |
+          echo "Running AI-powered deployment optimization..."
+          npm run ai-deployment-optimize
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix={{branch}}-
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deployment-validation:
+    name: Deployment Validation
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    environment: staging
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate deployment configuration
+        run: |
+          echo "Validating deployment configuration..."
+          npm run validate-deployment-config
+
+      - name: Run pre-deployment checks
+        run: |
+          echo "Running pre-deployment checks..."
+          npm run pre-deployment-checks
+
+      - name: Deploy to staging
+        run: |
+          echo "Deploying to staging environment..."
+          npm run deploy-staging
+
+      - name: Run smoke tests
+        run: |
+          echo "Running smoke tests..."
+          npm run smoke-tests
+
+      - name: Validate AI governance in staging
+        run: |
+          echo "Validating AI governance in staging..."
+          npm run validate-ai-governance-staging
+
+  production-blue-green:
+    name: Blue-Green Production Deployment
+    runs-on: ubuntu-latest
+    needs: deployment-validation
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.KUBE_CONFIG_PRODUCTION }}
+        run: |
+          echo "${KUBECONFIG_CONTENT}" | base64 -d > kubeconfig
+          echo "KUBECONFIG=$(pwd)/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Blue-Green Deploy to Production
+        run: ./06-devops/L2-kubernetes/scripts/blue-green-deploy.sh ai-platform-production ${{ github.sha }}
+
+      - name: Run production smoke tests
+        run: ./06-devops/L2-kubernetes/scripts/smoke-tests.sh production
+
+  canary-deployment:
+    name: Canary Deployment
+    runs-on: ubuntu-latest
+    needs: deployment-validation
+    environment: production
+    if: github.event_name == 'release'
+    steps:
+      - name: Deploy canary release
+        run: |
+          echo "Deploying canary release..."
+          npm run deploy-canary
+
+      - name: Monitor canary performance
+        run: |
+          echo "Monitoring canary performance..."
+          npm run monitor-canary-performance
+
+      - name: Run AI-powered canary analysis
+        run: |
+          echo "Running AI-powered canary analysis..."
+          npm run ai-canary-analysis
+
+      - name: Evaluate canary success
+        run: |
+          echo "Evaluating canary success..."
+          npm run evaluate-canary-success
+
+  full-deployment:
+    name: Full Production Deployment
+    runs-on: ubuntu-latest
+    needs: canary-deployment
+    environment: production
+    if: github.event_name == 'release'
+    steps:
+      - name: Deploy to production
+        run: |
+          echo "Deploying to production..."
+          npm run deploy-production
+
+      - name: Run post-deployment validation
+        run: |
+          echo "Running post-deployment validation..."
+          npm run post-deployment-validation
+
+      - name: Update production metrics
+        run: |
+          echo "Updating production metrics..."
+          npm run update-production-metrics
+
+      - name: Notify deployment success
+        uses: 8398a7/action-slack@v3
+        with:
+          status: success
+          text: 'AI Architect Platform successfully deployed to production'
+          webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+
+  rollback-preparation:
+    name: Rollback Preparation
+    runs-on: ubuntu-latest
+    if: always() && needs.canary-deployment.result == 'failure'
+    steps:
+      - name: Prepare rollback
+        run: |
+          echo "Preparing rollback..."
+          npm run prepare-rollback
+
+      - name: Execute rollback
+        run: |
+          echo "Executing rollback..."
+          npm run execute-rollback
+
+      - name: Notify rollback
+        uses: 8398a7/action-slack@v3
+        with:
+          status: failure
+          text: 'Deployment failed - Rollback executed for AI Architect Platform'
+          webhook_url: ${{ secrets.SLACK_WEBHOOK }}

@@ -1,0 +1,182 @@
+# .github/workflows/on-push.yml
+# Push 事件自動處理 - 完全自動化，無需人工觸發
+
+name: 🚀 Auto-Trigger on Push
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'release/**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/workflows/**'  # 避免循環觸發
+
+  # 允許手動觸發（僅用於測試）
+  workflow_dispatch:
+    inputs:
+      debug:
+        description: 'Enable debug mode'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write  # 需要寫入權限以創建 PR
+  pull-requests: write
+  issues: write
+  actions: read
+
+jobs:
+  # ==================== 預處理：決定是否需要執行引擎 ====================
+  pre_check:
+    name: 🔍 Pre-execution Check
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+      change_types: ${{ steps.analyze.outputs.types }}
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # 需要前一次提交來比較
+      
+      - name: 🔍 Analyze Changes
+        id: analyze
+        run: |
+          # 分析變更的檔案類型
+          CHANGED_FILES=$(git diff --name-only HEAD^ HEAD || git show --name-only --format="" HEAD)
+          
+          echo "Changed files:"
+          echo "$CHANGED_FILES"
+          
+          TYPES=""
+          
+          # 檢測變更類型
+          echo "$CHANGED_FILES" | grep -E '\.(yaml|yml)$' && TYPES="${TYPES}yaml,"
+          echo "$CHANGED_FILES" | grep -E 'Dockerfile' && TYPES="${TYPES}docker,"
+          echo "$CHANGED_FILES" | grep -E 'k8s/|kubernetes/' && TYPES="${TYPES}k8s,"
+          echo "$CHANGED_FILES" | grep -E '\.(py|js|ts|go|java)$' && TYPES="${TYPES}code,"
+          echo "$CHANGED_FILES" | grep -E 'package\.json|requirements\.txt|go\.mod' && TYPES="${TYPES}deps,"
+          
+          TYPES="${TYPES%,}"
+          echo "types=${TYPES:-none}" >> $GITHUB_OUTPUT
+          
+          # 決定是否應該運行引擎
+          if [[ -n "$TYPES" ]]; then
+            echo "should_run=true" >> $GITHUB_OUTPUT
+            echo "✅ Changes detected that require governance check"
+          else
+            echo "should_run=false" >> $GITHUB_OUTPUT
+            echo "⏭️ No significant changes detected"
+          fi
+      
+      - name: 📊 Change Summary
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          # 🔍 Pre-execution Check Results
+          
+          ## Analysis
+          - **Should Run**: ${{ steps.analyze.outputs.should_run }}
+          - **Change Types**: ${{ steps.analyze.outputs.types }}
+          - **Branch**: ${{ github.ref_name }}
+          - **Commit**: ${{ github.sha }}
+          - **Author**: ${{ github.actor }}
+          
+          ## Next Steps
+          $(if [[ "${{ steps.analyze.outputs.should_run }}" == "true" ]]; then
+            echo "✅ Proceeding with full engine execution"
+          else
+            echo "⏭️ Skipping engine execution (no significant changes)"
+          fi)
+          EOF
+
+  # ==================== 執行核心引擎 ====================
+  execute_engine:
+    name: 🤖 Execute Core Engine
+    needs: pre_check
+    if: needs.pre_check.outputs.should_run == 'true'
+    uses: ./.github/workflows/_engine-core.yml
+    with:
+      event_type: 'push'
+      repository_path: ${{ github.repository }}
+      ref: ${{ github.ref_name }}
+    secrets: inherit
+
+  # ==================== 後處理：更新狀態與通知 ====================
+  post_process:
+    name: 📢 Post-Processing
+    runs-on: ubuntu-latest
+    needs: [pre_check, execute_engine]
+    if: always() && needs.pre_check.outputs.should_run == 'true'
+    
+    steps:
+      - name: 📊 Update Governance Dashboard
+        run: |
+          # 更新治理儀表板（可以是 GitHub Wiki 或外部服務）
+          echo "Dashboard update would happen here"
+          
+          # 示例：更新 README 中的狀態徽章
+          # curl -X POST https://api.shields.io/endpoint ...
+      
+      - name: 🔔 Conditional Notifications
+        env:
+          STATUS: ${{ needs.execute_engine.outputs.governance_status }}
+        run: |
+          if [[ "$STATUS" == "failed" ]]; then
+            echo "❌ Governance check failed - would send alert"
+            # 整合 Slack/Discord/Email
+            # curl -X POST $SLACK_WEBHOOK -d '{"text":"Governance check failed for ${{ github.repository }}"}'
+          elif [[ "$STATUS" == "needs_attention" ]]; then
+            echo "⚠️ Governance check needs attention - would send warning"
+          else
+            echo "✅ Governance check passed"
+          fi
+      
+      - name: 📈 Update Metrics
+        run: |
+          # 記錄執行指標到時序數據庫（如 InfluxDB/Prometheus）
+          cat > metrics.json <<EOF
+          {
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "repository": "${{ github.repository }}",
+            "event": "push",
+            "branch": "${{ github.ref_name }}",
+            "status": "${{ needs.execute_engine.outputs.governance_status }}",
+            "change_types": "${{ needs.pre_check.outputs.change_types }}",
+            "execution_time": "$(date +%s)"
+          }
+          EOF
+          
+          cat metrics.json
+          
+          # 推送到指標收集系統
+          # curl -X POST $METRICS_ENDPOINT -d @metrics.json
+      
+      - name: 📝 Final Summary
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          # 🚀 Push Event Processing Complete
+          
+          ## Final Status
+          - **Governance Status**: ${{ needs.execute_engine.outputs.governance_status }}
+          - **Evidence Chain**: [View Details](${{ needs.execute_engine.outputs.evidence_url }})
+          
+          ## Change Analysis
+          - **Types Detected**: ${{ needs.pre_check.outputs.change_types }}
+          
+          ---
+          🤖 Automated by [Intelligent Aggregation Engine](https://github.com/${{ github.repository }})
+          
+          **Next Steps**:
+          $(if [[ "${{ needs.execute_engine.outputs.governance_status }}" == "failed" ]]; then
+            echo "❌ Review the governance violations and address them"
+            echo "📝 Check for auto-generated fix PRs"
+          elif [[ "${{ needs.execute_engine.outputs.governance_status }}" == "needs_attention" ]]; then
+            echo "⚠️ Manual review may be required"
+          else
+            echo "✅ No action needed - all checks passed"
+          fi)
+          EOF
