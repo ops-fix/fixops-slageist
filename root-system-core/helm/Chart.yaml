@@ -1,0 +1,46 @@
+apiVersion: v2
+name: governance-core
+description: Core Governance Platform - Auto-evolution, Event-driven, Self-healing Foundation
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
+
+keywords:
+  - governance
+  - automation
+  - self-healing
+  - event-driven
+  - ai-platform
+  - policy-engine
+  - compliance
+
+home: https://github.com/root-gov-dev/regulatory-agency-proxy
+sources:
+  - https://github.com/root-gov-dev/regulatory-agency-proxy
+
+maintainers:
+  - name: Platform Engineering Team
+    email: platform-team@example.com
+
+dependencies:
+  - name: kyverno
+    version: 3.1.0
+    repository: https://kyverno.github.io/kyverno/
+    condition: kyverno.enabled
+  
+  - name: prometheus
+    version: 25.8.0
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: monitoring.prometheus.enabled
+  
+  - name: grafana
+    version: 7.0.0
+    repository: https://grafana.github.io/helm-charts
+    condition: monitoring.grafana.enabled
+
+annotations:
+  category: Platform/Governance
+  licenses: Apache-2.0
+  description: |
+    Self-organizing governance engine with auto-evolution, configuration injection,
+    event-driven automation, and supply chain integrity enforcement.
