@@ -1,0 +1,51 @@
+{
+  "name": "@architect/k8s-policy-enforcer",
+  "version": "1.0.0",
+  "description": "Smart Kubernetes policy enforcement with AI-powered optimization and auto-remediation",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:ci": "jest --ci --coverage --maxWorkers=2",
+    "lint": "eslint src/**/*.ts"
+  },
+  "keywords": [
+    "kubernetes",
+    "k8s",
+    "policy",
+    "opa",
+    "gatekeeper",
+    "security",
+    "compliance",
+    "governance"
+  ],
+  "author": "Architect Platform Team",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@octokit/app": "^14.0.0",
+    "@octokit/webhooks": "^12.0.0",
+    "express": "^4.18.2",
+    "dotenv": "^16.3.1",
+    "winston": "^3.11.0",
+    "@kubernetes/client-node": "^0.20.0",
+    "js-yaml": "^4.1.0",
+    "openai": "^4.20.0",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.10.0",
+    "@types/jest": "^29.5.10",
+    "@types/js-yaml": "^4.0.9",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.1",
+    "typescript": "^5.3.2"
+  }
+}

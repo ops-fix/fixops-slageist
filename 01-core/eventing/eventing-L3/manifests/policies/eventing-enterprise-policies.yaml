@@ -1,0 +1,110 @@
+# Eventing Service L3 Policies - Enterprise Event Management
+# L3 (Enterprise) policies for cross-module event governance
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: eventing-enterprise-governance
+  annotations:
+    policies.kyverno.io/title: Eventing Enterprise Governance
+    policies.kyverno.io/category: Integration, Governance
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-event-schema-validation
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "eventing-config"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Eventing service must define event schema validation"
+      pattern:
+        data:
+          event_schemas: "*"
+          schema_validation_enabled: "true"
+
+  - name: require-cross-module-integration
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "eventing"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Eventing service must support cross-module communication"
+      pattern:
+        metadata:
+          annotations:
+            "integration.ops-core.io/subscribers": "*"
+            "integration.ops-core.io/publishers": "*"
+        spec:
+          template:
+            spec:
+              containers:
+              - name: redis
+                env:
+                - name: REDIS_MODULES_ENABLED
+                  value: "pubsub,streams"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: eventingcompliancepolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: EventingCompliancePolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredEventTypes:
+              type: array
+              items:
+                type: string
+            maxEventRetention:
+              type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package eventing.l3.compliance
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          input.review.object.metadata.name == "eventing-config"
+          
+          data := input.review.object.data
+          configured_events := split(object.get(data, "supported_event_types", ""), ",")
+          
+          required_event := input.parameters.requiredEventTypes[_]
+          not required_event in configured_events
+          
+          msg := sprintf("Eventing service missing required event type: %v", [required_event])
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: EventingCompliancePolicy
+metadata:
+  name: eventing-compliance-l3
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredEventTypes: ["auth.login", "auth.logout", "policy.violation", "system.health"]
+    maxEventRetention: "7d"

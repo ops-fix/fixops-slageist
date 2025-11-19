@@ -1,0 +1,67 @@
+---
+kind: PerformanceBudget
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-performance-budget
+  version: "1.0.0"
+  created_at: "2025-11-02T00:00:00Z"
+
+spec:
+  description: "性能預算與 SLO/SLI 定義"
+
+  slo_targets:
+    availability:
+      control_plane: "99.99%"  # 52.56 min downtime/year
+      policy_engine: "99.95%"  # 4.38 hours downtime/year
+      gate_executor: "99.9%"   # 8.76 hours downtime/year
+
+    latency:
+      gate_execution_p50: "< 20ms"
+      gate_execution_p95: "< 50ms"
+      gate_execution_p99: "< 100ms"
+      api_response_p95: "< 200ms"
+      policy_evaluation_p99: "< 50ms"
+
+    throughput:
+      events_per_second: "> 10000"
+      gate_decisions_per_second: "> 5000"
+      api_requests_per_second: "> 10000"
+
+    reliability:
+      mttr: "< 5 minutes"
+      mttd: "< 30 seconds"
+      error_rate: "< 0.1%"
+
+  resource_limits:
+    control_plane:
+      cpu_request: "2000m"
+      cpu_limit: "4000m"
+      memory_request: "4Gi"
+      memory_limit: "8Gi"
+
+    gate_executor:
+      cpu_request: "1000m"
+      cpu_limit: "2000m"
+      memory_request: "2Gi"
+      memory_limit: "4Gi"
+
+    policy_engine:
+      cpu_request: "500m"
+      cpu_limit: "1000m"
+      memory_request: "1Gi"
+      memory_limit: "2Gi"
+
+  error_budgets:
+    - service: "control-plane"
+      slo: "99.99%"
+      window: "30d"
+      budget: "4.32 minutes"
+      burn_rate_alerts:
+        - window: "1h"
+          threshold: "14.4"  # Exhausts budget in 2 days
+        - window: "6h"
+          threshold: "6"     # Exhausts budget in 5 days
+
+provenance:
+  generator: "ARCHITECT-GOVERNANCE-SYSTEM"
+  generated_at: "2025-11-02T00:00:00Z"

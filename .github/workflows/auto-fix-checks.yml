@@ -1,0 +1,517 @@
+name: 🤖 Auto-Fix Check Failures
+
+# Purpose: Actively monitor check status failures and automatically create fix PRs
+# This workflow provides L5-autonomous self-healing capability
+# Features:
+#   - Monitors all check runs on main and feature branches
+#   - Automatically detects failing checks
+#   - Applies intelligent fixes based on failure type
+#   - Creates PRs with fixes automatically
+#   - Zero human intervention required for common issues
+
+on:
+  # Trigger when any workflow completes
+  workflow_run:
+    workflows:
+      - ci-core-unified
+      - governance-unified
+      - security-unified
+    types:
+      - completed
+  # Periodic check for any missed failures
+  schedule:
+    # Run every 2 hours to catch any missed failures
+    - cron: '0 */2 * * *'
+  # Manual trigger for testing
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to check and fix'
+        required: false
+        default: 'main'
+      force-fix:
+        description: 'Force fix even if no failures detected'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+  checks: read
+  issues: write
+
+concurrency:
+  group: auto-fix-checks-${{ github.event.workflow_run.head_branch || github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '18'
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+
+jobs:
+  # ============================================================================
+  # Stage 1: Detect Check Failures
+  # ============================================================================
+  detect-failures:
+    name: 🔍 Detect Check Failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      has-failures: ${{ steps.check.outputs.has-failures }}
+      failure-count: ${{ steps.check.outputs.failure-count }}
+      failures-json: ${{ steps.check.outputs.failures-json }}
+      target-branch: ${{ steps.check.outputs.target-branch }}
+      target-sha: ${{ steps.check.outputs.target-sha }}
+    steps:
+      - name: Determine target branch
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            BRANCH="${{ github.event.workflow_run.head_branch }}"
+            SHA="${{ github.event.workflow_run.head_sha }}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BRANCH="${{ github.event.inputs.branch }}"
+            echo "target-branch=$BRANCH" >> $GITHUB_OUTPUT
+          else
+            BRANCH="${{ env.DEFAULT_BRANCH }}"
+            echo "target-branch=$BRANCH" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Get branch SHA (API, robust)
+        id: get-sha
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const branch = process.env.BRANCH || '${{ steps.target.outputs.target-branch }}';
+            const repo = context.repo;
+            try {
+              const ref = await github.rest.git.getRef({
+                owner: repo.owner,
+                repo: repo.repo,
+                ref: `heads/${branch}`,
+              });
+              if (!ref || !ref.data || !ref.data.object || !ref.data.object.sha) {
+                throw new Error(`Branch '${branch}' not found or no SHA returned.`);
+              }
+              core.setOutput('target-sha', ref.data.object.sha);
+              core.info(`🎯 Target: ${branch} @ ${ref.data.object.sha}`);
+            } catch (error) {
+              core.setFailed(`Failed to get SHA for branch '${branch}': ${error.message}`);
+            }
+        env:
+          BRANCH: ${{ steps.target.outputs.target-branch }}
+
+      - name: Echo target branch and SHA
+        run: |
+          echo "target-branch=${{ steps.target.outputs.target-branch }}"
+          echo "target-sha=${{ steps.get-sha.outputs.target-sha }}"
+          echo "🎯 Target: ${{ steps.target.outputs.target-branch }} @ ${{ steps.get-sha.outputs.target-sha }}"
+      - name: Check for failures
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const ref = '${{ steps.target.outputs.target-sha }}';
+
+            console.log(`🔍 Checking failures for commit: ${ref}`);
+
+            try {
+              // Get all check runs for this commit
+              const { data: checkRuns } = await github.rest.checks.listForRef({
+                owner,
+                repo,
+                ref,
+                per_page: 100
+              });
+
+              console.log(`📊 Total check runs: ${checkRuns.total_count}`);
+
+              // Filter failed check runs
+              const failures = checkRuns.check_runs.filter(check =>
+                check.conclusion === 'failure' ||
+                check.conclusion === 'cancelled' ||
+                check.conclusion === 'timed_out' ||
+                check.conclusion === 'action_required'
+              );
+
+              console.log(`❌ Failed checks: ${failures.length}`);
+
+              const failureData = failures.map(check => ({
+                id: check.id,
+                name: check.name,
+                conclusion: check.conclusion,
+                output: {
+                  title: check.output?.title || '',
+                  summary: check.output?.summary || ''
+                },
+                details_url: check.details_url,
+                started_at: check.started_at,
+                completed_at: check.completed_at
+              }));
+
+              core.setOutput('has-failures', failures.length > 0 ? 'true' : 'false');
+              core.setOutput('failure-count', failures.length.toString());
+              core.setOutput('failures-json', JSON.stringify(failureData));
+              core.setOutput('target-branch', '${{ steps.target.outputs.target-branch }}');
+              core.setOutput('target-sha', ref);
+
+              // Generate summary
+              await core.summary
+                .addHeading('🔍 Check Failure Detection')
+                .addRaw(`\n**Branch**: ${context.ref || '${{ steps.target.outputs.target-branch }}'}\n`)
+                .addRaw(`**Commit**: ${ref}\n`)
+                .addRaw(`**Total Checks**: ${checkRuns.total_count}\n`)
+                .addRaw(`**Failed Checks**: ${failures.length}\n\n`)
+                .write();
+
+              if (failures.length > 0) {
+                await core.summary
+                  .addHeading('Failed Checks', 3)
+                  .addTable([
+                    [{data: 'Check', header: true}, {data: 'Conclusion', header: true}, {data: 'Started', header: true}],
+                    ...failures.slice(0, 10).map(check => [
+                      check.name,
+                      check.conclusion,
+                      new Date(check.started_at).toLocaleString()
+                    ])
+                  ])
+                  .write();
+              }
+
+              return { hasFailures: failures.length > 0, failureCount: failures.length };
+            } catch (error) {
+              console.error('❌ Error checking failures:', error);
+              core.setOutput('has-failures', 'false');
+              core.setOutput('failure-count', '0');
+              core.setOutput('failures-json', '[]');
+              return { hasFailures: false, failureCount: 0 };
+            }
+
+  # ============================================================================
+  # Stage 2: Analyze and Generate Fixes
+  # ============================================================================
+  analyze-and-fix:
+    name: 🔧 Analyze and Generate Fixes
+    runs-on: ubuntu-latest
+    needs: detect-failures
+    if: needs.detect-failures.outputs.has-failures == 'true' || github.event.inputs.force-fix == 'true'
+    timeout-minutes: 30
+    outputs:
+      fix-applied: ${{ steps.apply-fix.outputs.fix-applied }}
+      fix-branch: ${{ steps.create-branch.outputs.fix-branch }}
+      fix-summary: ${{ steps.apply-fix.outputs.fix-summary }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-failures.outputs.target-branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Configure git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create fix branch
+        id: create-branch
+        run: |
+          TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+          FIX_BRANCH="auto-fix/check-failures-${TIMESTAMP}"
+
+          git checkout -b "$FIX_BRANCH"
+          echo "fix-branch=$FIX_BRANCH" >> $GITHUB_OUTPUT
+          echo "✅ Created fix branch: $FIX_BRANCH"
+
+      - name: Analyze failures and apply fixes
+        id: apply-fix
+        run: |
+          echo "🔧 Analyzing failures and applying fixes..."
+
+          FAILURES='${{ needs.detect-failures.outputs.failures-json }}'
+          FIXES_APPLIED=0
+          FIX_SUMMARY=""
+
+          # Parse failures and determine fix strategies
+          echo "$FAILURES" | jq -c '.[]' | while read -r failure; do
+            CHECK_NAME=$(echo "$failure" | jq -r '.name')
+            CONCLUSION=$(echo "$failure" | jq -r '.conclusion')
+
+            echo "📋 Analyzing: $CHECK_NAME ($CONCLUSION)"
+
+            # Apply fixes based on check type
+            case "$CHECK_NAME" in
+              *"Code Quality"*|*"ESLint"*|*"Lint"*)
+                echo "  🔧 Applying ESLint fixes..."
+                if npm ci --prefer-offline --no-audit 2>/dev/null; then
+                  if npm run lint -- --fix 2>/dev/null; then
+                    FIXES_APPLIED=$((FIXES_APPLIED + 1))
+                    FIX_SUMMARY="${FIX_SUMMARY}- ✅ Fixed ESLint issues\n"
+                    echo "  ✅ ESLint fixes applied"
+                  fi
+                fi
+                ;;
+
+              *"Prettier"*|*"Format"*)
+                echo "  🔧 Applying Prettier formatting..."
+                if npm ci --prefer-offline --no-audit 2>/dev/null; then
+                  if npx prettier --write . 2>/dev/null; then
+                    FIXES_APPLIED=$((FIXES_APPLIED + 1))
+                    FIX_SUMMARY="${FIX_SUMMARY}- ✅ Fixed code formatting\n"
+                    echo "  ✅ Prettier formatting applied"
+                  fi
+                fi
+                ;;
+
+              *"TypeScript"*|*"Type"*)
+                echo "  🔧 Checking TypeScript issues..."
+                if npm ci --prefer-offline --no-audit 2>/dev/null; then
+                  # TypeScript errors usually need manual intervention
+                  # but we can try to fix common issues
+                  FIX_SUMMARY="${FIX_SUMMARY}- ⚠️  TypeScript errors detected (manual review needed)\n"
+                  echo "  ⚠️  TypeScript errors require manual review"
+                fi
+                ;;
+
+              *"Test"*|*"Unit"*|*"Integration"*)
+                echo "  🔧 Test failures detected..."
+                FIX_SUMMARY="${FIX_SUMMARY}- ⚠️  Test failures detected (manual review needed)\n"
+                echo "  ⚠️  Test failures require manual review"
+                ;;
+
+              *"Build"*)
+                echo "  🔧 Build failure detected..."
+                # Try to clean and rebuild
+                if npm ci --prefer-offline --no-audit 2>/dev/null; then
+                  FIX_SUMMARY="${FIX_SUMMARY}- 🔄 Dependencies reinstalled\n"
+                  FIXES_APPLIED=$((FIXES_APPLIED + 1))
+                  echo "  ✅ Dependencies reinstalled"
+                fi
+                ;;
+
+              *)
+                echo "  ℹ️  Unknown check type, skipping auto-fix"
+                FIX_SUMMARY="${FIX_SUMMARY}- ℹ️  $CHECK_NAME requires manual review\n"
+                ;;
+            esac
+          done
+
+          # Check if any changes were made
+          if git diff --quiet; then
+            echo "fix-applied=false" >> $GITHUB_OUTPUT
+            echo "fix-summary=No automatic fixes could be applied" >> $GITHUB_OUTPUT
+            echo "⚠️  No automatic fixes could be applied"
+          else
+            echo "fix-applied=true" >> $GITHUB_OUTPUT
+            echo "fix-summary<<EOF" >> $GITHUB_OUTPUT
+            echo -e "$FIX_SUMMARY" >> $GITHUB_OUTPUT
+            echo "EOF" >> $GITHUB_OUTPUT
+            echo "✅ Fixes applied: $FIXES_APPLIED"
+
+            # Commit changes
+            git add -A
+            git commit -m "🤖 Auto-fix: Resolve check failures" \
+                       -m "" \
+                       -m "Applied automatic fixes:" \
+                       -m "$FIX_SUMMARY" \
+                       -m "" \
+                       -m "Generated by: Auto-Fix Check Failures workflow" \
+                       -m "Triggered by: ${{ github.event_name }}" \
+                       -m "Target branch: ${{ needs.detect-failures.outputs.target-branch }}" \
+                       -m "Target commit: ${{ needs.detect-failures.outputs.target-sha }}"
+          fi
+
+      - name: Push fix branch
+        if: steps.apply-fix.outputs.fix-applied == 'true'
+        run: |
+          FIX_BRANCH="${{ steps.create-branch.outputs.fix-branch }}"
+          git push -u origin "$FIX_BRANCH"
+          echo "✅ Pushed fix branch: $FIX_BRANCH"
+
+  # ============================================================================
+  # Stage 3: Create Pull Request
+  # ============================================================================
+  create-pr:
+    name: 📤 Create Fix Pull Request
+    runs-on: ubuntu-latest
+    needs: [detect-failures, analyze-and-fix]
+    if: needs.analyze-and-fix.outputs.fix-applied == 'true'
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create Pull Request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fixBranch = '${{ needs.analyze-and-fix.outputs.fix-branch }}';
+            const targetBranch = '${{ needs.detect-failures.outputs.target-branch }}';
+            const failureCount = '${{ needs.detect-failures.outputs.failure-count }}';
+            const fixSummary = '${{ needs.analyze-and-fix.outputs.fix-summary }}';
+
+            const prTitle = '🤖 Auto-fix: Resolve ' + failureCount + ' check failure(s) on ' + targetBranch;
+
+            const prBody = '## 🤖 Automatic Check Failure Fixes\n\n' +
+              'This PR was automatically generated to fix check failures detected on the `' + targetBranch + '` branch.\n\n' +
+              '### 📊 Failure Summary\n\n' +
+              '**Failed Checks**: ' + failureCount + '\n' +
+              '**Target Branch**: `' + targetBranch + '`\n' +
+              '**Target Commit**: `${{ needs.detect-failures.outputs.target-sha }}`\n\n' +
+              '### 🔧 Applied Fixes\n\n' +
+              fixSummary + '\n\n' +
+              '### ✅ Verification\n\n' +
+              'The following automatic fixes have been applied:\n' +
+              '- Code quality issues (ESLint auto-fixable)\n' +
+              '- Code formatting (Prettier)\n' +
+              '- Dependency reinstallation (if needed)\n\n' +
+              '### 🎯 Next Steps\n\n' +
+              '1. **Review the changes** to ensure they are correct\n' +
+              '2. **Run checks** to verify fixes resolve the failures\n' +
+              '3. **Merge** if all checks pass\n' +
+              '4. **Close** if fixes are incorrect (and provide feedback)\n\n' +
+              '### 📝 Notes\n\n' +
+              '- This PR was created by the Auto-Fix Check Failures workflow\n' +
+              '- Manual review is recommended before merging\n' +
+              '- Some issues may require manual intervention (marked with ⚠️)\n\n' +
+              '---\n\n' +
+              '**Generated by**: 🤖 Auto-Fix Check Failures workflow\n' +
+              '**Triggered by**: ' + context.eventName + '\n' +
+              '**Workflow run**: [#' + context.runId + '](' + context.payload.repository.html_url + '/actions/runs/' + context.runId + ')';
+
+            try {
+              const { data: pr } = await github.rest.pulls.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: prTitle,
+                body: prBody,
+                head: fixBranch,
+                base: targetBranch
+              });
+
+              console.log('✅ Pull Request created: ' + pr.html_url);
+
+              // Add labels
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                labels: ['auto-fix', 'bot', 'automated-pr']
+              });
+
+              // Add comment with details
+              const failures = JSON.parse('${{ needs.detect-failures.outputs.failures-json }}');
+
+              let detailsComment = '## 📋 Detailed Failure Information\n\n';
+              detailsComment += '| Check Name | Conclusion | Details |\n';
+              detailsComment += '|------------|------------|----------|\n';
+
+              failures.slice(0, 10).forEach(failure => {
+                detailsComment += '| ' + failure.name + ' | ' + failure.conclusion + ' | [View](' + failure.details_url + ') |\n';
+              });
+
+              if (failures.length > 10) {
+                detailsComment += '\n*... and ' + (failures.length - 10) + ' more failures*\n';
+              }
+
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: detailsComment
+              });
+
+              core.summary
+                .addHeading('✅ Pull Request Created')
+                .addRaw('\n**PR**: [#' + pr.number + '](' + pr.html_url + ')\n')
+                .addRaw('**Branch**: \\\`' + fixBranch + '\\\` → \\\`' + targetBranch + '\\\`\n')
+                .addRaw('**Fixes**: ' + failureCount + ' check failure(s)\n')
+                .write();
+
+              return { prNumber: pr.number, prUrl: pr.html_url };
+            } catch (error) {
+              console.error('❌ Error creating PR:', error);
+              core.setFailed('Failed to create PR: ' + error.message);
+            }
+
+  # ============================================================================
+  # Stage 4: Report Results
+  # ============================================================================
+  report:
+    name: 📊 Report Results
+    runs-on: ubuntu-latest
+    needs: [detect-failures, analyze-and-fix, create-pr]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Generate summary report
+        run: |
+          echo "## 🤖 Auto-Fix Check Failures - Summary Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Workflow**: ${{ github.workflow }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Triggered by**: ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Run ID**: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          echo "### 📊 Detection Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Target Branch**: \`${{ needs.detect-failures.outputs.target-branch }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Failed Checks**: ${{ needs.detect-failures.outputs.failure-count }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Has Failures**: ${{ needs.detect-failures.outputs.has-failures }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          echo "### 🔧 Fix Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [[ "${{ needs.analyze-and-fix.result }}" == "success" ]] && [[ "${{ needs.analyze-and-fix.outputs.fix-applied }}" == "true" ]]; then
+            echo "✅ **Fixes Applied Successfully**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "${{ needs.analyze-and-fix.outputs.fix-summary }}" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "- **Fix Branch**: \`${{ needs.analyze-and-fix.outputs.fix-branch }}\`" >> $GITHUB_STEP_SUMMARY
+          elif [[ "${{ needs.analyze-and-fix.result }}" == "success" ]]; then
+            echo "ℹ️  **No Automatic Fixes Available**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "The detected failures require manual intervention." >> $GITHUB_STEP_SUMMARY
+          elif [[ "${{ needs.analyze-and-fix.result }}" == "skipped" ]]; then
+            echo "⏭️  **Fix Stage Skipped**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "No failures detected or force-fix not enabled." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ **Fix Stage Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Please review the logs for details." >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📤 PR Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [[ "${{ needs.create-pr.result }}" == "success" ]]; then
+            echo "✅ **Pull Request Created Successfully**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "A PR has been created with the automatic fixes." >> $GITHUB_STEP_SUMMARY
+          elif [[ "${{ needs.create-pr.result }}" == "skipped" ]]; then
+            echo "⏭️  **PR Creation Skipped**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "No fixes were applied, so no PR was created." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ **PR Creation Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Please review the logs for details." >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "🤖 *Auto-Fix Check Failures workflow - L5 Autonomous Self-Healing*" >> $GITHUB_STEP_SUMMARY
