@@ -1,0 +1,75 @@
+name: Run only when new files are added (all branches)
+
+# Note: root-system-core is now an aggregation-only area
+on:
+  push:
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    paths-ignore:
+      - 'root-system-core/**'
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  check-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine added files
+        id: detect
+        run: |
+          # 比較本次 commit 與之前的 commit，找出新增 (A) 的檔案
+          BEFORE=${{github.event.before}}
+          AFTER=${{github.sha}}
+          echo "Comparing $BEFORE -> $AFTER"
+          # 如果是新 branch (before all zeros), list files in current commit
+          if ["$BEFORE" = "0000000000000000000000000000000000000000"]; then
+            # initial push for a branch: treat all files in the commit as 'added'
+            ADDED=$(git diff-tree --no-commit-id --name-status -r $AFTER | awk '$1=="A" {print $2}' | paste -s -d',' -)
+          else
+            ADDED=$(git diff --name-status $BEFORE $AFTER | awk '$1=="A" {print $2}' | paste -s -d',' -)
+          fi
+          if [-z "$ADDED"]; then
+            echo "added=false" >> $GITHUB_OUTPUT
+            echo "added_files=" >> $GITHUB_OUTPUT
+            echo "No added files detected."
+          else
+            echo "added=true" >> $GITHUB_OUTPUT
+            echo "added_files=$ADDED" >> $GITHUB_OUTPUT
+            echo "Added files: $ADDED"
+          fi
+
+      - name: Stop if no added files
+        if: ${{steps.detect.outputs.added != 'true'}}
+        run: |
+          echo "No new files in this push. Exiting."
+
+      # Note: root-system-core is now aggregation-only, these steps are disabled
+      # - name: Make core demo script executable
+      #   if: ${{steps.detect.outputs.added == 'true'}}
+      #   run: |
+      #     chmod +x root-system-core/ci-run-core.sh || true
+
+      # - name: Run core demo (only when new files present)
+      #   if: ${{steps.detect.outputs.added == 'true'}}
+      #   env:
+      #     ADDED_FILES: ${{steps.detect.outputs.added_files}}
+      #   run: |
+      #     bash root-system-core/ci-run-core.sh > root-system-core/demo-output.txt || true
+      #     echo "=== demo output ==="
+      #     tail -n 200 root-system-core/demo-output.txt || true
+
+      # - name: Upload demo artifact (only when new files present)
+      #   if: ${{steps.detect.outputs.added == 'true'}}
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: core-demo-output
+      #     path: root-system-core/demo-output.txt

@@ -1,0 +1,41 @@
+# 系統提示詞配置 - 簡化版
+# 適合初學者，只包含最基本的功能
+
+version: "1.0"
+
+# 系統設定
+system:
+  name: "GitOps Autopilot"
+  language: "繁體中文"
+
+# 任務定義
+tasks:
+  # 基礎 PR 審查
+  basic-pr-review:
+    trigger: pull_request.opened
+    
+    prompt: |
+      請審查這個 Pull Request，重點關注：
+      
+      1. 有沒有明顯的 bug？
+      2. 代碼容易理解嗎？
+      3. 有沒有安全風險？
+      
+      用這個格式回答：
+      
+      **總體評價**: [好👍 / 還行😐 / 有問題❌]
+      
+      **發現的問題**:
+      - [列出問題，如果沒有就說「無」]
+      
+      **建議**:
+      - [給出建議，如果沒有就說「無」]
+
+# 簡單策略
+policies:
+  # 只有一條：禁止硬編碼密碼
+  no-hardcoded-secrets:
+    check: "代碼中是否包含 password、api_key、secret 等字眼"
+    action: "如果有，警告並建議使用環境變數"
+
+# 就這樣！非常簡單

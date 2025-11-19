@@ -1,0 +1,144 @@
+name: AI Architect Platform - Drift Detection
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # Daily at 6 AM
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  configuration-drift:
+    name: Configuration Drift Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Detect configuration drift
+        run: |
+          echo "Detecting configuration drift..."
+          npm run detect-configuration-drift
+
+      - name: Analyze drift patterns
+        run: |
+          echo "Analyzing drift patterns..."
+          npm run analyze-drift-patterns
+
+      - name: Generate drift report
+        run: |
+          echo "Generating drift detection report..."
+          npm run generate-drift-report
+
+      - name: Upload drift artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-detection-reports
+          path: drift-reports/
+          retention-days: 30
+
+  infrastructure-drift:
+    name: Infrastructure Drift Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect infrastructure drift
+        run: |
+          echo "Detecting infrastructure drift..."
+          npm run detect-infrastructure-drift
+
+      - name: Compare desired vs actual state
+        run: |
+          echo "Comparing desired vs actual state..."
+          npm run compare-infrastructure-state
+
+      - name: Generate infrastructure report
+        run: |
+          echo "Generating infrastructure drift report..."
+          npm run generate-infrastructure-drift-report
+
+      - name: Upload infrastructure artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: infrastructure-drift-reports
+          path: infrastructure-reports/
+          retention-days: 30
+
+  ai-governance-drift:
+    name: AI Governance Drift Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect AI governance drift
+        run: |
+          echo "Detecting AI governance drift..."
+          npm run detect-ai-governance-drift
+
+      - name: Check policy compliance drift
+        run: |
+          echo "Checking policy compliance drift..."
+          npm run check-policy-compliance-drift
+
+      - name: Generate governance drift report
+        run: |
+          echo "Generating governance drift report..."
+          npm run generate-governance-drift-report
+
+      - name: Upload governance drift artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: governance-drift-reports
+          path: governance-drift-reports/
+          retention-days: 30
+
+  auto-remediation:
+    name: Automated Drift Remediation
+    runs-on: ubuntu-latest
+    needs: [configuration-drift, infrastructure-drift, ai-governance-drift]
+    if: github.event_name == 'workflow_dispatch' || always()
+    steps:
+      - name: Evaluate remediation needs
+        run: |
+          echo "Evaluating remediation needs..."
+          npm run evaluate-remediation-needs
+
+      - name: Execute automated remediation
+        run: |
+          echo "Executing automated remediation..."
+          npm run execute-automated-remediation
+
+      - name: Run AI-powered remediation
+        run: |
+          echo "Running AI-powered remediation..."
+          npm run ai-powered-remediation
+
+      - name: Verify remediation success
+        run: |
+          echo "Verifying remediation success..."
+          npm run verify-remediation-success
+
+      - name: Update remediation metrics
+        run: |
+          echo "Updating remediation metrics..."
+          npm run update-remediation-metrics
+
+      - name: Notify remediation results
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{job.status}}
+          text: 'Drift detection and remediation completed for AI Architect Platform'
+          webhook_url: ${{secrets.SLACK_WEBHOOK}}
