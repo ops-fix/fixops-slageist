@@ -1,0 +1,25 @@
+$id: https://schemas.ops-core/09-integration.connectors.sample.v1.schema.json
+$schema: https://json-schema.org/draft/2020-12/schema
+description: Sample data schema for 09-integration.connectors@L5
+properties:
+  id:
+    description: Unique identifier
+    type: string
+  metadata:
+    properties:
+      created_at:
+        format: date-time
+        type: string
+      updated_at:
+        format: date-time
+        type: string
+    type: object
+  version:
+    const: v1
+    description: Schema version
+    type: string
+required:
+- id
+- version
+title: Connectors Sample Schema
+type: object

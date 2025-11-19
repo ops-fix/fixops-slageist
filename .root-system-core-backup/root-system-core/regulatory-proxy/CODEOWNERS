@@ -1,0 +1,53 @@
+# CODEOWNERS file for regulatory-agency-proxy
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global owners
+* @root-gov-dev/platform-team
+
+# Architect Control Plane
+/architect/ @root-gov-dev/platform-team @root-gov-dev/security-team
+
+# Policies and Governance
+/architect/policies/ @root-gov-dev/security-team @root-gov-dev/compliance-team
+/architect/policies/packs/pci-dss/ @root-gov-dev/compliance-team
+/architect/policies/packs/cis-k8s/ @root-gov-dev/security-team
+
+# Supply Chain Security
+/architect/bundles/ @root-gov-dev/security-team
+/build/sbom/ @root-gov-dev/security-team
+/build/provenance/ @root-gov-dev/security-team
+
+# Infrastructure
+/platform-infra/ @root-gov-dev/platform-team @root-gov-dev/sre-team
+/platform-infra/terraform/ @root-gov-dev/platform-team
+/platform-infra/k8s/ @root-gov-dev/sre-team
+
+# Services
+/services/ @root-gov-dev/backend-team
+/services/identity/ @root-gov-dev/security-team @root-gov-dev/backend-team
+/services/billing/ @root-gov-dev/billing-team @root-gov-dev/compliance-team
+/services/audit/ @root-gov-dev/security-team
+
+# Web Applications
+/web/ @root-gov-dev/frontend-team
+/web/apps/console/ @root-gov-dev/frontend-team @root-gov-dev/platform-team
+/web/libs/core-auth/ @root-gov-dev/security-team @root-gov-dev/frontend-team
+
+# Gateway
+/gateway/ @root-gov-dev/platform-team @root-gov-dev/sre-team
+
+# Documentation
+/docs/ @root-gov-dev/platform-team
+/docs/adr/ @root-gov-dev/architecture-team
+/docs/threat-model/ @root-gov-dev/security-team
+/docs/runbooks/ @root-gov-dev/sre-team
+
+# CI/CD and Pipelines
+/.github/ @root-gov-dev/platform-team
+/architect/pipelines/ @root-gov-dev/platform-team
+/platform-infra/pipelines/ @root-gov-dev/platform-team
+
+# Security-sensitive files
+SECURITY.md @root-gov-dev/security-team
+.env.example @root-gov-dev/security-team
+CODEOWNERS @root-gov-dev/platform-team
