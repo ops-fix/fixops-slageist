@@ -1,0 +1,172 @@
+name: Sync Module Registry
+
+on:
+  push:
+    branches:
+      - main
+      - 'claude/**'
+    paths:
+      - '**/module.yaml'
+      - '**/app.yaml'
+    paths-ignore:
+      - 'root-system-core/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-registry:
+    name: Update Registry Files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{secrets.GITHUB_TOKEN}}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install pyyaml
+
+      - name: Generate module registry
+        run: |
+          cat > /tmp/sync_registry.py << 'PYTHON'
+          import os
+          import yaml
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          def find_modules(root_path='.'):
+              """掃描所有 module.yaml 文件"""
+              modules = []
+              for module_file in Path(root_path).rglob('module.yaml'):
+                  try:
+                      with open(module_file) as f:
+                          data = yaml.safe_load(f)
+
+                      module_dir = str(module_file.parent.relative_to(root_path))
+
+                      modules.append({'path': f'/{module_dir}',
+                          'name': data.get('metadata', {}).get('name', module_dir),
+                          'version': data.get('metadata', {}).get('version', '0.0.0'),
+                          'status': data.get('metadata', {}).get('status', 'unknown'),
+                          'type': data.get('spec', {}).get('type', 'unknown'),
+                          'capabilities': [f"{cap.get('name')}:{cap.get('version', 'v1')}"
+                              for cap in data.get('spec', {}).get('capabilities', [])]})
+                  except Exception as e:
+                      print(f"Warning: Failed to parse {module_file}: {e}")
+
+              return modules
+
+          def find_applications(root_path='.'):
+              """掃描所有 app.yaml 文件"""
+              applications = []
+              for app_file in Path(root_path).rglob('app.yaml'):
+                  try:
+                      with open(app_file) as f:
+                          data = yaml.safe_load(f)
+
+                      app_dir = str(app_file.parent.relative_to(root_path))
+
+                      applications.append({'path': f'/{app_dir}',
+                          'name': data.get('metadata', {}).get('name', app_dir),
+                          'type': data.get('metadata', {}).get('type', 'unknown'),
+                          'version': data.get('metadata', {}).get('version', '0.0.0'),
+                          'module': data.get('metadata', {}).get('module', 'unknown')})
+                  except Exception as e:
+                      print(f"Warning: Failed to parse {app_file}: {e}")
+
+              return applications
+
+          def main():
+              print("🔍 Scanning for modules and applications...")
+
+              modules = find_modules()
+              applications = find_applications()
+
+              print(f"  Found {len(modules)} modules")
+              print(f"  Found {len(applications)} applications")
+
+              # 創建 .platform 目錄
+              os.makedirs('.platform', exist_ok=True)
+
+              # 生成模組註冊表
+              module_registry = {'apiVersion': 'governance.platform/v1',
+                  'kind': 'ModuleRegistry',
+                  'generated_at': datetime.now(timezone.utc).isoformat(),
+                  'total_modules': len(modules),
+                  'modules': sorted(modules, key=lambda x: x['path'])}
+
+              with open('.platform/module-registry.yaml', 'w') as f:
+                  yaml.dump(module_registry, f, default_flow_style=False, sort_keys=False)
+
+              print("✅ Generated .platform/module-registry.yaml")
+
+              # 生成應用註冊表
+              app_registry = {'apiVersion': 'governance.platform/v1',
+                  'kind': 'ApplicationRegistry',
+                  'generated_at': datetime.now(timezone.utc).isoformat(),
+                  'total_applications': len(applications),
+                  'applications': sorted(applications, key=lambda x: x['path'])}
+
+              with open('.platform/application-registry.yaml', 'w') as f:
+                  yaml.dump(app_registry, f, default_flow_style=False, sort_keys=False)
+
+              print("✅ Generated .platform/application-registry.yaml")
+
+              # 生成統計報告
+              stats = {'generated_at': datetime.now(timezone.utc).isoformat(),
+                  'statistics': {'total_modules': len(modules),
+                      'total_applications': len(applications),
+                      'modules_by_type': {},
+                      'applications_by_type': {}}}
+
+              # 統計模組類型
+              for mod in modules:
+                  mod_type = mod.get('type', 'unknown')
+                  stats['statistics']['modules_by_type'][mod_type] = \
+                      stats['statistics']['modules_by_type'].get(mod_type, 0) + 1
+
+              # 統計應用類型
+              for app in applications:
+                  app_type = app.get('type', 'unknown')
+                  stats['statistics']['applications_by_type'][app_type] = \
+                      stats['statistics']['applications_by_type'].get(app_type, 0) + 1
+
+              with open('.platform/statistics.yaml', 'w') as f:
+                  yaml.dump(stats, f, default_flow_style=False, sort_keys=False)
+
+              print("✅ Generated .platform/statistics.yaml")
+              print("\n📊 Statistics:")
+              print(f"  Modules: {stats['statistics']['total_modules']}")
+              print(f"  Applications: {stats['statistics']['total_applications']}")
+
+          if __name__ == '__main__':
+              main()
+          PYTHON
+
+          python /tmp/sync_registry.py
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if git diff --quiet .platform/; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+          else
+            echo "changed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and push
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add .platform/
+          git commit -m "chore: update module and application registries [skip ci]"
+          git push

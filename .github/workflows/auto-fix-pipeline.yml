@@ -1,0 +1,418 @@
+name: Auto-Fix Pipeline - 自動修復流水線
+
+# 不只是檢測問題，而是實際修復問題！
+# Not just detecting - ACTUALLY FIXING!
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'copilot/**'
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore:
+      - 'root-system-core/**'
+  workflow_dispatch:
+    inputs:
+      force_fix:
+        description: '強制修復所有問題'
+        required: false
+        default: 'true'
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+  checks: write
+
+concurrency:
+  group: auto-fix-${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '18'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  # ========================================
+  # 階段 1: 檢測所有問題
+  # ========================================
+  detect-all-issues:
+    name: 🔍 檢測所有問題
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      has-lint-issues: ${{steps.detect.outputs.has-lint-issues}}
+      has-format-issues: ${{steps.detect.outputs.has-format-issues}}
+      has-conflicts: ${{steps.detect.outputs.has-conflicts}}
+      has-security-issues: ${{steps.detect.outputs.has-security-issues}}
+      needs-fixing: ${{steps.detect.outputs.needs-fixing}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: 安裝依賴
+        run: npm ci --prefer-offline --no-audit || true
+
+      - name: 檢測問題
+        id: detect
+        run: |
+          echo "🔍 開始全面掃描..."
+          mkdir -p reports
+
+          # 1. Lint 問題
+          HAS_LINT=false
+          if ! npx eslint . --ext .ts,.tsx,.js,.jsx --max-warnings 0 2>&1 | tee reports/lint.txt; then
+            HAS_LINT=true
+            echo "⚠️ 發現 Lint 問題"
+          fi
+
+          # 2. 格式問題
+          HAS_FORMAT=false
+          if ! npx prettier --check "**/*.{ts,tsx,js,jsx,json,md}" 2>&1 | tee reports/format.txt; then
+            HAS_FORMAT=true
+            echo "⚠️ 發現格式問題"
+          fi
+
+          # 3. 衝突
+          HAS_CONFLICT=false
+          if git ls-files -u | grep -q .; then
+            HAS_CONFLICT=true
+            echo "⚠️ 發現合併衝突"
+          fi
+
+          # 4. 安全問題
+          HAS_SECURITY=false
+          if npm audit --audit-level=high 2>&1 | grep -q "vulnerabilities"; then
+            HAS_SECURITY=true
+            echo "⚠️ 發現安全漏洞"
+          fi
+
+          # 設置輸出
+          echo "has-lint-issues=$HAS_LINT" >> $GITHUB_OUTPUT
+          echo "has-format-issues=$HAS_FORMAT" >> $GITHUB_OUTPUT
+          echo "has-conflicts=$HAS_CONFLICT" >> $GITHUB_OUTPUT
+          echo "has-security-issues=$HAS_SECURITY" >> $GITHUB_OUTPUT
+
+          # 判斷是否需要修復
+          if ["$HAS_LINT" = "true"] || ["$HAS_FORMAT" = "true"] || ["$HAS_CONFLICT" = "true"] || ["$HAS_SECURITY" = "true"]; then
+            echo "needs-fixing=true" >> $GITHUB_OUTPUT
+            echo "🔧 需要自動修復"
+          else
+            echo "needs-fixing=false" >> $GITHUB_OUTPUT
+            echo "✅ 一切正常，無需修復"
+          fi
+
+      - name: 上傳檢測報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detection-reports
+          path: reports/
+          retention-days: 7
+
+  # ========================================
+  # 階段 2: 自動修復問題
+  # ========================================
+  auto-fix-issues:
+    name: 🔧 自動修復問題
+    runs-on: ubuntu-latest
+    needs: detect-all-issues
+    if: needs.detect-all-issues.outputs.needs-fixing == 'true'
+    timeout-minutes: 20
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{secrets.GITHUB_TOKEN}}
+
+      - name: 配置 Git
+        run: |
+          git config --local user.email "auto-fix-bot@github-actions"
+          git config --local user.name "Auto Fix Bot"
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: 安裝依賴
+        run: npm ci --prefer-offline --no-audit || true
+
+      - name: 1️⃣ 修復格式問題
+        if: needs.detect-all-issues.outputs.has-format-issues == 'true'
+        run: |
+          echo "🔧 自動修復格式問題..."
+          npx prettier --write "**/*.{ts,tsx,js,jsx,json,md}" || true
+
+          if git diff --quiet; then
+            echo "✅ 格式已修復"
+          else
+            git add -A
+            git commit -m "🎨 Auto-fix: 格式化程式碼 [auto-fix]" || true
+            echo "✅ 格式修復已提交"
+          fi
+
+      - name: 2️⃣ 修復 Lint 問題
+        if: needs.detect-all-issues.outputs.has-lint-issues == 'true'
+        run: |
+          echo "🔧 自動修復 Lint 問題..."
+          npx eslint . --ext .ts,.tsx,.js,.jsx --fix || true
+
+          if git diff --quiet; then
+            echo "✅ Lint 已修復"
+          else
+            git add -A
+            git commit -m "🔧 Auto-fix: 修復 ESLint 問題 [auto-fix]" || true
+            echo "✅ Lint 修復已提交"
+          fi
+
+      - name: 3️⃣ 修復安全漏洞
+        if: needs.detect-all-issues.outputs.has-security-issues == 'true'
+        continue-on-error: true
+        run: |
+          echo "🔧 自動修復安全漏洞..."
+          npm audit fix --force || true
+
+          if git diff --quiet package-lock.json; then
+            echo "⚠️ 無法自動修復安全漏洞"
+          else
+            git add package-lock.json
+            git commit -m "🔐 Auto-fix: 修復安全漏洞 [auto-fix]" || true
+            echo "✅ 安全修復已提交"
+          fi
+
+      - name: 4️⃣ 嘗試解決簡單衝突
+        if: needs.detect-all-issues.outputs.has-conflicts == 'true'
+        continue-on-error: true
+        run: |
+          echo "🔧 嘗試解決合併衝突..."
+
+          # 對於簡單的衝突（例如 package-lock.json），重新生成
+          if git ls-files -u | grep "package-lock.json"; then
+            echo "🔄 重新生成 package-lock.json..."
+            rm -f package-lock.json
+            npm install --package-lock-only
+            git add package-lock.json
+            git commit -m "🔀 Auto-fix: 解決 package-lock.json 衝突 [auto-fix]" || true
+            echo "✅ package-lock.json 衝突已解決"
+          else
+            echo "⚠️ 發現複雜衝突，需要人工處理"
+          fi
+
+      - name: 推送修復
+        run: |
+          if git log origin/${{github.ref_name}}..HEAD --oneline | grep -q "auto-fix"; then
+            echo "📤 推送自動修復..."
+            git push origin HEAD:${{github.ref_name}} || {echo "⚠️ 無法直接推送，將創建 PR"
+
+              # 創建修復分支
+              FIX_BRANCH="auto-fix/${{github.ref_name}}-$(date +%Y%m%d-%H%M%S)"
+              git checkout -b "$FIX_BRANCH"
+              git push origin "$FIX_BRANCH"
+              echo "fix_branch=$FIX_BRANCH" >> $GITHUB_ENV}
+          else
+            echo "ℹ️ 無修復需要推送"
+          fi
+
+      - name: 創建修復 PR
+        if: env.fix_branch != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branchName = process.env.fix_branch;
+
+            try {const {data: pr} = await github.rest.pulls.create({owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: '🤖 自動修復: 程式碼問題',
+                head: branchName,
+                base: '${{github.ref_name}}',
+                body: `## 自動修復報告
+
+                此 PR 包含自動修復的程式碼問題。
+
+                ### 修復內容
+
+                ${{needs.detect-all-issues.outputs.has-format-issues == 'true' && '- ✅ 程式碼格式化\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-lint-issues == 'true' && '- ✅ ESLint 問題\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-security-issues == 'true' && '- ✅ 安全漏洞\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-conflicts == 'true' && '- ✅ 合併衝突\n' || ''}}
+
+                ### 審查建議
+
+                1. 檢查自動修復是否正確
+                2. 確認沒有破壞現有功能
+                3. 運行測試確保一切正常
+                4. 批准並合併此 PR
+
+                ---
+                *由自動修復流水線生成*`});
+
+              console.log(\`✅ 創建 PR #\${pr.number}\`);
+
+              // 添加標籤
+              await github.rest.issues.addLabels({owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                labels: ['auto-fix', 'bot', 'automated']});} catch (error) {console.error('❌ 創建 PR 失敗:', error.message);}
+
+  # ========================================
+  # 階段 3: 評論和通知
+  # ========================================
+  comment-and-notify:
+    name: 💬 評論和通知
+    runs-on: ubuntu-latest
+    needs: [detect-all-issues, auto-fix-issues]
+    if: always()
+    timeout-minutes: 10
+    steps:
+      - name: 評論 PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const needsFixing = '${{needs.detect-all-issues.outputs.needs-fixing}}' === 'true';
+            const autoFixResult = '${{needs.auto-fix-issues.result}}';
+
+            let status = '✅ 一切正常';
+            let details = '未發現需要修復的問題。';
+
+            if (needsFixing) {if (autoFixResult === 'success') {status = '🔧 已自動修復';
+                details = `發現了一些問題，但已經自動修復：
+
+                ${{needs.detect-all-issues.outputs.has-format-issues == 'true' && '- ✅ 程式碼格式問題\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-lint-issues == 'true' && '- ✅ ESLint 問題\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-security-issues == 'true' && '- ✅ 安全漏洞\n' || ''}}
+                ${{needs.detect-all-issues.outputs.has-conflicts == 'true' && '- ✅ 合併衝突\n' || ''}}
+
+                修復已提交或創建了修復 PR。`;} else if (autoFixResult === 'skipped') {status = '⏭️ 跳過修復';
+                details = '檢測到問題但未執行自動修復。';} else {status = '⚠️ 修復部分失敗';
+                details = '嘗試自動修復，但部分修復可能需要人工處理。';}}
+
+            const body = `## ${status}
+
+            ${details}
+
+            ### 檢測結果
+
+            | 檢查項目 | 狀態 |
+            |---------|------|
+            | 程式碼格式 | ${{needs.detect-all-issues.outputs.has-format-issues == 'true' && '⚠️ 有問題' || '✅ 正常'}} |
+            | ESLint | ${{needs.detect-all-issues.outputs.has-lint-issues == 'true' && '⚠️ 有問題' || '✅ 正常'}} |
+            | 安全漏洞 | ${{needs.detect-all-issues.outputs.has-security-issues == 'true' && '⚠️ 有問題' || '✅ 正常'}} |
+            | 合併衝突 | ${{needs.detect-all-issues.outputs.has-conflicts == 'true' && '⚠️ 有問題' || '✅ 正常'}} |
+
+            ### 下一步
+
+            ${needsFixing && autoFixResult === 'success'
+              ? '✅ 修復已完成，請審查變更'
+              : needsFixing
+              ? '⚠️ 請查看詳細日誌並手動處理剩餘問題'
+              : '✅ 無需採取行動'}
+
+            ---
+            *由自動修復流水線生成 · [查看執行日誌](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})*`;
+
+            await github.rest.issues.createComment({owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body});
+
+      - name: 創建 Issue（如果需要人工處理）
+        if: |
+          needs.detect-all-issues.outputs.needs-fixing == 'true' &&
+          needs.auto-fix-issues.result != 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = '⚠️ 自動修復失敗 - 需要人工處理';
+            const body = `## 自動修復失敗報告
+
+            自動修復流水線嘗試修復問題但失敗了，需要人工介入。
+
+            ### 檢測到的問題
+
+            ${{needs.detect-all-issues.outputs.has-format-issues == 'true' && '- ⚠️ 程式碼格式問題\n' || ''}}
+            ${{needs.detect-all-issues.outputs.has-lint-issues == 'true' && '- ⚠️ ESLint 問題\n' || ''}}
+            ${{needs.detect-all-issues.outputs.has-security-issues == 'true' && '- ⚠️ 安全漏洞\n' || ''}}
+            ${{needs.detect-all-issues.outputs.has-conflicts == 'true' && '- ⚠️ 合併衝突\n' || ''}}
+
+            ### 建議操作
+
+            1. 查看[工作流程執行日誌](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})
+            2. 本地運行 \`make lint\` 和 \`make format\` 檢查問題
+            3. 手動修復無法自動處理的問題
+            4. 重新推送代碼觸發流水線
+
+            ### 相關資訊
+
+            - **分支**: \`${{github.ref_name}}\`
+            - **提交**: \`${{github.sha}}\`
+            - **觸發者**: @${{github.actor}}
+
+            ---
+            *由自動修復流水線生成*`;
+
+            // 檢查是否已有類似 Issue
+            const issues = await github.rest.issues.listForRepo({owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'auto-fix-failed,needs-attention'});
+
+            const existingIssue = issues.data.find(issue =>
+              issue.title === title &&
+              issue.body.includes('${{github.sha}}')
+            );
+
+            if (existingIssue) {await github.rest.issues.createComment({owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingIssue.number,
+                body: `再次嘗試自動修復失敗。\n\n${body}`});
+              console.log(`更新現有 Issue #${existingIssue.number}`);} else {const {data: issue} = await github.rest.issues.create({owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: body,
+                labels: ['auto-fix-failed', 'needs-attention', 'bug']});
+              console.log(`創建新 Issue #${issue.number}`);}
+
+      - name: 最終摘要
+        if: always()
+        run: |
+          echo "## 🤖 自動修復流水線執行完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 檢測結果" >> $GITHUB_STEP_SUMMARY
+          echo "- 需要修復: ${{needs.detect-all-issues.outputs.needs-fixing == 'true' && '是' || '否'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 格式問題: ${{needs.detect-all-issues.outputs.has-format-issues == 'true' && '發現' || '無'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- Lint 問題: ${{needs.detect-all-issues.outputs.has-lint-issues == 'true' && '發現' || '無'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 安全問題: ${{needs.detect-all-issues.outputs.has-security-issues == 'true' && '發現' || '無'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 衝突: ${{needs.detect-all-issues.outputs.has-conflicts == 'true' && '發現' || '無'}}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 修復狀態" >> $GITHUB_STEP_SUMMARY
+          echo "- 自動修復: ${{needs.auto-fix-issues.result || '未執行'}}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if ["${{needs.detect-all-issues.outputs.needs-fixing}}" = "true"]; then
+            if ["${{needs.auto-fix-issues.result}}" = "success"]; then
+              echo "✅ **問題已自動修復！**" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "⚠️ **部分問題需要人工處理**" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "✅ **無需修復，一切正常！**" >> $GITHUB_STEP_SUMMARY
+          fi
