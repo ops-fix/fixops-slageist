@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: intent-engine
+  tier: L3
+  description: Enterprise intent engine with contextual understanding and governance
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:intent-engine
+    - tier:L3
+    - enterprise:enabled
+spec:
+  moduleId: core.intent-engine@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - intent-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+
+  capabilities:
+    - ml_intent_classification
+    - entity_extraction
+    - confidence_scoring
+    - contextual_understanding
+    - multi_intent_detection
+    - intent_history_tracking
+    - enterprise_governance
+
+  dependencies:
+    - core.identity@L3
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - core.dialogue@L3
+    - intelligence.model-registry@L3
+    - ai-governance.policy-evaluation@L3
+
+  provides:
+    api:
+      - intent_api
+      - classification_endpoint
+      - entity_api
+      - context_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+      - audit_trail
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3500
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

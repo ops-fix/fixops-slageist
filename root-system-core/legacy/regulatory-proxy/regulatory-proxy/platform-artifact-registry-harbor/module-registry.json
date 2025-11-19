@@ -1,0 +1,287 @@
+{
+  "$schema": "./schema/registry-schema.json",
+  "version": "1.0.0",
+  "description": "模組註冊表 - 記錄所有治理模組的元數據和契約",
+  "lastUpdated": "2024-01-01T00:00:00Z",
+  "modules": {
+    "governance-core": {
+      "id": "governance-core",
+      "name": "Governance Core Module",
+      "namespace": "governance.core",
+      "version": "2.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "governance-team",
+        "team": "platform-engineering",
+        "maintainers": ["governance-engine"],
+        "contact": "governance@platform.local"
+      },
+      "metadata": {
+        "category": "governance",
+        "tags": ["core", "automation", "ai-driven"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": [],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": [
+            "/api/v1/governance/conflicts",
+            "/api/v1/governance/repairs",
+            "/api/v1/governance/validate"
+          ]
+        },
+        "events": {
+          "publishes": [
+            "governance.conflict.detected",
+            "governance.repair.completed",
+            "governance.validation.finished"
+          ],
+          "subscribes": ["module.changed", "config.updated"]
+        }
+      }
+    },
+    "conflict-detector": {
+      "id": "conflict-detector",
+      "name": "Conflict Detection Module",
+      "namespace": "governance.detection",
+      "version": "1.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "governance-team",
+        "team": "platform-engineering",
+        "maintainers": ["detection-service"],
+        "contact": "governance@platform.local"
+      },
+      "metadata": {
+        "category": "detection",
+        "tags": ["conflict", "validation", "automated"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": ["governance-core"],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": ["/api/v1/detection/scan", "/api/v1/detection/conflicts"]
+        },
+        "events": {
+          "publishes": ["conflict.detected", "conflict.resolved"]
+        }
+      }
+    },
+    "identity-validator": {
+      "id": "identity-validator",
+      "name": "Identity Validation Module",
+      "namespace": "governance.identity",
+      "version": "1.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "security-team",
+        "team": "platform-security",
+        "maintainers": ["identity-service"],
+        "contact": "security@platform.local"
+      },
+      "metadata": {
+        "category": "security",
+        "tags": ["identity", "verification", "signature"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": ["governance-core"],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": ["/api/v1/identity/verify", "/api/v1/identity/register"]
+        },
+        "events": {
+          "publishes": ["identity.verified", "identity.failed"]
+        }
+      }
+    },
+    "ownership-tracker": {
+      "id": "ownership-tracker",
+      "name": "Ownership Tracking Module",
+      "namespace": "governance.ownership",
+      "version": "1.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "governance-team",
+        "team": "platform-engineering",
+        "maintainers": ["ownership-service"],
+        "contact": "governance@platform.local"
+      },
+      "metadata": {
+        "category": "governance",
+        "tags": ["ownership", "tracking", "responsibility"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": ["governance-core"],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": [
+            "/api/v1/ownership/register",
+            "/api/v1/ownership/transfer",
+            "/api/v1/ownership/query"
+          ]
+        },
+        "events": {
+          "publishes": ["ownership.registered", "ownership.transferred"]
+        }
+      }
+    },
+    "selection-transformer": {
+      "id": "selection-transformer",
+      "name": "Selection & Transformation Module",
+      "namespace": "governance.transformation",
+      "version": "1.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "governance-team",
+        "team": "platform-engineering",
+        "maintainers": ["transformation-service"],
+        "contact": "governance@platform.local"
+      },
+      "metadata": {
+        "category": "transformation",
+        "tags": ["version-selection", "repair", "automated"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": ["governance-core", "conflict-detector"],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": [
+            "/api/v1/transform/select-version",
+            "/api/v1/transform/execute",
+            "/api/v1/transform/rollback"
+          ]
+        },
+        "events": {
+          "publishes": [
+            "transformation.started",
+            "transformation.completed",
+            "transformation.failed"
+          ]
+        }
+      }
+    },
+    "evolution-engine": {
+      "id": "evolution-engine",
+      "name": "Evolution Engine Module",
+      "namespace": "governance.evolution",
+      "version": "2.0.0",
+      "identity": {
+        "type": "module",
+        "provider": "internal",
+        "verified": true
+      },
+      "ownership": {
+        "owner": "architecture-team",
+        "team": "platform-architecture",
+        "maintainers": ["evolution-service"],
+        "contact": "architecture@platform.local"
+      },
+      "metadata": {
+        "category": "evolution",
+        "tags": ["ai-driven", "self-healing", "automated"],
+        "stability": "stable",
+        "maturity": "production"
+      },
+      "dependencies": ["governance-core", "selection-transformer"],
+      "contracts": {
+        "api": {
+          "version": "v1",
+          "endpoints": [
+            "/api/v1/evolution/plan",
+            "/api/v1/evolution/execute",
+            "/api/v1/evolution/status"
+          ]
+        },
+        "events": {
+          "publishes": ["evolution.started", "evolution.completed", "evolution.rollback"]
+        }
+      }
+    }
+  },
+  "policies": {
+    "naming": {
+      "moduleIdPattern": "^[a-z][a-z0-9-]*$",
+      "namespacePattern": "^[a-z][a-z0-9.]*$",
+      "versionPattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "versioning": {
+      "strategy": "semantic",
+      "allowPrerelease": true,
+      "requireChangeLog": true
+    },
+    "ownership": {
+      "requireOwner": true,
+      "requireContact": true,
+      "minimumMaintainers": 1
+    },
+    "identity": {
+      "requireVerification": true,
+      "requireSignature": false,
+      "signatureAlgorithm": "RS256"
+    },
+    "dependencies": {
+      "allowCircular": false,
+      "maxDepth": 10,
+      "requireVersionPinning": true
+    }
+  },
+  "strategies": {
+    "versionSelection": {
+      "default": "recommended",
+      "stable": {
+        "excludePrerelease": true,
+        "preferLatest": true
+      },
+      "canary": {
+        "includePrerelease": true,
+        "tagPattern": "canary|rc"
+      },
+      "latest": {
+        "includePrerelease": false,
+        "preferLatest": true
+      }
+    },
+    "conflictResolution": {
+      "namespace": "rename",
+      "version": "keep_latest",
+      "identity": "verify_and_keep_valid",
+      "ownership": "merge_maintainers"
+    }
+  },
+  "metadata": {
+    "totalModules": 6,
+    "categories": ["governance", "detection", "security", "transformation", "evolution"],
+    "maintainedBy": "Platform Engineering Team",
+    "documentationUrl": "https://docs.governance-platform.local"
+  }
+}

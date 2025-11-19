@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://architect.gov.dev/schemas/governance-config.json",
+  "title": "Governance Configuration Schema",
+  "description": "Schema for governance configuration in the architect system",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^architect\\.gov\\.dev/v[0-9]+([a-z]+[0-9]+)?$",
+      "description": "API version"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["GovernanceConfig"],
+      "description": "Resource kind"
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Configuration name"
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Namespace"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["approvalModel", "raci"],
+      "properties": {
+        "approvalModel": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["single", "dual", "committee", "automated"]
+            },
+            "thresholds": {
+              "type": "object",
+              "properties": {
+                "low": {
+                  "type": "string",
+                  "enum": ["automated", "single"]
+                },
+                "medium": {
+                  "type": "string",
+                  "enum": ["single", "dual"]
+                },
+                "high": {
+                  "type": "string",
+                  "enum": ["dual", "committee"]
+                }
+              }
+            }
+          }
+        },
+        "raci": {
+          "type": "object",
+          "description": "RACI matrix for governance decisions",
+          "properties": {
+            "responsible": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "accountable": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "consulted": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "informed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "escalationPolicy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "timeout": {
+              "type": "string",
+              "pattern": "^[0-9]+(s|m|h)$"
+            }
+          }
+        }
+      }
+    }
+  }
+}
