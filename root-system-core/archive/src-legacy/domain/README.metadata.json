@@ -1,0 +1,37 @@
+{
+  "type": "bilingual-doc-governance",
+  "doc_id": "domain",
+  "title_zh": "Domain 模組",
+  "title_en": "Domain Module",
+  "responsibility_zh": "domain 模組的功能邏輯",
+  "responsibility_en": "Functional logic for domain module",
+  "category": "module",
+  "version": "1.0.0",
+  "content": {
+    "overview_zh": "Domain 模組提供的核心功能與治理邏輯。",
+    "overview_en": "Core features and governance logic provided by the Domain module.",
+    "features_zh": "- 功能待補充\n- 請根據實際代碼分析補充",
+    "features_en": "- Features to be added\n- Please supplement based on actual code analysis"
+  },
+  "relationships": {
+    "depends_on": [],
+    "conflicts_with": [],
+    "extends": [],
+    "supersedes": []
+  },
+  "sbom": {
+    "authors": ["architecture-team"],
+    "last_modified": "2025-11-01",
+    "source_file": "src/domain/README.md",
+    "template_source": "governance/modules/doc-governance/templates/bilingual-module.md.template",
+    "generated": true,
+    "checksum": "2f35c1594ae84c3c25e8d6a9df924810975f1a6c9027ed489513a9a9697ad4e5"
+  },
+  "validation": {
+    "max_length": 10000,
+    "required_sections": ["概述 / Overview", "核心功能 / Core Features"],
+    "forbidden_patterns": ["TODO(?!:)", "FIXME", "XXX"]
+  },
+  "tags": ["module", "unknown"],
+  "status": "draft"
+}

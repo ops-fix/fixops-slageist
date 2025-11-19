@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: heartbeat
+  tier: L4
+  description: Production monitoring with advanced SLA tracking and alerting
+  owner: monitoring-team@ops-core.io
+  tags:
+    - domain:core
+    - component:heartbeat
+    - tier:L4
+    - vitals:monitoring
+    - production:ready
+    - sla:tracking
+spec:
+  moduleId: core.heartbeat@L4
+  version: 1.0.0
+  stability: alpha
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - heartbeat-validate
+    - monitoring-tests
+    - enterprise-monitoring
+    - sla-validation
+    - alerting-tests
+
+  capabilities:
+    - production_grade_monitoring
+    - sla_tracking_and_validation
+    - advanced_alerting_system
+    - anomaly_detection
+    - predictive_analytics
+    - multi_cloud_monitoring
+    - incident_management
+
+  dependencies:
+    - core.identity@L4
+    - core.eventing@L4
+    - core.lifecycle@L4
+    - core.brain@L4
+    - core.heart@L4
+    - observability.telemetry@L4
+
+  provides:
+    api:
+      - heartbeat_api
+      - health_check_endpoint
+      - monitoring_api
+      - vitals_coordination_api
+      - sla_tracking_api
+    metrics:
+      - prometheus_exporters
+      - sla_metrics
+      - incident_metrics
+    alerting:
+      - threshold_alerts
+      - anomaly_alerts
+      - predictive_warnings
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3020
+    metricsPort: 9091
+    dashboardPort: 3021
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 5
+    monitoring: prometheus
+    dashboards: grafana
+    alerting: enabled
+    tracing: enabled

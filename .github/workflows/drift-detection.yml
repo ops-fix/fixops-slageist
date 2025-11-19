@@ -1,0 +1,193 @@
+name: AI Architect Platform - Drift Detection
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # Daily at 6 AM
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  configuration-drift:
+    name: Configuration Drift Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Detect configuration drift
+        run: |
+          echo "Detecting configuration drift..."
+          npm run detect-configuration-drift
+
+      - name: Analyze drift patterns
+        run: |
+          echo "Analyzing drift patterns..."
+          npm run analyze-drift-patterns
+
+      - name: Generate drift report
+        run: |
+          echo "Generating drift detection report..."
+          npm run generate-drift-report
+
+      - name: Upload drift artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: drift-detection-reports
+          path: drift-reports/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  infrastructure-drift:
+    name: Infrastructure Drift Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Detect infrastructure drift
+        run: |
+          echo "Detecting infrastructure drift..."
+          npm run detect-infrastructure-drift
+
+      - name: Compare desired vs actual state
+        run: |
+          echo "Comparing desired vs actual state..."
+          npm run compare-infrastructure-state
+
+      - name: Generate infrastructure report
+        run: |
+          echo "Generating infrastructure drift report..."
+          npm run generate-infrastructure-drift-report
+
+      - name: Upload infrastructure artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: infrastructure-drift-reports
+          path: infrastructure-reports/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  ai-governance-drift:
+    name: AI Governance Drift Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Detect AI governance drift
+        run: |
+          echo "Detecting AI governance drift..."
+          npm run detect-ai-governance-drift
+
+      - name: Check policy compliance drift
+        run: |
+          echo "Checking policy compliance drift..."
+          npm run check-policy-compliance-drift
+
+      - name: Generate governance drift report
+        run: |
+          echo "Generating governance drift report..."
+          npm run generate-governance-drift-report
+
+      - name: Upload governance drift artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: governance-drift-reports
+          path: governance-drift-reports/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  auto-remediation:
+    name: Automated Drift Remediation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [configuration-drift, infrastructure-drift, ai-governance-drift]
+    if: always()
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Evaluate remediation needs
+        run: |
+          echo "Evaluating remediation needs..."
+          npm run evaluate-remediation-needs
+
+      - name: Execute automated remediation
+        run: |
+          echo "Executing automated remediation..."
+          npm run execute-automated-remediation
+
+      - name: Run AI-powered remediation
+        run: |
+          echo "Running AI-powered remediation..."
+          npm run ai-powered-remediation
+
+      - name: Verify remediation success
+        run: |
+          echo "Verifying remediation success..."
+          npm run verify-remediation-success
+
+      - name: Update remediation metrics
+        run: |
+          echo "Updating remediation metrics..."
+          npm run update-remediation-metrics
+
+      - name: Workflow summary
+        if: always()
+        run: |
+          echo "## 🔍 Drift Detection Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Status**: Completed" >> $GITHUB_STEP_SUMMARY
+          echo "**Timestamp**: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Jobs Status" >> $GITHUB_STEP_SUMMARY
+          echo "- Configuration Drift: ${{ needs.configuration-drift.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Infrastructure Drift: ${{ needs.infrastructure-drift.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- AI Governance Drift: ${{ needs.ai-governance-drift.result }}" >> $GITHUB_STEP_SUMMARY

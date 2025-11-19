@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: memory
+  tier: L1
+  description: Basic state management with in-memory caching
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:memory
+    - tier:L1
+spec:
+  moduleId: core.memory@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - memory-validate
+
+  capabilities:
+    - in_memory_cache
+    - basic_state_management
+    - simple_persistence
+    - key_value_storage
+
+  dependencies:
+    - core.eventing@L1
+
+  provides:
+    api:
+      - memory_api
+      - cache_endpoint
+      - state_endpoint
+      - storage_endpoint
+    events:
+      - system.memory.stored
+      - system.memory.retrieved
+      - system.memory.expired
+
+  deployment:
+    runtime: nodejs
+    port: 3012
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready
