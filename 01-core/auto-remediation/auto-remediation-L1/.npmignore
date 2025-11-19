@@ -1,0 +1,38 @@
+# Source files (we ship compiled dist/)
+src/
+tests/
+*.ts
+!*.d.ts
+
+# Configuration files
+tsconfig.json
+.eslintrc*
+.prettierrc*
+jest.config.js
+
+# CI/CD
+.github/
+.gitignore
+
+# Documentation (except README)
+docs/
+*.md
+!README.md
+!LICENSE
+
+# Test and coverage
+coverage/
+.nyc_output/
+*.spec.ts
+*.test.ts
+
+# Development dependencies
+node_modules/
+
+# Temporary files
+tmp/
+temp/
+*.log
+
+# Build artifacts we don't need to publish
+*.tsbuildinfo

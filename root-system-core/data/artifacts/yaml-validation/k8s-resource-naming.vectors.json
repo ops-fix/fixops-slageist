@@ -1,0 +1,35 @@
+{
+  "module": "k8s-resource-naming",
+  "schema": "governance/modules/k8s-resource-naming/schema.json",
+  "vectors": [
+    {
+      "name": "invalid_service_uppercase",
+      "file": "governance/modules/k8s-resource-naming/test-vectors/invalid_uppercase.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "<root>: 'K8S_SERVICE_PATTERN' is a required property",
+        "<root>: 'K8S_CONFIGMAP_PATTERN' is a required property",
+        "<root>: 'K8S_SECRET_PATTERN' is a required property"
+      ]
+    },
+    {
+      "name": "valid_service_name",
+      "file": "governance/modules/k8s-resource-naming/test-vectors/valid_service_name.yaml",
+      "expected_valid": true,
+      "actual_valid": false,
+      "passed": false,
+      "errors": [
+        "<root>: 'K8S_SERVICE_PATTERN' is a required property",
+        "<root>: 'K8S_CONFIGMAP_PATTERN' is a required property",
+        "<root>: 'K8S_SECRET_PATTERN' is a required property"
+      ]
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "passed": 1,
+    "failed": 1
+  }
+}
