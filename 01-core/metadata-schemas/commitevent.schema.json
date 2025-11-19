@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-architect-platform.com/schemas/commitevent.schema.json",
+  "title": "Commit Event",
+  "description": "Schema for git commit events in the governance system",
+  "type": "object",
+  "required": ["event_type", "timestamp", "repository", "commit"],
+  "properties": {
+    "event_type": {
+      "type": "string",
+      "const": "commit"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp of the event"
+    },
+    "repository": {
+      "type": "object",
+      "required": ["owner", "name", "full_name"],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "description": "Repository owner"
+        },
+        "name": {
+          "type": "string",
+          "description": "Repository name"
+        },
+        "full_name": {
+          "type": "string",
+          "description": "Full repository name (owner/repo)"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "required": ["sha", "message", "author", "timestamp"],
+      "properties": {
+        "sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "Git commit SHA"
+        },
+        "message": {
+          "type": "string",
+          "description": "Commit message"
+        },
+        "author": {
+          "type": "object",
+          "required": ["name", "email"],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string",
+              "format": "email"
+            },
+            "username": {
+              "type": "string"
+            }
+          }
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "added": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of added files"
+        },
+        "modified": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of modified files"
+        },
+        "removed": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "List of removed files"
+        }
+      }
+    },
+    "ref": {
+      "type": "string",
+      "description": "Git reference (branch or tag)"
+    },
+    "before": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Previous commit SHA"
+    },
+    "after": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "New commit SHA"
+    },
+    "governance_metadata": {
+      "type": "object",
+      "properties": {
+        "compliance_checked": {
+          "type": "boolean"
+        },
+        "policy_violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "policy": {"type": "string"},
+              "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+              "message": {"type": "string"}
+            }
+          }
+        },
+        "sbom_generated": {
+          "type": "boolean"
+        },
+        "signed": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
