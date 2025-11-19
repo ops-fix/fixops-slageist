@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: governance-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "level-1-embryonic.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    level: {{ .Values.global.governanceLevel }}
+    mode: {{ .Values.global.governanceMode }}
+
+    canonical_engine:
+      enabled: {{ .Values.canonicalEngine.enabled }}
+      workers: {{ .Values.canonicalEngine.performance.workers }}
+      cache:
+        strategy: {{ .Values.canonicalEngine.cache.strategy }}
+        ttl: {{ .Values.canonicalEngine.cache.ttl }}
+        max_size: {{ .Values.canonicalEngine.cache.maxSize }}
+
+    schema_validator:
+      enabled: {{ .Values.schemaValidator.enabled }}
+      strict_mode: {{ .Values.schemaValidator.framework.strictMode }}
+
+    policy_enforcer:
+      enabled: {{ .Values.policyEnforcer.enabled }}
+      enforcement_mode: {{ .Values.policyEnforcer.policies.enforcementMode }}
+      deny_by_default: {{ .Values.policyEnforcer.policies.denyByDefault }}
+
+    gate_execution:
+      enabled: {{ .Values.gateExecutionEngine.enabled }}
+      parallel_gates: {{ .Values.gateExecutionEngine.execution.parallelGates }}
+      max_concurrency: {{ .Values.gateExecutionEngine.execution.maxConcurrency }}
+      timeout: {{ .Values.gateExecutionEngine.execution.timeout }}
