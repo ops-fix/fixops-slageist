@@ -1,0 +1,34 @@
+name: governance-maps
+version: 1.0.0
+owner: governance-team
+language: yaml
+description: Visual maps and diagrams of governance policies, data flows, and compliance mappings
+dependencies:
+  - 03-ai-governance/governance-metadata
+  - 03-ai-governance/policy-evaluator
+governance-policies:
+  - diagram-accuracy
+  - map-versioning
+sbom-enabled: false
+security-level: low
+migration-source: new-module
+category: documentation
+tags:
+  - governance
+  - diagrams
+  - compliance-maps
+  - visualization
+interfaces:
+  - type: diagrams
+    formats:
+      - mermaid
+      - plantuml
+      - graphviz
+map-types:
+  - policy-dependency-maps
+  - data-flow-diagrams
+  - compliance-matrices
+  - governance-hierarchies
+compliance:
+  - standard: governance-visualization
+    version: 1.0

@@ -1,0 +1,35 @@
+name: contracts
+version: 1.0.0
+owner: platform-team
+language: mixed
+description: API contracts, service interfaces, and contract testing framework
+dependencies:
+  - 01-core/metadata-schemas
+  - 13-testing/contract-tests
+governance-policies:
+  - api-versioning-policy
+  - breaking-change-detection
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: core
+tags:
+  - contracts
+  - api
+  - interfaces
+  - openapi
+  - core
+interfaces:
+  - type: contract-registry
+    protocol: http
+    port: 8083
+contract-types:
+  - openapi-3.0
+  - asyncapi-2.0
+  - grpc-proto3
+  - graphql-schema
+compliance:
+  - standard: openapi
+    version: 3.0.3
+  - standard: asyncapi
+    version: 2.6.0

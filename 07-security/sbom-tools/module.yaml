@@ -1,0 +1,38 @@
+name: sbom-tools
+version: 1.0.0
+owner: security-team
+language: go
+description: Software Bill of Materials (SBOM) generation and management tools
+dependencies:
+  - 07-security/attestation
+governance-policies:
+  - sbom-required-all-artifacts
+  - dependency-tracking
+  - vulnerability-monitoring
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: security
+tags:
+  - sbom
+  - supply-chain
+  - dependencies
+  - compliance
+interfaces:
+  - type: cli
+    commands:
+      - generate
+      - validate
+      - compare
+  - type: api
+    protocol: rest
+    port: 8086
+sbom-formats:
+  - spdx
+  - cyclonedx
+  - syft
+compliance:
+  - standard: executive-order-14028
+    section: 4e
+  - standard: ntia-sbom
+    version: 2021

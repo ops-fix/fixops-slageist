@@ -1,0 +1,38 @@
+name: gitops-flux
+version: 1.0.0
+owner: devops-team
+language: yaml
+description: GitOps configurations and Flux CD manifests for automated deployments
+dependencies:
+  - 04-platform/operators
+  - 06-devops/ci-templates
+governance-policies:
+  - gitops-security
+  - manifest-validation
+  - secret-management
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: devops
+tags:
+  - gitops
+  - flux
+  - continuous-deployment
+  - kubernetes
+interfaces:
+  - type: flux-controllers
+    version: v2
+    components:
+      - source-controller
+      - kustomize-controller
+      - helm-controller
+      - notification-controller
+deployment-environments:
+  - development
+  - staging
+  - production
+compliance:
+  - standard: gitops-principles
+    version: 1.0
+  - standard: flux-security
+    version: 2.x

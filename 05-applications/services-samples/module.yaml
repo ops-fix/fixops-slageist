@@ -1,0 +1,37 @@
+name: services-samples
+version: 1.0.0
+owner: developer-relations-team
+language: mixed
+description: Sample microservices and reference implementations for AI governance patterns
+dependencies:
+  - 01-core/eventing
+  - 04-platform/platform-apis
+  - 10-shared/libs
+  - 11-examples/quickstarts
+governance-policies:
+  - sample-code-standards
+  - documentation-required
+sbom-enabled: true
+security-level: low
+migration-source: new-module
+category: applications
+tags:
+  - samples
+  - examples
+  - reference
+  - learning
+interfaces:
+  - type: example-services
+    languages:
+      - python
+      - nodejs
+      - go
+      - java
+sample-types:
+  - microservices
+  - event-driven
+  - batch-processing
+  - ml-inference
+compliance:
+  - standard: code-quality
+    tools: [eslint, pylint, golangci-lint]

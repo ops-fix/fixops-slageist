@@ -1,0 +1,36 @@
+name: model-registry
+version: 1.0.0
+owner: ai-team
+language: python
+description: AI model registry for storing, versioning, and serving machine learning models
+dependencies:
+  - 01-core/metadata-schemas
+  - 07-security/attestation
+governance-policies:
+  - model-validation-policy
+  - model-provenance-tracking
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: intelligence
+tags:
+  - ai
+  - ml
+  - model-registry
+  - mlops
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8090
+  - type: model-serving
+    protocol: grpc
+    port: 9090
+model-formats:
+  - pytorch
+  - tensorflow
+  - onnx
+  - scikit-learn
+  - huggingface
+compliance:
+  - standard: mlflow
+    version: 2.x

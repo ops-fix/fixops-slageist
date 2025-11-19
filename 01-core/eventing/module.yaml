@@ -1,0 +1,39 @@
+name: eventing
+version: 1.0.0
+owner: platform-team
+language: mixed
+description: Event-driven architecture core - event bus, schemas, and routing
+dependencies:
+  - 01-core/metadata-schemas
+governance-policies:
+  - event-schema-validation
+  - event-retention-policy
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: core
+tags:
+  - events
+  - messaging
+  - cloudevents
+  - core
+interfaces:
+  - type: event-bus
+    protocol: kafka
+    topics:
+      - governance.*
+      - identity.*
+      - lifecycle.*
+  - type: schema-registry
+    protocol: http
+    port: 8081
+event-types:
+  - commitevent
+  - workflowrunevent
+  - scanresultevent
+  - artifactpublished_event
+  - policyviolation_event
+  - remediation_event
+compliance:
+  - standard: cloudevents-spec
+    version: 1.0

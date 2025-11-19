@@ -1,0 +1,40 @@
+name: connectors
+version: 1.0.0
+owner: integration-team
+language: python
+description: Data and system connectors for integrating with external platforms and data sources
+dependencies:
+  - 01-core/eventing
+  - 02-intelligence/model-registry
+  - 10-shared/libs
+governance-policies:
+  - connector-security
+  - data-validation
+  - credential-management
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: integration
+tags:
+  - connectors
+  - integrations
+  - data-sources
+  - etl
+interfaces:
+  - type: connector-api
+    protocol: rest
+    port: 8090
+connector-types:
+  - database-connectors
+  - cloud-storage-connectors
+  - api-connectors
+  - streaming-connectors
+supported-platforms:
+  - aws
+  - azure
+  - gcp
+  - snowflake
+  - databricks
+compliance:
+  - standard: data-integration-security
+    version: 1.0

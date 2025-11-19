@@ -1,0 +1,35 @@
+name: types
+version: 1.0.0
+owner: platform-team
+language: typescript
+description: Shared type definitions and schemas for platform-wide data structures
+dependencies:
+  - 01-core/metadata-schemas
+governance-policies:
+  - schema-versioning
+  - type-safety
+  - schema-validation
+sbom-enabled: true
+security-level: low
+migration-source: new-module
+category: shared
+tags:
+  - types
+  - schemas
+  - typescript
+  - protobuf
+interfaces:
+  - type: typescript-types
+    package: "@ai-governance/types"
+  - type: protobuf-schemas
+    path: "./proto"
+  - type: json-schemas
+    path: "./schemas"
+schema-formats:
+  - typescript
+  - protobuf
+  - json-schema
+  - openapi
+compliance:
+  - standard: schema-design-best-practices
+    version: 1.0

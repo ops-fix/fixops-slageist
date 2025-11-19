@@ -1,0 +1,44 @@
+name: eval-suites
+version: 1.0.0
+owner: ai-team
+language: python
+description: Evaluation suites for AI models, agents, and LLM outputs
+dependencies:
+  - 02-intelligence/model-registry
+  - 02-intelligence/agents
+governance-policies:
+  - evaluation-coverage-policy
+  - benchmark-tracking
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: intelligence
+tags:
+  - evaluation
+  - testing
+  - benchmarks
+  - quality-assurance
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8093
+  - type: reporting
+    protocol: http
+    port: 8094
+evaluation-types:
+  - model-performance
+  - prompt-quality
+  - agent-behavior
+  - safety-compliance
+  - bias-detection
+metrics:
+  - accuracy
+  - precision
+  - recall
+  - f1-score
+  - latency
+  - cost-per-token
+  - hallucination-rate
+compliance:
+  - standard: mlops-best-practices
+    controls: [evaluation, monitoring, versioning]

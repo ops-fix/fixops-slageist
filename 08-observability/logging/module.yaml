@@ -1,0 +1,37 @@
+name: logging
+version: 1.0.0
+owner: observability-team
+language: yaml
+description: Centralized logging infrastructure with ELK/Loki stack for platform observability
+dependencies:
+  - 01-core/eventing
+  - 08-observability/telemetry
+governance-policies:
+  - log-retention
+  - pii-redaction
+  - audit-logging
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: observability
+tags:
+  - logging
+  - elk
+  - loki
+  - observability
+interfaces:
+  - type: log-ingestion
+    protocol: http
+    port: 9200
+  - type: log-query
+    protocol: http
+    port: 3100
+log-backends:
+  - elasticsearch
+  - loki
+  - splunk
+compliance:
+  - standard: iso27001
+    controls: [A.12.4.1]
+  - standard: soc2
+    controls: [CC7.2]

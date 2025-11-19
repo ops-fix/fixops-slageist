@@ -1,0 +1,38 @@
+name: secrets-operator-integration
+version: 1.0.0
+owner: security-team
+language: go
+description: Integration with secrets management operators (External Secrets, Sealed Secrets, Vault)
+dependencies:
+  - 01-core/identity
+  - 04-platform/operators
+governance-policies:
+  - secrets-rotation
+  - least-privilege-access
+  - encryption-at-rest
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: security
+tags:
+  - secrets
+  - vault
+  - encryption
+  - credentials
+interfaces:
+  - type: external-secrets
+    version: v0.9.x
+  - type: sealed-secrets
+    version: v0.24.x
+  - type: vault-operator
+    version: v0.18.x
+supported-backends:
+  - hashicorp-vault
+  - aws-secrets-manager
+  - azure-key-vault
+  - gcp-secret-manager
+compliance:
+  - standard: nist-800-57
+    controls: [key-management]
+  - standard: pci-dss
+    controls: [3.4, 3.5, 3.6]

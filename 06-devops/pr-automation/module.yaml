@@ -1,0 +1,39 @@
+name: pr-automation
+version: 1.0.0
+owner: devops-team
+language: typescript
+description: Automated pull request workflows including governance checks, reviews, and merge automation
+dependencies:
+  - 01-core/contracts
+  - 07-security/policy-enforcement
+  - 13-testing/contract-tests
+governance-policies:
+  - pr-review-required
+  - automated-checks
+  - merge-requirements
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: devops
+tags:
+  - pull-requests
+  - automation
+  - code-review
+  - github
+interfaces:
+  - type: github-app
+    webhooks:
+      - pull_request
+      - pull_request_review
+      - check_suite
+  - type: bot-api
+    protocol: rest
+    port: 3000
+automation-features:
+  - auto-labeling
+  - governance-checks
+  - auto-merge
+  - review-assignment
+compliance:
+  - standard: code-review-policy
+    version: 1.0

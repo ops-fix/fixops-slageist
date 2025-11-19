@@ -1,0 +1,25 @@
+name: design-decisions
+version: 1.0.0
+owner: architecture-team
+language: markdown
+description: Architecture Decision Records (ADRs) documenting key design choices
+dependencies: []
+governance-policies:
+  - adr-required-for-major-changes
+  - decision-review-process
+sbom-enabled: false
+security-level: low
+migration-source: new-module
+category: documentation
+tags:
+  - adr
+  - architecture
+  - decisions
+  - design
+interfaces:
+  - type: markdown-docs
+    format: adr
+adr-template: madr
+compliance:
+  - standard: adr-best-practices
+    version: 3.0

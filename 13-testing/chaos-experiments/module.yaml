@@ -1,0 +1,35 @@
+name: chaos-experiments
+version: 1.0.0
+owner: reliability-team
+language: yaml
+description: Chaos engineering experiments for testing platform resilience and failure scenarios
+dependencies:
+  - 04-platform/operators
+  - 08-observability/logging
+  - 08-observability/tracing
+governance-policies:
+  - controlled-chaos
+  - experiment-approval
+  - rollback-procedures
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: testing
+tags:
+  - chaos-engineering
+  - resilience
+  - reliability
+  - disaster-recovery
+interfaces:
+  - type: chaos-mesh
+    apiVersion: chaos-mesh.org/v1alpha1
+  - type: litmus-chaos
+    apiVersion: litmuschaos.io/v1alpha1
+experiment-types:
+  - pod-failure
+  - network-chaos
+  - stress-testing
+  - time-chaos
+compliance:
+  - standard: chaos-engineering-principles
+    version: 1.0

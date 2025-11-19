@@ -1,0 +1,32 @@
+name: prompt-policies
+version: 1.0.0
+owner: ai-team
+language: yaml
+description: Prompt templates, safety policies, and LLM interaction guidelines
+dependencies:
+  - 03-ai-governance/policy-evaluator
+governance-policies:
+  - prompt-safety-validation
+  - prompt-versioning
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: intelligence
+tags:
+  - prompts
+  - llm
+  - safety
+  - policies
+interfaces:
+  - type: template-registry
+    protocol: http
+    port: 8092
+prompt-categories:
+  - code-review
+  - security-analysis
+  - remediation
+  - policy-evaluation
+  - documentation-generation
+compliance:
+  - standard: prompt-injection-prevention
+    controls: [sanitization, validation, context-isolation]

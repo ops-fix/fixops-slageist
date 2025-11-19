@@ -1,0 +1,39 @@
+name: backend
+version: 1.0.0
+owner: backend-team
+language: python
+description: Backend services and business logic for AI governance platform
+dependencies:
+  - 01-core/identity
+  - 01-core/eventing
+  - 02-intelligence/model-registry
+  - 04-platform/platform-apis
+  - 10-shared/libs
+governance-policies:
+  - backend-security-baseline
+  - data-encryption
+  - api-rate-limiting
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: applications
+tags:
+  - backend
+  - api
+  - services
+  - business-logic
+interfaces:
+  - type: rest-api
+    protocol: https
+    port: 8000
+  - type: grpc
+    protocol: grpc
+    port: 50051
+  - type: message-queue
+    protocol: amqp
+    queue: governance-tasks
+compliance:
+  - standard: owasp-backend-security
+    version: 2023
+  - standard: pci-dss
+    controls: [6.2, 6.3]

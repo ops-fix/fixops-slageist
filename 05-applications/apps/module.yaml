@@ -1,0 +1,39 @@
+name: apps
+version: 1.0.0
+owner: application-team
+language: mixed
+description: Production applications and services for AI governance platform
+dependencies:
+  - 05-applications/frontend
+  - 05-applications/backend
+  - 04-platform/platform-apis
+  - 01-core/identity
+governance-policies:
+  - application-security-baseline
+  - data-protection
+  - accessibility-compliance
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: applications
+tags:
+  - applications
+  - production
+  - user-facing
+  - services
+interfaces:
+  - type: web-app
+    protocol: https
+    port: 443
+  - type: mobile-api
+    protocol: https
+    port: 443
+deployment-targets:
+  - kubernetes
+  - serverless
+compliance:
+  - standard: wcag
+    version: 2.1
+    level: AA
+  - standard: gdpr
+    controls: [Art.25, Art.32]

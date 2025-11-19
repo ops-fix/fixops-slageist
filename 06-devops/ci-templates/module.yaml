@@ -1,0 +1,43 @@
+name: ci-templates
+version: 1.0.0
+owner: devops-team
+language: yaml
+description: Reusable CI/CD pipeline templates for GitHub Actions, GitLab CI, and other platforms
+dependencies:
+  - 07-security/sbom-tools
+  - 07-security/attestation
+  - 13-testing/contract-tests
+governance-policies:
+  - pipeline-security
+  - artifact-signing
+  - test-coverage-required
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: devops
+tags:
+  - ci-cd
+  - pipelines
+  - automation
+  - templates
+interfaces:
+  - type: github-actions
+    templates:
+      - build-test-deploy
+      - security-scan
+      - release
+  - type: gitlab-ci
+    templates:
+      - build
+      - test
+      - deploy
+supported-platforms:
+  - github-actions
+  - gitlab-ci
+  - jenkins
+  - azure-devops
+compliance:
+  - standard: slsa
+    level: 3
+  - standard: secure-supply-chain
+    version: 1.0

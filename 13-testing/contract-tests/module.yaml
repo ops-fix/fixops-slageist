@@ -1,0 +1,32 @@
+name: contract-tests
+version: 1.0.0
+owner: qa-team
+language: typescript
+description: API contract tests ensuring interface compatibility and backward compatibility
+dependencies:
+  - 01-core/contracts
+  - 04-platform/platform-apis
+governance-policies:
+  - contract-testing-required
+  - api-compatibility
+  - version-validation
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: testing
+tags:
+  - contract-testing
+  - api-testing
+  - compatibility
+  - pact
+interfaces:
+  - type: pact-broker
+    protocol: http
+    port: 9292
+test-frameworks:
+  - pact
+  - spring-cloud-contract
+  - postman
+compliance:
+  - standard: consumer-driven-contracts
+    version: 1.0

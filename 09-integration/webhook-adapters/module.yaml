@@ -1,0 +1,36 @@
+name: webhook-adapters
+version: 1.0.0
+owner: integration-team
+language: go
+description: Webhook adapters for integrating external systems with platform events
+dependencies:
+  - 01-core/eventing
+  - 04-platform/platform-apis
+governance-policies:
+  - webhook-security
+  - event-validation
+  - retry-policies
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: integration
+tags:
+  - webhooks
+  - events
+  - adapters
+  - integrations
+interfaces:
+  - type: webhook-receiver
+    protocol: https
+    port: 8089
+  - type: webhook-sender
+    protocol: https
+supported-systems:
+  - slack
+  - github
+  - jira
+  - pagerduty
+  - custom
+compliance:
+  - standard: webhook-best-practices
+    version: 1.0

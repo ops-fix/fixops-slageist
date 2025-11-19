@@ -1,0 +1,25 @@
+name: changelogs
+version: 1.0.0
+owner: release-team
+language: markdown
+description: Version changelogs and release notes for platform components
+dependencies: []
+governance-policies:
+  - changelog-required
+  - semantic-versioning
+  - breaking-change-documentation
+sbom-enabled: false
+security-level: low
+migration-source: new-module
+category: documentation
+tags:
+  - changelog
+  - release-notes
+  - versioning
+interfaces:
+  - type: markdown-docs
+    format: keep-a-changelog
+changelog-format: keep-a-changelog-1.0
+compliance:
+  - standard: semantic-versioning
+    version: 2.0.0

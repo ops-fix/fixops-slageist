@@ -1,0 +1,36 @@
+name: governance-metadata
+version: 1.0.0
+owner: governance-team
+language: yaml
+description: Centralized metadata repository for AI governance policies, standards, and classifications
+dependencies:
+  - 01-core/metadata-schemas
+  - 01-core/eventing
+governance-policies:
+  - metadata-validation
+  - schema-compliance
+  - data-lineage-tracking
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: governance
+tags:
+  - governance
+  - metadata
+  - policy
+  - classification
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8085
+  - type: events
+    protocol: cloudevents
+    topics:
+      - governance.metadata.created
+      - governance.metadata.updated
+      - governance.policy.applied
+compliance:
+  - standard: iso27001
+    controls: [A.8.1, A.8.2]
+  - standard: gdpr
+    controls: [Art.30, Art.32]

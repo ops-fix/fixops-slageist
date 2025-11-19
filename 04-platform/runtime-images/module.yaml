@@ -1,0 +1,36 @@
+name: runtime-images
+version: 1.0.0
+owner: platform-team
+language: dockerfile
+description: Container runtime images for AI governance platform components
+dependencies:
+  - 07-security/sbom-tools
+  - 07-security/attestation
+governance-policies:
+  - container-security-baseline
+  - image-signing-required
+  - vulnerability-scanning
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: platform
+tags:
+  - containers
+  - docker
+  - runtime
+  - base-images
+interfaces:
+  - type: registry
+    protocol: oci
+    endpoint: registry.ai-governance.io
+image-types:
+  - base-python
+  - base-node
+  - base-go
+  - ml-serving
+  - governance-runtime
+compliance:
+  - standard: cis-docker-benchmark
+    version: 1.6
+  - standard: nist-sp800-190
+    controls: [CM-2, CM-3]

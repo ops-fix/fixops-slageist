@@ -1,0 +1,35 @@
+name: docs-site
+version: 1.0.0
+owner: documentation-team
+language: markdown
+description: Platform documentation website with API references, guides, and tutorials
+dependencies:
+  - 12-documentation/design-decisions
+  - 11-examples/scenario-playbooks
+governance-policies:
+  - documentation-completeness
+  - version-sync
+  - accessibility-standards
+sbom-enabled: false
+security-level: low
+migration-source: new-module
+category: documentation
+tags:
+  - documentation
+  - website
+  - api-docs
+  - guides
+interfaces:
+  - type: static-site
+    generator: docusaurus
+    port: 3000
+doc-sections:
+  - getting-started
+  - api-reference
+  - tutorials
+  - architecture
+  - governance-guides
+compliance:
+  - standard: wcag
+    version: 2.1
+    level: AA

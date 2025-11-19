@@ -1,0 +1,35 @@
+name: libs
+version: 1.0.0
+owner: platform-team
+language: mixed
+description: Shared libraries and utilities for common functionality across platform components
+dependencies: []
+governance-policies:
+  - library-versioning
+  - backward-compatibility
+  - security-best-practices
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: shared
+tags:
+  - libraries
+  - utilities
+  - shared-code
+  - sdk
+interfaces:
+  - type: npm-package
+    package: "@ai-governance/shared"
+  - type: python-package
+    package: "ai-governance-shared"
+  - type: go-module
+    module: "github.com/ai-governance/shared"
+library-categories:
+  - authentication-helpers
+  - api-clients
+  - validation-utils
+  - logging-helpers
+  - error-handling
+compliance:
+  - standard: code-quality
+    tools: [eslint, pylint, golangci-lint]

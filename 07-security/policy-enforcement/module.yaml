@@ -1,0 +1,38 @@
+name: policy-enforcement
+version: 1.0.0
+owner: security-team
+language: python
+description: Runtime policy enforcement engine for security and governance policies
+dependencies:
+  - 03-ai-governance/policy-evaluator
+  - 07-security/attestation
+  - 01-core/eventing
+governance-policies:
+  - runtime-security
+  - policy-as-code
+  - continuous-compliance
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: security
+tags:
+  - policy
+  - enforcement
+  - opa
+  - admission-control
+interfaces:
+  - type: admission-webhook
+    protocol: https
+    port: 8443
+  - type: opa-api
+    protocol: rest
+    port: 8181
+policy-engines:
+  - open-policy-agent
+  - kyverno
+  - gatekeeper
+compliance:
+  - standard: nist-csf
+    controls: [PR.AC, DE.CM]
+  - standard: cis-kubernetes
+    version: 1.7

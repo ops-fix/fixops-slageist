@@ -1,0 +1,38 @@
+name: tracing
+version: 1.0.0
+owner: observability-team
+language: go
+description: Distributed tracing infrastructure with Jaeger/Tempo for request tracking and performance analysis
+dependencies:
+  - 08-observability/telemetry
+  - 01-core/eventing
+governance-policies:
+  - trace-sampling
+  - performance-monitoring
+  - distributed-correlation
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: observability
+tags:
+  - tracing
+  - jaeger
+  - tempo
+  - opentelemetry
+interfaces:
+  - type: otlp-grpc
+    protocol: grpc
+    port: 4317
+  - type: otlp-http
+    protocol: http
+    port: 4318
+  - type: jaeger-ui
+    protocol: http
+    port: 16686
+tracing-backends:
+  - jaeger
+  - tempo
+  - zipkin
+compliance:
+  - standard: opentelemetry
+    version: 1.0

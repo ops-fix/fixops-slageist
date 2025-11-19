@@ -1,0 +1,38 @@
+name: operators
+version: 1.0.0
+owner: platform-team
+language: go
+description: Kubernetes operators for managing AI governance platform resources
+dependencies:
+  - 01-core/lifecycle
+  - 01-core/eventing
+  - 04-platform/runtime-images
+governance-policies:
+  - operator-security-baseline
+  - resource-lifecycle-management
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: platform
+tags:
+  - kubernetes
+  - operators
+  - infrastructure
+  - automation
+interfaces:
+  - type: crds
+    apiVersion: operators.ai/v1
+    kinds:
+      - AIModel
+      - GovernancePolicy
+      - ComplianceAudit
+  - type: webhooks
+    protocol: https
+    port: 9443
+operator-types:
+  - model-operator
+  - policy-operator
+  - audit-operator
+compliance:
+  - standard: cncf-operator-best-practices
+    version: 1.0

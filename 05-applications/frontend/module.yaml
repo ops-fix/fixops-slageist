@@ -1,0 +1,40 @@
+name: frontend
+version: 1.0.0
+owner: frontend-team
+language: typescript
+description: Frontend components and UI libraries for AI governance platform
+dependencies:
+  - 01-core/identity
+  - 04-platform/platform-apis
+  - 10-shared/types
+governance-policies:
+  - frontend-security
+  - accessibility-wcag
+  - performance-budgets
+sbom-enabled: true
+security-level: medium
+migration-source: new-module
+category: applications
+tags:
+  - frontend
+  - react
+  - ui
+  - components
+interfaces:
+  - type: web-app
+    protocol: https
+    frameworks:
+      - react
+      - vue
+      - angular
+  - type: component-library
+    package: "@ai-governance/ui"
+build-targets:
+  - modern-browsers
+  - mobile-responsive
+compliance:
+  - standard: wcag
+    version: 2.1
+    level: AA
+  - standard: owasp-frontend-security
+    version: 2023

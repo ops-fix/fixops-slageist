@@ -1,0 +1,38 @@
+name: agents
+version: 1.0.0
+owner: ai-team
+language: python
+description: AI agents for autonomous governance, decision-making, and remediation
+dependencies:
+  - 02-intelligence/model-registry
+  - 02-intelligence/prompt-policies
+  - 03-ai-governance/rag-decision-support
+governance-policies:
+  - agent-safety-policy
+  - agent-decision-logging
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: intelligence
+tags:
+  - ai-agents
+  - llm
+  - autonomous
+  - decision-making
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8091
+  - type: events
+    protocol: cloudevents
+    topics:
+      - agent.decision.made
+      - agent.action.executed
+agent-types:
+  - policy-evaluator-agent
+  - remediation-agent
+  - code-review-agent
+  - security-scanner-agent
+compliance:
+  - standard: ai-safety-guidelines
+    version: 1.0

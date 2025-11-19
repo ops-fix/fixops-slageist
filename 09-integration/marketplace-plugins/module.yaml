@@ -1,0 +1,36 @@
+name: marketplace-plugins
+version: 1.0.0
+owner: integration-team
+language: typescript
+description: Plugin marketplace for extending AI governance platform with third-party integrations
+dependencies:
+  - 04-platform/platform-apis
+  - 01-core/identity
+  - 09-integration/webhook-adapters
+governance-policies:
+  - plugin-security-review
+  - plugin-versioning
+  - plugin-sandboxing
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: integration
+tags:
+  - marketplace
+  - plugins
+  - extensions
+  - integrations
+interfaces:
+  - type: plugin-api
+    protocol: rest
+    port: 8088
+  - type: plugin-registry
+    protocol: https
+plugin-types:
+  - data-connectors
+  - policy-extensions
+  - visualization-widgets
+  - custom-operators
+compliance:
+  - standard: plugin-security-framework
+    version: 1.0

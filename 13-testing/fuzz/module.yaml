@@ -1,0 +1,35 @@
+name: fuzz
+version: 1.0.0
+owner: security-testing-team
+language: go
+description: Fuzz testing infrastructure for discovering security vulnerabilities and edge cases
+dependencies:
+  - 04-platform/platform-apis
+  - 07-security/policy-enforcement
+governance-policies:
+  - fuzz-testing-coverage
+  - vulnerability-disclosure
+  - security-hardening
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: testing
+tags:
+  - fuzzing
+  - security-testing
+  - vulnerability-discovery
+  - chaos
+interfaces:
+  - type: fuzzing-engine
+    tools:
+      - oss-fuzz
+      - go-fuzz
+      - afl
+fuzz-targets:
+  - api-endpoints
+  - policy-parsers
+  - data-validators
+  - authentication-handlers
+compliance:
+  - standard: security-testing-best-practices
+    version: 1.0

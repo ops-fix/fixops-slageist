@@ -1,0 +1,42 @@
+name: platform-apis
+version: 1.0.0
+owner: platform-team
+language: typescript
+description: RESTful and GraphQL APIs for platform management and orchestration
+dependencies:
+  - 01-core/identity
+  - 01-core/eventing
+  - 04-platform/operators
+  - 02-intelligence/model-registry
+governance-policies:
+  - api-security-baseline
+  - rate-limiting
+  - authentication-required
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: platform
+tags:
+  - api
+  - rest
+  - graphql
+  - platform-management
+interfaces:
+  - type: rest-api
+    protocol: https
+    port: 8443
+    version: v1
+  - type: graphql
+    protocol: https
+    port: 8443
+    endpoint: /graphql
+  - type: events
+    protocol: cloudevents
+    topics:
+      - platform.api.request
+      - platform.resource.created
+compliance:
+  - standard: owasp-api-security
+    version: 2023
+  - standard: openapi
+    version: 3.1.0

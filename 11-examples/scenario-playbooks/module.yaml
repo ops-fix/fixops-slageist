@@ -1,0 +1,32 @@
+name: scenario-playbooks
+version: 1.0.0
+owner: developer-relations-team
+language: markdown
+description: Step-by-step scenario playbooks and tutorials for common governance use cases
+dependencies:
+  - 11-examples/quickstarts
+  - 05-applications/services-samples
+governance-policies:
+  - documentation-standards
+  - example-validation
+sbom-enabled: false
+security-level: low
+migration-source: new-module
+category: examples
+tags:
+  - playbooks
+  - tutorials
+  - scenarios
+  - documentation
+interfaces:
+  - type: documentation
+    format: markdown
+playbook-categories:
+  - model-deployment
+  - policy-enforcement
+  - compliance-reporting
+  - incident-response
+  - audit-preparation
+compliance:
+  - standard: documentation-quality
+    version: 1.0

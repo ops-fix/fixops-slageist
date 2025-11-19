@@ -1,0 +1,34 @@
+name: identity
+version: 1.0.0
+owner: platform-team
+language: mixed
+description: Core identity and authentication module for the AI governance platform
+dependencies: []
+governance-policies:
+  - naming-conventions
+  - security-baseline
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: core
+tags:
+  - identity
+  - authentication
+  - authorization
+  - core
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8080
+  - type: events
+    protocol: cloudevents
+    topics:
+      - identity.user.created
+      - identity.user.updated
+      - identity.auth.success
+      - identity.auth.failure
+compliance:
+  - standard: soc2
+    controls: [AC-1, AC-2, AC-3]
+  - standard: iso27001
+    controls: [A.9.1, A.9.2]

@@ -1,0 +1,69 @@
+{
+  "type": "doc-governance",
+  "doc_id": "observability-platform",
+  "title": "Observability Platform",
+  "responsibility": "Unified observability platform providing metrics monitoring, log aggregation, distributed tracing, and intelligent alerting for the entire system. Consolidates all monitoring and observability capabilities.",
+  "category": "observability",
+  "version": "2.0.0",
+  "relationships": {
+    "depends_on": [
+      "platform-governance/infrastructure",
+      "security/audit-logs"
+    ],
+    "conflicts_with": [],
+    "extends": [],
+    "supersedes": [
+      "monitoring/README.md",
+      "observability/README.md"
+    ]
+  },
+  "sbom": {
+    "authors": [
+      "observability-team",
+      "platform-team"
+    ],
+    "last_modified": "2025-01-01T00:00:00Z",
+    "source_file": "observability/README.md",
+    "template_source": "governance/modules/doc-governance/templates/module-readme.md.template",
+    "generated": true,
+    "checksum": "1309c1b87da4358a0a896edb106574ccdc50d0978c161a1cb9a54c3d2dd6b15c"
+  },
+  "validation": {
+    "max_length": 20000,
+    "required_sections": [
+      "概述",
+      "核心功能",
+      "指标监控",
+      "日志管理",
+      "分布式追踪",
+      "告警管理",
+      "使用指南",
+      "最佳实践"
+    ],
+    "forbidden_patterns": [
+      "TODO|FIXME|XXX"
+    ],
+    "link_validation": true
+  },
+  "metadata": {
+    "consolidates": [
+      "monitoring/README.md",
+      "observability/README.md"
+    ],
+    "merge_reason": "90% functional overlap - unified into single observability platform document",
+    "migration_path": "monitoring/README.md -> redirects to observability/README.md"
+  },
+  "tags": [
+    "observability",
+    "monitoring",
+    "metrics",
+    "logging",
+    "tracing",
+    "alerting"
+  ],
+  "status": "approved",
+  "module_overview": "The Observability Platform is the unified system for monitoring, logging, and tracing across the entire infrastructure.\nIt consolidates what were previously separate monitoring and observability systems into a single, comprehensive platform.\n",
+  "core_features": "## 1. Metrics Monitoring (Prometheus + Grafana)\n- Application performance metrics\n- Infrastructure resource monitoring\n- Business metrics tracking\n- Custom metric collection\n\n## 2. Log Aggregation (ELK Stack)\n- Centralized log collection\n- Structured logging\n- Real-time log search and analysis\n- Log retention policies\n\n## 3. Distributed Tracing (Jaeger)\n- Request flow tracking\n- Performance bottleneck identification\n- Service dependency mapping\n- Trace sampling and storage\n\n## 4. Intelligent Alerting\n- Multi-level alert rules\n- Alert routing and escalation\n- Intelligent noise reduction\n- Multi-channel notifications (Slack, Email, PagerDuty)\n",
+  "usage_guide": "### Metrics Collection\n```yaml\n# Add Prometheus scrape config\nscrape_configs:\n  - job_name: 'my-service'\n    static_configs:\n      - targets: ['localhost:9090']\n```\n\n### Log Shipping\n```yaml\n# Filebeat configuration\nfilebeat.inputs:\n  - type: log\n    enabled: true\n    paths:\n      - /var/log/app/*.log\n```\n\n### Distributed Tracing\n```javascript\n// Initialize Jaeger tracer\nconst tracer = initTracer('my-service');\nconst span = tracer.startSpan('operation');\n```\n",
+  "best_practices": "1. **Instrument Everything**: Add metrics and logs at every critical point\n2. **Use Structured Logging**: JSON format for better searchability\n3. **Define SLOs**: Service Level Objectives for alerting\n4. **Optimize Cardinality**: Avoid high-cardinality labels in metrics\n5. **Alert on Symptoms**: Not causes - let investigation find root cause\n"
+}

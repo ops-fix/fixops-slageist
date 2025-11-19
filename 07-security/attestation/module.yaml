@@ -1,0 +1,36 @@
+name: attestation
+version: 1.0.0
+owner: security-team
+language: go
+description: Artifact signing and attestation services for supply chain security
+dependencies:
+  - 07-security/sbom-tools
+governance-policies:
+  - signature-required
+  - provenance-tracking
+  - attestation-verification
+sbom-enabled: true
+security-level: critical
+migration-source: new-module
+category: security
+tags:
+  - signing
+  - attestation
+  - supply-chain
+  - verification
+interfaces:
+  - type: cli
+    tool: cosign
+  - type: api
+    protocol: rest
+    port: 8087
+attestation-types:
+  - slsa-provenance
+  - vulnerability-scan
+  - sbom
+  - custom
+compliance:
+  - standard: slsa
+    level: 3
+  - standard: in-toto
+    version: 1.0

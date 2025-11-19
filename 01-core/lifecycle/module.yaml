@@ -1,0 +1,40 @@
+name: lifecycle
+version: 1.0.0
+owner: platform-team
+language: mixed
+description: Lifecycle management for platform components, services, and governance policies
+dependencies:
+  - 01-core/eventing
+  - 01-core/identity
+governance-policies:
+  - lifecycle-state-validation
+  - deprecation-policy
+sbom-enabled: true
+security-level: high
+migration-source: new-module
+category: core
+tags:
+  - lifecycle
+  - state-management
+  - versioning
+  - core
+interfaces:
+  - type: api
+    protocol: rest
+    port: 8082
+  - type: events
+    protocol: cloudevents
+    topics:
+      - lifecycle.created
+      - lifecycle.updated
+      - lifecycle.deprecated
+      - lifecycle.deleted
+lifecycle-states:
+  - alpha
+  - beta
+  - stable
+  - deprecated
+  - retired
+compliance:
+  - standard: semantic-versioning
+    version: 2.0.0
