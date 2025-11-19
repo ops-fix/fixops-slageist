@@ -1,0 +1,157 @@
+# AI Architect Platform - 声明文件
+
+## 📄 版权声明
+
+**AI Architect Platform**
+Copyright © 2025 AI Architect Platform 贡献者
+
+根据 Apache License 2.0 授权。详见 [LICENSE](LICENSE) 文件。
+
+## 🌟 项目概述
+
+AI Architect Platform 是一个面向未来的智能超自动化治理平台，通过 AI 驱动的架构演化和自动化治理，实现系统的自我修复、自我演化、自我优化。
+
+## 📋 第三方组件声明
+
+### 开源软件组件
+
+本项目包含以下第三方开源软件组件：
+
+#### React 生态系统
+- **React** - MIT License
+- **React DOM** - MIT License  
+- **React Router** - MIT License
+- **TypeScript** - Apache 2.0 License
+
+#### UI 组件库
+- **Tailwind CSS** - MIT License
+- **Lucide React** - ISC License
+- **shadcn/ui** - MIT License
+
+#### 状态管理
+- **Zustand** - MIT License
+- **React Hook Form** - MIT License
+
+#### 工具和工具链
+- **Vite** - MIT License
+- **ESLint** - MIT License
+- **Prettier** - MIT License
+- **Jest** - MIT License
+
+#### AI 和机器学习
+- **TensorFlow.js** - Apache 2.0 License
+- **ONNX Runtime** - MIT License
+- **LangChain** - MIT License
+
+### 图标和图像
+- **Lucide Icons** - ISC License
+- **项目图标**: 专有设计，保留所有权利
+
+### 字体
+- **Inter Font** - SIL Open Font License
+- **JetBrains Mono** - Apache 2.0 License
+
+## 🔒 专利声明
+
+本项目可能包含受专利保护的发明。贡献者授予用户根据 Apache License 2.0 中规定的条款使用这些专利的许可。
+
+## 📊 商标声明
+
+"AI Architect Platform" 名称和相关标志是 AI Architect Platform 项目的商标。未经明确书面许可，不得使用这些商标。
+
+## 📈 数据声明
+
+### 训练数据
+本项目使用的 AI 模型可能基于以下数据进行训练：
+- 公开可用的代码库
+- 开源文档和教程
+- 经过授权的专有数据
+
+### 模型权重
+- 预训练模型权重根据其原始许可证分发
+- 微调模型权重根据 Apache 2.0 许可证分发
+
+## 🔧 构建工具链
+
+### 开发工具
+- **Node.js** - MIT License
+- **npm** - Artistic License 2.0
+- **Git** - GPLv2
+
+### 构建系统
+- **Vite** - MIT License
+- **Webpack** - MIT License
+- **Babel** - MIT License
+
+### 测试框架
+- **Jest** - MIT License
+- **Testing Library** - MIT License
+- **Cypress** - MIT License
+
+## 🌍 国际化组件
+
+### 语言包
+- **i18next** - MIT License
+- **react-i18next** - MIT License
+
+### 本地化工具
+- **FormatJS** - BSD-3-Clause License
+
+## 🛡️ 安全组件
+
+### 加密库
+- **crypto-js** - MIT License
+- **jsonwebtoken** - MIT License
+- **bcryptjs** - MIT License
+
+### 安全框架
+- **Helmet** - MIT License
+- **CORS** - MIT License
+
+## 📚 文档工具
+
+### 文档生成
+- **TypeDoc** - Apache 2.0 License
+- **MDX** - MIT License
+
+### 图表和可视化
+- **Recharts** - MIT License
+- **Mermaid** - MIT License
+
+## 🔄 持续集成
+
+### CI/CD 工具
+- **GitHub Actions** - MIT License
+- **Docker** - Apache 2.0 License
+- **Kubernetes** - Apache 2.0 License
+
+## 📋 许可证合规性
+
+### 许可证检查
+我们使用以下工具确保许可证合规性：
+- **license-checker** - BSD-3-Clause License
+- **FOSSA** - 专有许可证
+- **Snyk** - 专有许可证
+
+### 合规性状态
+所有第三方依赖项均已审查并确认符合项目许可证要求。详细的许可证信息可在 `licenses.json` 文件中找到。
+
+## 📞 联系信息
+
+如有关于本声明文件的任何问题，请联系：
+- **法律问题**: legal@ai-architect-platform.com
+- **许可证问题**: licensing@ai-architect-platform.com
+- **一般问题**: notice@ai-architect-platform.com
+
+## 🔄 更新历史
+
+- **2025-10-15**: 初始版本发布
+- **2025-10-18**: 添加第三方组件声明
+- **2025-10-20**: 更新许可证合规性信息
+
+## 🙏 致谢
+
+我们感谢所有开源项目的贡献者，他们的工作使这个项目成为可能。特别感谢 React 社区、TypeScript 团队和 AI/ML 开源生态系统。
+
+---
+*本文件最后更新于: 2025年10月*
