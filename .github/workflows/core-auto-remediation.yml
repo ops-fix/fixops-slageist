@@ -1,0 +1,80 @@
+name: 🤖 Core Auto-Remediation
+
+# Autonomous self-healing integrated into 01-core
+# Zero agent cost - fully automated
+
+on:
+  workflow_run:
+    workflows: ["ci-core-unified", "governance-unified", "security-unified"]
+    types: [completed]
+  schedule:
+    - cron: '0 */2 * * *'  # Every 2 hours
+  workflow_dispatch:
+    inputs:
+      automation-level:
+        description: 'Automation level (A/B/C)'
+        required: false
+        default: 'B'
+      dry-run:
+        description: 'Dry run mode'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+  checks: read
+
+jobs:
+  auto-remediation:
+    name: 🤖 Autonomous Remediation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      
+      - name: Configure Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+      
+      - name: Install Dependencies
+        run: |
+          cd 01-core/auto-remediation/auto-remediation-L1
+          npm install
+      
+      - name: Run Auto-Remediation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          AUTOMATION_LEVEL: ${{ github.event.inputs.automation-level || 'B' }}
+          AUTO_MERGE_ENABLED: 'true'
+          CONFIDENCE_THRESHOLD: '0.85'
+          DRY_RUN: ${{ github.event.inputs.dry-run || 'false' }}
+          AUTO_RUN_ON_STARTUP: 'true'
+        run: |
+          cd 01-core/auto-remediation/auto-remediation-L1
+          npm start
+      
+      - name: Summary
+        if: always()
+        run: |
+          echo "## 🤖 Auto-Remediation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Automation Level**: ${{ github.event.inputs.automation-level || 'B' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Dry Run**: ${{ github.event.inputs.dry-run || 'false' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Cost**: $0 (Agent-free) ✅" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Module**: core.auto-remediation@L1" >> $GITHUB_STEP_SUMMARY
+          echo "**Location**: 01-core/auto-remediation" >> $GITHUB_STEP_SUMMARY

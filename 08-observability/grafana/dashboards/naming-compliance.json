@@ -1,0 +1,116 @@
+{
+  "dashboard": {
+    "title": "Naming Convention Compliance",
+    "tags": ["governance", "naming", "sla"],
+    "timezone": "UTC",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Naming Compliance Rate (NCR)",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "naming_compliance_rate",
+            "legendFormat": "Compliance Rate"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"value": 0, "color": "red"},
+                {"value": 80, "color": "yellow"},
+                {"value": 95, "color": "green"}
+              ]
+            }
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Violation-Free Count (VFC)",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "naming_violation_free_count",
+            "legendFormat": "Compliant Resources"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Mean Fix Rate (MFR)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "naming_mean_fix_rate",
+            "legendFormat": "Fixes per Hour"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0}
+      },
+      {
+        "id": 4,
+        "title": "Auto-Remediation Success (ARS)",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "naming_auto_remediation_success",
+            "legendFormat": "Success Rate"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"value": 0, "color": "red"},
+                {"value": 90, "color": "yellow"},
+                {"value": 95, "color": "green"}
+              ]
+            }
+          }
+        },
+        "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0}
+      },
+      {
+        "id": 5,
+        "title": "Violations Over Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "naming_total_resources - naming_violation_free_count",
+            "legendFormat": "Non-Compliant Resources"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "id": 6,
+        "title": "Compliance Rate Trend",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "naming_compliance_rate",
+            "legendFormat": "Compliance Rate (%)"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+      }
+    ],
+    "refresh": "30s",
+    "time": {
+      "from": "now-6h",
+      "to": "now"
+    }
+  }
+}

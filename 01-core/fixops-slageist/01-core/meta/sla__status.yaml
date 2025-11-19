@@ -1,0 +1,7 @@
+last_updated: "2025-11-09T02:46:03Z"
+next_check: "2025-11-09T02:51:03Z"
+status: "degraded"
+availability:
+  current_pct: 99.98
+  target_pct: 99.99
+  status: "degraded"

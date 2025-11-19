@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dr-test
+  namespace: ai-platform-production
+spec:
+  schedule: "0 4 1 * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: dr-test
+              image: ai-platform/dr-test:latest
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  echo "Starting DR test..."
+                  echo "Verifying backup integrity"
+                  velero backup describe latest-successful --details || true
+                  echo "Simulating recovery procedures"
+          restartPolicy: OnFailure

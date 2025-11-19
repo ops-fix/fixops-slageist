@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "intent-engine"
+  owner: "intelligence-team@ops-core.io"
+  description: "Intent Engine - Natural language intent recognition and routing system"
+  tags: ["domain:core", "tiered:L1-L5", "component:intent", "intelligence:nlp"]
+spec:
+  moduleIdBase: "core.intent-engine"
+  tiers:
+    - name: L1
+      moduleId: "core.intent-engine@L1"
+      path: "intent-engine-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "intent-validate"]
+      description: "Basic intent recognition with keyword matching"
+      
+    - name: L2
+      moduleId: "core.intent-engine@L2"
+      path: "intent-engine-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "intent-validate", "nlp-tests"]
+      description: "Kubernetes-native with basic NLP capabilities"
+      
+    - name: L3
+      moduleId: "core.intent-engine@L3"
+      path: "intent-engine-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "intent-validate", "nlp-tests", "enterprise-compliance"]
+      description: "Enterprise intent recognition with advanced NLP"
+      
+    - name: L4
+      moduleId: "core.intent-engine@L4"
+      path: "intent-engine-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "intent-validate", "nlp-tests", "enterprise-compliance", "multilingual", "accuracy-verify"]
+      description: "Multi-cloud with multilingual support and high accuracy"
+      
+    - name: L5
+      moduleId: "core.intent-engine@L5"
+      path: "intent-engine-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "intent-validate", "nlp-tests", "enterprise-compliance", "multilingual", "accuracy-verify", "adaptive-learning"]
+      description: "Autonomous intent learning with context adaptation"
+
+intent_capabilities:
+  recognition_modes:
+    - keyword_matching
+    - pattern_recognition
+    - semantic_analysis
+    - context_awareness
+    - entity_extraction
+  
+  intent_categories:
+    - deployment_operations
+    - health_monitoring
+    - security_actions
+    - configuration_changes
+    - investigation_queries
+    - maintenance_tasks
+  
+  routing_strategies:
+    - direct_mapping
+    - confidence_based
+    - context_augmented
+    - multi_intent
+    - ambiguity_resolution
+
+module_mapping:
+  brain_intents:
+    - strategic_decision
+    - complex_analysis
+    - learning_request
+    - pattern_investigation
+  
+  nerve_intents:
+    - immediate_action
+    - alert_handling
+    - reflex_trigger
+    - event_response
+  
+  muscle_intents:
+    - execute_task
+    - deployment_action
+    - resource_operation
+    - script_execution
+  
+  memory_intents:
+    - recall_history
+    - pattern_lookup
+    - evidence_query
+    - insight_request
+
+integration:
+  dependencies:
+    - core.eventing
+    - core.brain
+    - core.nerve
+    - core.muscle
+    - core.memory
+    
+  provides:
+    - intent_api
+    - nlp_parser
+    - routing_engine
+    - context_manager
+    - confidence_scorer
