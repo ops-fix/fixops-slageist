@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "contracts"
+  owner: "team@example.com"
+  description: "API contracts and schema definitions"
+  tags: ["domain:core", "tiered:L1-L5"]
+spec:
+  moduleIdBase: "core.contracts"
+  tiers:
+    - name: L1
+      moduleId: "core.contracts@L1"
+      path: "contracts-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "contracts-validate"]
+    - name: L2
+      moduleId: "core.contracts@L2"
+      path: "contracts-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests"]
+    - name: L3
+      moduleId: "core.contracts@L3"
+      path: "contracts-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "policy-scan"]
+    - name: L4
+      moduleId: "core.contracts@L4"
+      path: "contracts-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos"]
+    - name: L5
+      moduleId: "core.contracts@L5"
+      path: "contracts-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos", "provenance-verify", "dr-strategy"]

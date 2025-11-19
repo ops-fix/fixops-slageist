@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: tracing
+  tier: L1
+  description: Basic tracing with simple span collection
+  owner: observability-team@ops-core.io
+  tags:
+    - domain:observability
+    - component:tracing
+    - tier:L1
+spec:
+  moduleId: observability.tracing@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - distributed_tracing
+        - span_collection
+        - trace_analysis
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3083
+    healthCheck: /health
+    readinessCheck: /ready

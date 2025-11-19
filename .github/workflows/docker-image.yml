@@ -1,0 +1,457 @@
+name: 🐳 Docker Image CI - Enterprise Build & Security
+
+# Enterprise-grade Docker image build, security scan, and publish pipeline
+# Design: L4-multicloud maturity with comprehensive security and supply chain controls
+# Aligned with AI Architect Platform standards
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'copilot/**']
+    paths:
+      - 'Dockerfile'
+      - 'docker-compose*.yml'
+      - '.dockerignore'
+      - 'package*.json'
+      - 'src/**'
+      - '.github/workflows/docker-image.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'Dockerfile'
+      - 'docker-compose*.yml'
+      - '.dockerignore'
+      - 'package*.json'
+  schedule:
+    # Weekly security scan every Sunday at 3 AM UTC
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Force publish images to registry'
+        required: false
+        default: false
+        type: boolean
+      platforms:
+        description: 'Target platforms (comma-separated)'
+        required: false
+        default: 'linux/amd64,linux/arm64'
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  PLATFORMS: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+
+jobs:
+  # ============================================================================
+  # Stage 1: Pre-flight Checks
+  # ============================================================================
+  preflight:
+    name: 🔍 Pre-flight Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should-build: ${{ steps.decision.outputs.build }}
+      should-publish: ${{ steps.decision.outputs.publish }}
+      version: ${{ steps.version.outputs.version }}
+      short-sha: ${{ steps.version.outputs.short-sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+
+      - name: Detect changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DOCKER_CHANGES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -E '(Dockerfile|docker-compose.*\.yml|\.dockerignore)' || echo "")
+          else
+            DOCKER_CHANGES="true"
+          fi
+          echo "docker-changes=${DOCKER_CHANGES}" >> $GITHUB_OUTPUT
+          echo "📝 Docker-related changes detected: ${DOCKER_CHANGES:-none}"
+
+      - name: Build decision
+        id: decision
+        run: |
+          # Always build on push to main/develop or when Docker files change
+          if [ "${{ github.event_name }}" = "schedule" ] || \
+             [ "${{ github.ref }}" = "refs/heads/main" ] || \
+             [ "${{ github.ref }}" = "refs/heads/develop" ] || \
+             [ -n "${{ steps.changes.outputs.docker-changes }}" ]; then
+            echo "build=true" >> $GITHUB_OUTPUT
+          else
+            echo "build=false" >> $GITHUB_OUTPUT
+          fi
+          
+          # Only publish on main branch or manual trigger
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || \
+             [ "${{ github.event.inputs.publish }}" = "true" ]; then
+            echo "publish=true" >> $GITHUB_OUTPUT
+          else
+            echo "publish=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Generate version metadata
+        id: version
+        run: |
+          # Extract version from package.json
+          VERSION=$(grep '"version"' package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/')
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "short-sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          
+          echo "📦 Version: ${VERSION}"
+          echo "🔖 Short SHA: ${SHORT_SHA}"
+
+  # ============================================================================
+  # Stage 2: Dockerfile Linting
+  # ============================================================================
+  dockerfile-lint:
+    name: 🔍 Dockerfile Linting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: preflight
+    if: needs.preflight.outputs.should-build == 'true'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Run hadolint
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+          format: sarif
+          output-file: hadolint-results.sarif
+
+      - name: Upload hadolint results
+        uses: github/codeql-action/upload-sarif@48ab28a6f5dbc2a99bf1e0131198dd8f1df78169 # v3.28.1
+        if: always()
+        with:
+          sarif_file: hadolint-results.sarif
+          category: dockerfile-lint
+
+  # ============================================================================
+  # Stage 3: Multi-platform Build & Test
+  # ============================================================================
+  build:
+    name: 🏗️ Build Docker Image (${{ matrix.stage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [preflight, dockerfile-lint]
+    if: needs.preflight.outputs.should-build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [production, development]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6110dd122ab05a3 # v3.3.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8026d2bc3645ea78b0d2544766a1225eb5691f89 # v3.8.0
+        with:
+          driver-opts: |
+            network=host
+            image=moby/buildkit:latest
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@70b2cdc6480c1a8b86edf1777157f8f437de2166 # v5.6.1
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}},value=${{ needs.preflight.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.preflight.outputs.version }}
+            type=sha,prefix={{branch}}-,suffix=-${{ matrix.stage }}
+            type=raw,value=${{ matrix.stage }}-latest,enable={{is_default_branch}}
+          labels: |
+            org.opencontainers.image.title=AI Architect Platform
+            org.opencontainers.image.description=智能超自動化治理平台
+            org.opencontainers.image.vendor=Platform Engineering Team
+            org.opencontainers.image.stage=${{ matrix.stage }}
+            org.opencontainers.image.version=${{ needs.preflight.outputs.version }}
+
+      - name: Login to GitHub Container Registry
+        if: needs.preflight.outputs.should-publish == 'true'
+        uses: docker/login-action@74a5d142397b4f367a81961aedf081c92c470a9b # v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Docker image
+        uses: docker/build-push-action@471d1043f433eddc4283a4c25da6b97d2e0e3ecd # v6.11.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          target: ${{ matrix.stage }}
+          push: false
+          load: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-test
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.preflight.outputs.short-sha }}-${{ matrix.stage }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.stage }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.stage }}
+          build-args: |
+            VERSION=${{ needs.preflight.outputs.version }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+
+      - name: Test image health
+        run: |
+          echo "🧪 Testing Docker image health..."
+          
+          # Start container
+          docker run -d --name test-container \
+            -e NODE_ENV=production \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-test
+          
+          # Wait for container to be ready
+          sleep 10
+          
+          # Check if container is running
+          if [ "$(docker ps -q -f name=test-container)" ]; then
+            echo "✅ Container is running"
+            docker logs test-container
+          else
+            echo "❌ Container failed to start"
+            docker logs test-container
+            exit 1
+          fi
+          
+          # Cleanup
+          docker stop test-container || true
+          docker rm test-container || true
+
+      - name: Inspect image
+        run: |
+          echo "🔍 Inspecting Docker image..."
+          docker images | grep "${{ env.IMAGE_NAME }}" || true
+          docker inspect ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-test
+
+  # ============================================================================
+  # Stage 4: Security Scanning
+  # ============================================================================
+  security-scan:
+    name: 🔒 Security Scan (${{ matrix.stage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [preflight, build]
+    if: needs.preflight.outputs.should-build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [production, development]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8026d2bc3645ea78b0d2544766a1225eb5691f89 # v3.8.0
+
+      - name: Build image for scanning
+        uses: docker/build-push-action@471d1043f433eddc4283a4c25da6b97d2e0e3ecd # v6.11.0
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ${{ matrix.stage }}
+          push: false
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-scan
+          cache-from: type=gha,scope=${{ matrix.stage }}
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@a20de5420d57c4102486cdd9578b45609c99d7eb # v0.26.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-scan
+          format: 'sarif'
+          output: 'trivy-results-${{ matrix.stage }}.sarif'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+          exit-code: '0'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@48ab28a6f5dbc2a99bf1e0131198dd8f1df78169 # v3.28.1
+        if: always()
+        with:
+          sarif_file: 'trivy-results-${{ matrix.stage }}.sarif'
+          category: 'container-${{ matrix.stage }}'
+
+      - name: Generate vulnerability report
+        if: always()
+        run: |
+          echo "## 🔒 Security Scan Report - ${{ matrix.stage }}" > security-report-${{ matrix.stage }}.md
+          echo "" >> security-report-${{ matrix.stage }}.md
+          
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:latest image \
+            --format table \
+            --severity CRITICAL,HIGH \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-scan \
+            >> security-report-${{ matrix.stage }}.md || true
+
+      - name: Upload security report
+        uses: actions/upload-artifact@ea054f6ae7f16e6ec76620f9dd46d88633cfc83e # v4.5.0
+        if: always()
+        with:
+          name: security-report-${{ matrix.stage }}
+          path: security-report-${{ matrix.stage }}.md
+          retention-days: 30
+
+  # ============================================================================
+  # Stage 5: SBOM Generation & Attestation
+  # ============================================================================
+  sbom-generate:
+    name: 📋 SBOM Generation (${{ matrix.stage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [preflight, build]
+    if: needs.preflight.outputs.should-build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [production, development]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8026d2bc3645ea78b0d2544766a1225eb5691f89 # v3.8.0
+
+      - name: Build image for SBOM
+        uses: docker/build-push-action@471d1043f433eddc4283a4c25da6b97d2e0e3ecd # v6.11.0
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ${{ matrix.stage }}
+          push: false
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-sbom
+          cache-from: type=gha,scope=${{ matrix.stage }}
+
+      - name: Generate SBOM with Syft
+        uses: anchore/sbom-action@312e5b9c2d8a82c605c5f6e5e0de8b8b0d92f2e3 # v0.18.2
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-sbom
+          format: 'cyclonedx-json'
+          output-file: 'sbom-${{ matrix.stage }}.json'
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea054f6ae7f16e6ec76620f9dd46d88633cfc83e # v4.5.0
+        with:
+          name: sbom-${{ matrix.stage }}
+          path: sbom-${{ matrix.stage }}.json
+          retention-days: 90
+
+  # ============================================================================
+  # Stage 6: Publish to Registry
+  # ============================================================================
+  publish:
+    name: 📦 Publish Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [preflight, build, security-scan, sbom-generate]
+    if: needs.preflight.outputs.should-publish == 'true'
+    strategy:
+      matrix:
+        stage: [production, development]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6110dd122ab05a3 # v3.3.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8026d2bc3645ea78b0d2544766a1225eb5691f89 # v3.8.0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@74a5d142397b4f367a81961aedf081c92c470a9b # v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@70b2cdc6480c1a8b86edf1777157f8f437de2166 # v5.6.1
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch,suffix=-${{ matrix.stage }}
+            type=semver,pattern={{version}},value=${{ needs.preflight.outputs.version }},suffix=-${{ matrix.stage }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.preflight.outputs.version }},suffix=-${{ matrix.stage }}
+            type=sha,prefix={{branch}}-,suffix=-${{ matrix.stage }}
+            type=raw,value=${{ matrix.stage }}-latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ matrix.stage == 'production' && github.ref == 'refs/heads/main' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@471d1043f433eddc4283a4c25da6b97d2e0e3ecd # v6.11.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          target: ${{ matrix.stage }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.stage }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.stage }}
+          build-args: |
+            VERSION=${{ needs.preflight.outputs.version }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+
+      - name: Generate image summary
+        run: |
+          echo "## 🐳 Published Docker Images - ${{ matrix.stage }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Tags" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Pull Command" >> $GITHUB_STEP_SUMMARY
+          echo '```bash' >> $GITHUB_STEP_SUMMARY
+          echo "docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.stage }}-latest" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # Stage 7: Cleanup
+  # ============================================================================
+  cleanup:
+    name: 🧹 Cleanup Old Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [publish]
+    if: always() && needs.preflight.outputs.should-publish == 'true'
+    steps:
+      - name: Delete old container images
+        uses: actions/delete-package-versions@8d96d29b55a29e0ef08a2ed0c4e5bd2f5ef30990 # v5.0.1
+        continue-on-error: true
+        with:
+          package-name: ${{ env.IMAGE_NAME }}
+          package-type: 'container'
+          min-versions-to-keep: 10
+          delete-only-untagged-versions: 'true'
