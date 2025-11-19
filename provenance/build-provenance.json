@@ -1,0 +1,45 @@
+{
+  "_type": "https://in-toto.io/Statement/v0.1",
+  "predicateType": "https://slsa.dev/provenance/v0.2",
+  "subject": [
+    {
+      "name": "ai-architect-platform",
+      "digest": {
+        "sha256": "placeholder"
+      }
+    }
+  ],
+  "predicate": {
+    "builder": {
+      "id": "https://github.com/actions/runner"
+    },
+    "buildType": "https://github.com/Attestations/GitHubActionsWorkflow@v1",
+    "invocation": {
+      "configSource": {
+        "uri": "https://github.com/root-gov-dev/ops-core-root-system",
+        "digest": {
+          "sha1": "acca6e99cfde6fdfb32a6850d415b4296dbc3841"
+        },
+        "entryPoint": ".github/workflows/supply-chain-security.yml"
+      }
+    },
+    "metadata": {
+      "buildStartedOn": "2025-11-17T22:20:18.373Z",
+      "buildFinishedOn": "2025-11-17T22:20:18.373Z",
+      "completeness": {
+        "parameters": true,
+        "environment": false,
+        "materials": true
+      },
+      "reproducible": false
+    },
+    "materials": [
+      {
+        "uri": "git+https://github.com/root-gov-dev/ops-core-root-system",
+        "digest": {
+          "sha1": "acca6e99cfde6fdfb32a6850d415b4296dbc3841"
+        }
+      }
+    ]
+  }
+}

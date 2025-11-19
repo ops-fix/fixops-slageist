@@ -1,0 +1,499 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: governance-embryo-alerts
+  namespace: governance-embryo
+  labels:
+    prometheus: kube-prometheus
+    role: alert-rules
+    governance.platform/level: 'L1'
+spec:
+  groups:
+    # ============================================
+    # 胚胎细胞健康告警组
+    # ============================================
+    - name: governance-embryo-cell-health
+      interval: 30s
+      rules:
+        - alert: EmbryoCellUnhealthy
+          expr: |
+            governance_cell_health_status{status="unhealthy"} > 0
+          for: 2m
+          labels:
+            severity: warning
+            component: embryo-cell
+            level: L1
+          annotations:
+            summary: '治理胚胎细胞不健康'
+            description: '细胞 {{ $labels.cell_id }} 健康状态异常 (命名空间: {{ $labels.namespace }})'
+            remediation: '检查 pod 日志和事件，确认细胞运行状态'
+            dashboard: 'http://grafana/d/embryo-health'
+
+        - alert: EmbryoCellCritical
+          expr: |
+            governance_cell_health_status{status="critical"} > 0
+          for: 1m
+          labels:
+            severity: critical
+            component: embryo-cell
+            level: L1
+          annotations:
+            summary: '治理胚胎细胞严重异常'
+            description: '细胞 {{ $labels.cell_id }} 处于严重异常状态'
+            remediation: '立即检查 pod 状态并考虑重启'
+            pagerduty: 'true'
+
+        - alert: EmbryoPodNotReady
+          expr: |
+            kube_pod_status_ready{namespace="governance-embryo", condition="false"} > 0
+          for: 5m
+          labels:
+            severity: warning
+            component: pod
+            level: L1
+          annotations:
+            summary: '胚胎 Pod 未就绪'
+            description: 'Pod {{ $labels.pod }} 在 {{ $labels.namespace }} 中超过 5 分钟未就绪'
+            remediation: '检查 pod 日志和健康检查配置'
+
+    # ============================================
+    # DNA 完整性告警组
+    # ============================================
+    - name: governance-dna-integrity
+      interval: 1m
+      rules:
+        - alert: DNAIntegrityLow
+          expr: |
+            governance_dna_integrity_score < 0.9
+          for: 5m
+          labels:
+            severity: critical
+            component: dna-repository
+            level: L1
+          annotations:
+            summary: 'DNA 完整性过低'
+            description: '当前 DNA 完整性分数：{{ $value | humanizePercentage }}'
+            remediation: '检查 DNA ConfigMap，恢复缺失或损坏的基因'
+
+        - alert: DNAGeneMissing
+          expr: |
+            governance_dna_gene_present{gene=~"canonical-transformation|schema-validation|policy-execution|gate-topology|supply-chain-integrity"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            component: dna-repository
+            level: L1
+          annotations:
+            summary: '关键 DNA 基因缺失'
+            description: '基因 {{ $labels.gene }} 缺失，可能影响治理功能'
+            remediation: '从备份恢复 DNA 基因库'
+
+        - alert: DNAMutationRateHigh
+          expr: |
+            rate(governance_dna_mutation_total[5m]) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+            component: dna-repository
+            level: L1
+          annotations:
+            summary: 'DNA 突变率异常'
+            description: 'DNA 突变率：{{ $value | humanize }} mutations/sec'
+            remediation: '检查是否有异常的配置变更'
+
+    # ============================================
+    # Gate 执行性能告警组
+    # ============================================
+    - name: governance-gate-performance
+      interval: 30s
+      rules:
+        - alert: GateExecutionSlowP99
+          expr: |
+            histogram_quantile(0.99,
+              rate(governance_gate_execution_duration_seconds_bucket[5m])
+            ) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+            component: gate-execution-engine
+            level: L1
+          annotations:
+            summary: 'Gate 执行延迟过高'
+            description: 'Gate {{ $labels.gate_name }} P99 延迟：{{ $value | humanizeDuration }} (目标: < 100ms)'
+            remediation: '检查 Gate 验证器性能，考虑启用并行执行'
+
+        - alert: GateExecutionSlowP95
+          expr: |
+            histogram_quantile(0.95,
+              rate(governance_gate_execution_duration_seconds_bucket[5m])
+            ) > 0.2
+          for: 5m
+          labels:
+            severity: critical
+            component: gate-execution-engine
+            level: L1
+          annotations:
+            summary: 'Gate 执行延迟严重过高'
+            description: 'Gate {{ $labels.gate_name }} P95 延迟：{{ $value | humanizeDuration }}'
+            remediation: '立即检查 Gate 执行引擎，可能需要扩容'
+
+        - alert: GateFailureRateHigh
+          expr: |
+            (
+              rate(governance_gate_execution_total{status="failed"}[5m]) /
+              rate(governance_gate_execution_total[5m])
+            ) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+            component: gate-execution-engine
+            level: L1
+          annotations:
+            summary: 'Gate 失败率过高'
+            description: 'Gate {{ $labels.gate_name }} 失败率：{{ $value | humanizePercentage }}'
+            remediation: '检查 Gate 验证器配置和目标资源状态'
+
+        - alert: GateTimeoutIncreased
+          expr: |
+            rate(governance_gate_execution_timeout_total[5m]) > 0.01
+          for: 5m
+          labels:
+            severity: warning
+            component: gate-execution-engine
+            level: L1
+          annotations:
+            summary: 'Gate 执行超时增加'
+            description: 'Gate {{ $labels.gate_name }} 超时率：{{ $value | humanize }}'
+            remediation: '增加 Gate 超时时间或优化验证器性能'
+
+    # ============================================
+    # 资源使用告警组
+    # ============================================
+    - name: governance-resource-usage
+      interval: 1m
+      rules:
+        - alert: HighCPUUsage
+          expr: |
+            (
+              rate(container_cpu_usage_seconds_total{namespace="governance-embryo"}[5m]) /
+              on(pod, namespace) kube_pod_container_resource_limits{resource="cpu", unit="core"}
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+            component: resource
+            level: L1
+          annotations:
+            summary: '容器 CPU 使用率过高'
+            description: 'Pod {{ $labels.pod }} / Container {{ $labels.container }} CPU 使用率：{{ $value | humanize }}%'
+            remediation: '考虑增加副本数或提高 CPU 限制'
+
+        - alert: HighMemoryUsage
+          expr: |
+            (
+              container_memory_working_set_bytes{namespace="governance-embryo"} /
+              on(pod, namespace) kube_pod_container_resource_limits{resource="memory", unit="byte"}
+            ) * 100 > 90
+          for: 5m
+          labels:
+            severity: warning
+            component: resource
+            level: L1
+          annotations:
+            summary: '容器内存使用率过高'
+            description: 'Pod {{ $labels.pod }} / Container {{ $labels.container }} 内存使用率：{{ $value | humanize }}%'
+            remediation: '考虑增加副本数或提高内存限制'
+
+        - alert: MemoryOOMKilled
+          expr: |
+            increase(kube_pod_container_status_terminated_reason{
+              namespace="governance-embryo",
+              reason="OOMKilled"
+            }[5m]) > 0
+          labels:
+            severity: critical
+            component: resource
+            level: L1
+          annotations:
+            summary: '容器因内存不足被终止'
+            description: 'Pod {{ $labels.pod }} / Container {{ $labels.container }} 因 OOM 被 killed'
+            remediation: '增加内存限制或优化内存使用'
+
+        - alert: PersistentVolumeAlmostFull
+          expr: |
+            (
+              kubelet_volume_stats_used_bytes{namespace="governance-embryo"} /
+              kubelet_volume_stats_capacity_bytes
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+            component: storage
+            level: L1
+          annotations:
+            summary: '持久卷空间不足'
+            description: 'PVC {{ $labels.persistentvolumeclaim }} 使用率：{{ $value | humanize }}%'
+            remediation: '扩展 PV 或清理旧数据'
+
+    # ============================================
+    # 策略执行告警组
+    # ============================================
+    - name: governance-policy-execution
+      interval: 30s
+      rules:
+        - alert: PolicyEnforcementFailureRate
+          expr: |
+            (
+              rate(governance_policy_enforcement_total{status="failed"}[5m]) /
+              rate(governance_policy_enforcement_total[5m])
+            ) > 0.02
+          for: 10m
+          labels:
+            severity: warning
+            component: policy-enforcer
+            level: L1
+          annotations:
+            summary: '策略执行失败率过高'
+            description: '策略 {{ $labels.policy_name }} 失败率：{{ $value | humanizePercentage }}'
+            remediation: '检查策略配置和目标资源兼容性'
+
+        - alert: PolicyEvaluationSlow
+          expr: |
+            histogram_quantile(0.99,
+              rate(governance_policy_evaluation_duration_seconds_bucket[5m])
+            ) > 1.0
+          for: 10m
+          labels:
+            severity: warning
+            component: policy-enforcer
+            level: L1
+          annotations:
+            summary: '策略评估耗时过长'
+            description: '策略 {{ $labels.policy_name }} P99 评估时间：{{ $value | humanizeDuration }}'
+            remediation: '优化策略复杂度或增加 policy-enforcer 副本数'
+
+    # ============================================
+    # 供应链完整性告警组
+    # ============================================
+    - name: governance-supply-chain
+      interval: 1m
+      rules:
+        - alert: SBOMVerificationFailed
+          expr: |
+            rate(governance_sbom_verification_total{status="failed"}[5m]) > 0.01
+          for: 5m
+          labels:
+            severity: critical
+            component: provenance-manager
+            level: L1
+          annotations:
+            summary: 'SBOM 验证失败'
+            description: '镜像 {{ $labels.image }} 的 SBOM 验证失败'
+            remediation: '检查镜像来源和 SBOM 完整性'
+
+        - alert: SignatureVerificationFailed
+          expr: |
+            rate(governance_signature_verification_total{status="failed"}[5m]) > 0.01
+          for: 5m
+          labels:
+            severity: critical
+            component: provenance-manager
+            level: L1
+          annotations:
+            summary: '签名验证失败'
+            description: '镜像 {{ $labels.image }} 的签名验证失败'
+            remediation: '检查 Cosign 公钥配置和镜像签名'
+
+        - alert: ProvenanceAttestationMissing
+          expr: |
+            governance_provenance_attestation_present == 0
+          for: 5m
+          labels:
+            severity: warning
+            component: provenance-manager
+            level: L1
+          annotations:
+            summary: '来源证明缺失'
+            description: '镜像 {{ $labels.image }} 缺少 in-toto 证明'
+            remediation: '确保 CI/CD 流程生成 in-toto 证明'
+
+    # ============================================
+    # API 性能告警组
+    # ============================================
+    - name: governance-api-performance
+      interval: 30s
+      rules:
+        - alert: APIHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              rate(governance_api_request_duration_seconds_bucket[5m])
+            ) > 0.2
+          for: 10m
+          labels:
+            severity: warning
+            component: api
+            level: L1
+          annotations:
+            summary: 'API 响应延迟过高'
+            description: 'API {{ $labels.endpoint }} P95 延迟：{{ $value | humanizeDuration }}'
+            remediation: '检查 API 性能瓶颈，考虑启用缓存'
+
+        - alert: APIErrorRateHigh
+          expr: |
+            (
+              rate(governance_api_requests_total{status=~"5.."}[5m]) /
+              rate(governance_api_requests_total[5m])
+            ) > 0.01
+          for: 5m
+          labels:
+            severity: warning
+            component: api
+            level: L1
+          annotations:
+            summary: 'API 错误率过高'
+            description: 'API {{ $labels.endpoint }} 错误率：{{ $value | humanizePercentage }}'
+            remediation: '检查 API 日志，分析错误原因'
+
+        - alert: APIRequestRateLimited
+          expr: |
+            rate(governance_api_requests_total{status="429"}[5m]) > 1
+          for: 5m
+          labels:
+            severity: info
+            component: api
+            level: L1
+          annotations:
+            summary: 'API 请求被限流'
+            description: 'API {{ $labels.endpoint }} 限流频率：{{ $value | humanize }} req/s'
+            remediation: '检查客户端请求频率，考虑增加速率限制'
+
+    # ============================================
+    # 可用性告警组
+    # ============================================
+    - name: governance-availability
+      interval: 30s
+      rules:
+        - alert: ComponentDown
+          expr: |
+            up{job=~"governance-.*", namespace="governance-embryo"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            component: availability
+            level: L1
+          annotations:
+            summary: '治理组件不可用'
+            description: '组件 {{ $labels.job }} 在 {{ $labels.namespace }} 中不可用'
+            remediation: '检查 pod 状态和日志，考虑重启'
+            pagerduty: 'true'
+
+        - alert: HighRestartRate
+          expr: |
+            rate(kube_pod_container_status_restarts_total{namespace="governance-embryo"}[15m]) > 0.01
+          for: 5m
+          labels:
+            severity: warning
+            component: stability
+            level: L1
+          annotations:
+            summary: '容器重启率过高'
+            description: 'Pod {{ $labels.pod }} / Container {{ $labels.container }} 重启率：{{ $value | humanize }}'
+            remediation: '检查崩溃日志，分析重启原因'
+
+    # ============================================
+    # Level 2 升级就绪性检查
+    # ============================================
+    - name: governance-l2-readiness
+      interval: 5m
+      rules:
+        - alert: NotReadyForL2Upgrade
+          expr: |
+            (
+              governance_system_health_score < 0.95
+              or
+              governance_system_uptime_hours < 72
+              or
+              rate(governance_events_processed_total[1h]) < 100
+              or
+              histogram_quantile(0.99, rate(governance_gate_execution_duration_seconds_bucket[1h])) > 0.1
+            )
+          for: 1h
+          labels:
+            severity: info
+            component: upgrade-readiness
+            level: L1
+          annotations:
+            summary: '尚未满足 Level 2 升级条件'
+            description: |
+              当前系统状态:
+              - 健康分数: {{ governance_system_health_score }}
+              - 运行时间: {{ governance_system_uptime_hours }}h
+              - 事件处理率: {{ rate(governance_events_processed_total[1h]) }} events/sec
+              - Gate P99 延迟: {{ histogram_quantile(0.99, rate(governance_gate_execution_duration_seconds_bucket[1h])) }}s
+            remediation: '继续运行并监控系统，直到满足所有升级条件'
+
+---
+# Alertmanager 配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: governance-embryo
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+      slack_api_url: '<slack-webhook-url>'
+
+    route:
+      group_by: ['alertname', 'cluster', 'service']
+      group_wait: 10s
+      group_interval: 10s
+      repeat_interval: 12h
+      receiver: 'default'
+      routes:
+        - match:
+            severity: critical
+          receiver: 'pagerduty-critical'
+          continue: true
+
+        - match:
+            severity: warning
+          receiver: 'slack-warnings'
+
+        - match:
+            severity: info
+          receiver: 'slack-info'
+
+    receivers:
+      - name: 'default'
+        slack_configs:
+          - channel: '#governance-alerts'
+            title: '{{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+
+      - name: 'pagerduty-critical'
+        pagerduty_configs:
+          - service_key: '<pagerduty-service-key>'
+            description: '{{ .GroupLabels.alertname }}: {{ .CommonAnnotations.summary }}'
+
+      - name: 'slack-warnings'
+        slack_configs:
+          - channel: '#governance-warnings'
+            title: '⚠️ {{ .GroupLabels.alertname }}'
+            text: '{{ .CommonAnnotations.description }}'
+            color: 'warning'
+
+      - name: 'slack-info'
+        slack_configs:
+          - channel: '#governance-info'
+            title: 'ℹ️ {{ .GroupLabels.alertname }}'
+            text: '{{ .CommonAnnotations.description }}'
+            color: 'good'
+
+    inhibit_rules:
+      - source_match:
+          severity: 'critical'
+        target_match:
+          severity: 'warning'
+        equal: ['alertname', 'cluster', 'service']
