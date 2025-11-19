@@ -1,0 +1,167 @@
+---
+# CI/CD Automation Policies for L5 Advanced Baseline
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-cicd-automation-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "CI/CD automation configuration for L5 advanced baseline"
+    gitops.sync-wave: "-5"
+data:
+  # CI/CD Pipeline Configuration
+  pipeline-automation: "enabled"
+  continuous-integration: "enabled"
+  continuous-deployment: "enabled"
+  continuous-verification: "enabled"
+  
+  # Build & Test Automation
+  automated-builds: "enabled"
+  automated-testing: "enabled"
+  test-coverage-threshold: "80"
+  quality-gate-enforcement: "strict"
+  
+  # Deployment Strategies
+  deployment-strategy: "progressive"
+  canary-enabled: "true"
+  canary-percentage: "10"
+  blue-green-enabled: "true"
+  rollback-automation: "enabled"
+  
+  # Security Scanning
+  security-scanning: "comprehensive"
+  sast-enabled: "true"
+  dast-enabled: "true"
+  sca-enabled: "true"
+  container-scanning: "enabled"
+  image-signing-required: "true"
+  
+  # Compliance & Governance
+  policy-enforcement: "strict"
+  compliance-validation: "required"
+  governance-checks: "enabled"
+  audit-trail-required: "true"
+  
+  # Observability & Monitoring
+  metrics-collection: "enabled"
+  logging-enabled: "comprehensive"
+  tracing-enabled: "true"
+  alerting-enabled: "true"
+  
+  # Automation Triggers
+  auto-merge-enabled: "false"
+  auto-deploy-on-success: "false"
+  auto-rollback-on-failure: "true"
+  auto-scale-enabled: "true"
+  
+  # Integration Points
+  github-actions-integration: "enabled"
+  argocd-integration: "enabled"
+  prometheus-integration: "enabled"
+  slack-notifications: "enabled"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-cicd-quality-gates
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "Quality gates for CI/CD pipeline"
+data:
+  # Code Quality Gates
+  code-coverage-min: "80"
+  code-complexity-max: "10"
+  code-duplication-max: "3"
+  
+  # Security Gates
+  critical-vulnerabilities-max: "0"
+  high-vulnerabilities-max: "0"
+  medium-vulnerabilities-max: "5"
+  
+  # Performance Gates
+  build-time-max-minutes: "15"
+  test-time-max-minutes: "30"
+  deployment-time-max-minutes: "10"
+  
+  # Compliance Gates
+  license-compliance-required: "true"
+  sbom-generation-required: "true"
+  provenance-required: "true"
+  signature-verification-required: "true"
+---
+# NOTE: This is a template Secret manifest.
+# DO NOT use this directly in production with placeholder values.
+# 
+# For production use:
+# 1. Use Sealed Secrets: kubectl create secret generic l5-cicd-credentials \
+#    --from-literal=github-token=YOUR_TOKEN ... --dry-run=client -o yaml | kubeseal
+# 2. Use External Secrets Operator to fetch from vault/cloud secret managers
+# 3. Use Kubernetes External Secrets or similar tools
+#
+# To create this secret with real values:
+# kubectl create secret generic l5-cicd-credentials \
+#   --from-literal=github-token="" \
+#   --from-literal=registry-username="" \
+#   --from-literal=registry-password="" \
+#   --from-literal=slack-webhook="" \
+#   --namespace=intelligent-hyperautomation-l5-advanced
+apiVersion: v1
+kind: Secret
+metadata:
+  name: l5-cicd-credentials-template
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "Secret template for CI/CD integrations - DO NOT APPLY DIRECTLY"
+    template: "true"
+type: Opaque
+stringData:
+  # Empty values - replace with actual secrets using secure secret management
+  github-token: ""
+  registry-username: ""
+  registry-password: ""
+  slack-webhook: ""
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: l5-cicd-deployer
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "Role for CI/CD deployment automation"
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services", "configmaps"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets", "statefulsets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups: ["batch"]
+  resources: ["jobs", "cronjobs"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["ingresses"]
+  verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: l5-cicd-deployer-sa
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "Service account for CI/CD deployment automation"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: l5-cicd-deployer-binding
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: "Bind CI/CD deployer role to service account"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: l5-cicd-deployer
+subjects:
+- kind: ServiceAccount
+  name: l5-cicd-deployer-sa
+  namespace: intelligent-hyperautomation-l5-advanced

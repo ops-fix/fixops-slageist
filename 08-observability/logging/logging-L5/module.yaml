@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: logging
+  tier: L5
+  description: Autonomous logging with intelligent parsing
+  owner: observability-team@ops-core.io
+  tags:
+    - domain:observability
+    - component:logging
+    - tier:L5
+spec:
+  moduleId: observability.logging@L5
+  version: 1.0.0
+  stability: stable
+  riskLevel: very-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - log_collection
+        - log_aggregation
+        - log_analysis
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3081
+    healthCheck: /health
+    readinessCheck: /ready

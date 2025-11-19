@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Node
+metadata:
+  name: gpu-node-1
+  labels:
+    node-type: gpu
+    gpu-type: nvidia-t4
+    gpu-count: "4"
+spec:
+  capacity:
+    nvidia.com/gpu: "4"
+    cpu: "16"
+    memory: "64Gi"
+  allocatable:
+    nvidia.com/gpu: "4"
+    cpu: "15"
+    memory: "60Gi"
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-device-plugin
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      name: nvidia-device-plugin
+  template:
+    metadata:
+      labels:
+        name: nvidia-device-plugin
+    spec:
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - image: nvidia/k8s-device-plugin:v0.13.0
+          name: nvidia-device-plugin
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - "ALL"
+          volumeMounts:
+            - name: device-plugin
+              mountPath: /var/lib/kubelet/device-plugins
+      volumes:
+        - name: device-plugin
+          hostPath:
+            path: /var/lib/kubelet/device-plugins

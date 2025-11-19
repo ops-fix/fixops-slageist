@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: backend
+  tier: L3
+  description: Enterprise backend with API governance
+  owner: app-team@ops-core.io
+  tags:
+    - domain:applications
+    - component:backend
+    - tier:L3
+spec:
+  moduleId: applications.backend@L3
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - api_services
+        - data_processing
+        - business_logic
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3051
+    healthCheck: /health
+    readinessCheck: /ready

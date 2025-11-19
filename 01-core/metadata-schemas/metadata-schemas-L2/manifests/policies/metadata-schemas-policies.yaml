@@ -1,0 +1,68 @@
+# Metadata Schemas Service L2 Policies - Kubernetes Schema Management
+# L2 (Kubernetes) policies for containerized schema validation
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: metadataschemassecuritypolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: MetadataSchemaSecurityPolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredSchemaTypes:
+              type: array
+              items:
+                type: string
+            enforceCompatibility:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package metadataschemas.l2.security
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          
+          # Validate schema type annotation
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          schema_type := object.get(annotations, "schema.ops-core.io/type", "")
+          
+          schema_type != ""
+          not schema_type in input.parameters.requiredSchemaTypes
+          
+          msg := sprintf("Schema type '%v' not in allowed types: %v", 
+            [schema_type, input.parameters.requiredSchemaTypes])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "schema")
+          input.parameters.enforceCompatibility == true
+          
+          # Validate compatibility information
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["schema.ops-core.io/compatibility-checked"]
+          
+          msg := "Schema must have compatibility validation annotation"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: MetadataSchemaSecurityPolicy
+metadata:
+  name: metadata-schemas-security-l2
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredSchemaTypes: ["json-schema", "openapi", "module-config", "governance"]
+    enforceCompatibility: true

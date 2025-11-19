@@ -1,0 +1,47 @@
+# Lifecycle Service L1 Policies - Basic SLA Monitoring
+# L1 (Standalone) policies for FixOps SLAgeist consciousness tracking
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lifecycle-l1-policies
+  namespace: ops-core
+  labels:
+    app: lifecycle
+    tier: L1-standalone
+    component: policies
+data:
+  consciousness-validation.rego: |
+    package lifecycle.l1
+
+    # Basic consciousness monitoring validation
+    deny[msg] {
+      input.kind == "Deployment"
+      input.metadata.name == "fixops-slageist"
+      container := input.spec.template.spec.containers[_]
+      not container.ports[_].containerPort == 3010
+      msg := "FixOps SLAgeist must expose port 3010 for consciousness API"
+    }
+
+    # Redis dependency validation
+    deny[msg] {
+      input.kind == "Deployment"
+      input.metadata.name == "fixops-slageist"
+      container := input.spec.template.spec.containers[_]
+      env_vars := container.env[_]
+      env_vars.name == "REDIS_URL"
+      not env_vars.value
+      msg := "FixOps SLAgeist requires Redis connection for consciousness state"
+    }
+
+  sla-config.yaml: |
+    # L1 SLA monitoring rules
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: sla-monitoring-rules
+    data:
+      min_consciousness_level: "0.7"
+      health_check_interval: "30s"
+      observation_services: "identity,eventing,backend"
+      alert_threshold: "0.5"
