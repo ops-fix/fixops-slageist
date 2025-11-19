@@ -1,0 +1,18 @@
+{{- if .Values.dnaRepository.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dna-genes
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "level-1-embryonic.labels" . | nindent 4 }}
+    component: dna-repository
+data:
+{{- range .Values.dnaRepository.initialGenes }}
+  {{ .name }}: |
+    name: {{ .name }}
+    sequence: {{ .sequence }}
+    priority: {{ .priority }}
+    version: {{ .version }}
+{{- end }}
+{{- end }}

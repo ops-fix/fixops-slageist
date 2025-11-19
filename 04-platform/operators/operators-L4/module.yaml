@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: operators
+  tier: L4
+  description: Multi-cloud operators with cross-cloud orchestration
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:platform
+    - component:operators
+    - tier:L4
+spec:
+  moduleId: platform.operators@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - resource_management
+      - lifecycle_automation
+      - custom_resources
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3040
+    healthCheck: /health
+    readinessCheck: /ready

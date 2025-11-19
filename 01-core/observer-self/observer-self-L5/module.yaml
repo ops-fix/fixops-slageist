@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: observer-self
+  tier: L5
+  description: Autonomous self-observation with predictive analytics
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:observer-self
+    - tier:L5
+spec:
+  moduleId: core.observer-self@L5
+  version: 1.0.0
+  stability: stable
+  riskLevel: very-high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - system_introspection
+      - health_monitoring
+      - performance_analysis
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3013
+    healthCheck: /health
+    readinessCheck: /ready
