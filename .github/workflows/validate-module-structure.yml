@@ -1,0 +1,213 @@
+name: Validate Module Structure
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    branches: ['**']
+    paths-ignore:
+      - 'root-system-core/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  detect-changes:
+    name: Detect Changed Modules
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{steps.detect.outputs.modules}}
+      apps: ${{steps.detect.outputs.apps}}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed modules
+        id: detect
+        run: |
+          # 找出所有變更的 module.yaml
+          CHANGED_MODULES=$(git diff --name-only ${{github.event.before}} ${{github.sha}} | \
+            grep -E '(module|app)\.yaml$' | \
+            xargs -I {} dirname {} | \
+            sort -u | \
+            jq -R -s -c 'split("\n") | map(select(length > 0))')
+
+          echo "modules=$CHANGED_MODULES" >> $GITHUB_OUTPUT
+          echo "Changed modules: $CHANGED_MODULES"
+
+  validate-modules:
+    name: Validate Modules
+    needs: detect-changes
+    if: needs.detect-changes.outputs.modules != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: ${{fromJson(needs.detect-changes.outputs.modules)}}
+      fail-fast: false
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install validator
+        run: |
+          # 暫時使用 inline validator，後續改為 npm package
+          cat > /tmp/validate.js << 'VALIDATOR'
+          const fs = require('fs');
+          const path = require('path');
+          const yaml = require('js-yaml');
+
+          class ModuleValidator {constructor(modulePath) {this.path = modulePath;
+              this.errors = [];
+              this.warnings = [];
+              this.score = 0;}
+
+            validate() {this.checkRequired();
+              this.checkModuleYaml();
+              this.checkReadme();
+              this.checkModuleDir();
+              this.calculateScore();
+              return this.getReport();}
+
+            checkRequired() {const required = ['module.yaml', 'README.md', '.module'];
+              required.forEach(file => {const filePath = path.join(this.path, file);
+                if (!fs.existsSync(filePath)) {this.errors.push(`Missing required: ${file}`);}});}
+
+            checkModuleYaml() {const yamlPath = path.join(this.path, 'module.yaml');
+              if (!fs.existsSync(yamlPath)) return;
+
+              try {const content = yaml.load(fs.readFileSync(yamlPath, 'utf8'));
+
+                // 檢查必需欄位
+                const requiredFields = ['apiVersion',
+                  'kind',
+                  'metadata.name',
+                  'metadata.version',
+                  'metadata.description',
+                  'spec.type'];
+
+                requiredFields.forEach(field => {if (!this.getNestedValue(content, field)) {this.errors.push(`module.yaml missing field: ${field}`);}});
+
+                // 檢查版本格式
+                const version = content.metadata?.version;
+                if (version && !/^\d+\.\d+\.\d+$/.test(version)) {this.errors.push(`Invalid version format: ${version} (should be SemVer)`);}} catch (e) {this.errors.push(`Invalid module.yaml: ${e.message}`);}}
+
+            checkModuleDir() {const moduleDirPath = path.join(this.path, '.module');
+              if (!fs.existsSync(moduleDirPath)) return;
+
+              const recommended = ['registry.yaml', 'capabilities.yaml', 'contracts', 'policies'];
+              recommended.forEach(item => {const itemPath = path.join(moduleDirPath, item);
+                if (!fs.existsSync(itemPath)) {this.warnings.push(`Recommended .module/${item} not found`);}});}
+
+            checkReadme() {const readmePath = path.join(this.path, 'README.md');
+              if (!fs.existsSync(readmePath)) return;
+
+              const content = fs.readFileSync(readmePath, 'utf8');
+              if (content.length < 100) {this.warnings.push('README.md too short (< 100 chars)');}}
+
+            calculateScore() {const maxScore = 100;
+              const errorPenalty = 20;
+              const warningPenalty = 5;
+
+              this.score = maxScore -
+                (this.errors.length * errorPenalty) -
+                (this.warnings.length * warningPenalty);
+
+              this.score = Math.max(0, this.score);}
+
+            getNestedValue(obj, path) {return path.split('.').reduce((current, key) => current?.[key], obj);}
+
+            getReport() {return {path: this.path,
+                score: this.score,
+                errors: this.errors,
+                warnings: this.warnings,
+                passed: this.errors.length === 0};}}
+
+          // Main
+          const modulePath = process.argv[2];
+          if (!modulePath) {console.error('Usage: node validate.js <module-path>');
+            process.exit(1);}
+
+          const validator = new ModuleValidator(modulePath);
+          const report = validator.validate();
+
+          console.log('\n📊 Validation Report');
+          console.log('====================');
+          console.log(`Path: ${report.path}`);
+          console.log(`Score: ${report.score}/100`);
+
+          if (report.errors.length > 0) {console.log('\n❌ Errors:');
+            report.errors.forEach(err => console.log(`  - ${err}`));}
+
+          if (report.warnings.length > 0) {console.log('\n⚠️  Warnings:');
+            report.warnings.forEach(warn => console.log(`  - ${warn}`));}
+
+          if (report.passed) {console.log('\n✅ Validation PASSED');
+            process.exit(0);} else {console.log('\n❌ Validation FAILED');
+            process.exit(1);}
+          VALIDATOR
+
+          npm install js-yaml
+
+      - name: Validate module
+        run: |
+          echo "Validating module: ${{matrix.module}}"
+          node /tmp/validate.js "${{matrix.module}}"
+
+  validate-registry:
+    name: Validate Registry Sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check registry files
+        run: |
+          # 檢查 .platform/ 目錄是否存在
+          if [! -d ".platform"]; then
+            echo "⚠️  .platform/ directory not found (will be created)"
+            mkdir -p .platform
+          fi
+
+          # 生成模組註冊表
+          echo "Generating module registry..."
+          cat > .platform/module-registry.yaml << 'EOF'
+          apiVersion: governance.platform/v1
+          kind: ModuleRegistry
+          generated_at: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          modules: []
+          EOF
+
+          # 掃描所有 module.yaml
+          find . -name "module.yaml" -type f | while read modfile; do
+            moddir=$(dirname "$modfile")
+            echo "  Found module: $moddir"
+          done
+
+  summary:
+    name: Validation Summary
+    needs: [validate-modules, validate-registry]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          if ["${{needs.validate-modules.result}}" == "failure"]; then
+            echo "❌ Module validation failed"
+            exit 1
+          fi
+
+          if ["${{needs.validate-registry.result}}" == "failure"]; then
+            echo "❌ Registry validation failed"
+            exit 1
+          fi
+
+          echo "✅ All validations passed"

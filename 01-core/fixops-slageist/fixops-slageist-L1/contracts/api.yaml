@@ -1,0 +1,442 @@
+# FixOpsSLAgeist L1 API 契約定義
+
+API 版本: v1.0.0
+
+## 核心 API 契約
+
+### 健康檢查端點
+```yaml
+endpoint: /health
+method: GET
+description: 獲取服務健康狀態和基礎意識信息
+
+response:
+  type: object
+  required: [status, service, version, uptime, consciousness]
+  properties:
+    status:
+      type: string
+      enum: [ok, degraded, error]
+    service:
+      type: string
+      example: "fixops-slageist-L1"
+    version:
+      type: string
+      example: "1.0.0"
+    uptime:
+      type: number
+      description: 服務運行時間(毫秒)
+    consciousness:
+      $ref: "#/components/schemas/ConsciousnessSummary"
+```
+
+### 意識狀態端點
+```yaml
+endpoint: /consciousness
+method: GET
+description: 獲取詳細的系統意識狀態
+
+response:
+  type: object
+  required: [level, mood, awakeFor, checkCount, observations, lastUpdate, systemLoad, alerts]
+  properties:
+    level:
+      type: number
+      minimum: 0
+      maximum: 100
+      description: 系統意識水平百分比
+    mood:
+      type: string
+      enum: [excellent, good, fair, poor, critical]
+      description: 系統心情狀態
+    awakeFor:
+      type: number
+      description: 系統清醒時間(毫秒)
+    checkCount:
+      type: number
+      description: 執行檢查次數
+    observations:
+      type: array
+      items:
+        $ref: "#/components/schemas/ServiceObservation"
+    lastUpdate:
+      type: string
+      format: date-time
+    systemLoad:
+      $ref: "#/components/schemas/SystemLoad"
+    alerts:
+      type: array
+      items:
+        $ref: "#/components/schemas/Alert"
+```
+
+## 服務監控 API
+
+### 服務健康狀態
+```yaml
+endpoint: /api/v1/services/health
+method: GET
+parameters:
+  - name: service
+    in: query
+    schema:
+      type: string
+    description: 過濾特定服務
+
+response:
+  type: object
+  required: [services, total, healthy]
+  properties:
+    services:
+      type: array
+      items:
+        $ref: "#/components/schemas/ServiceHealth"
+    total:
+      type: number
+    healthy:
+      type: number
+```
+
+### SLA 指標
+```yaml
+endpoint: /api/v1/sla/metrics
+method: GET
+parameters:
+  - name: service
+    in: query
+    schema:
+      type: string
+
+response:
+  type: object
+  required: [metrics, total, meetingTargets]
+  properties:
+    metrics:
+      type: array
+      items:
+        $ref: "#/components/schemas/SLAMetric"
+    total:
+      type: number
+    meetingTargets:
+      type: number
+```
+
+### 告警管理
+```yaml
+endpoint: /api/v1/alerts
+method: GET
+parameters:
+  - name: active
+    in: query
+    schema:
+      type: boolean
+      default: true
+
+response:
+  type: object
+  required: [alerts, total, byType]
+  properties:
+    alerts:
+      type: array
+      items:
+        $ref: "#/components/schemas/Alert"
+    total:
+      type: number
+    byType:
+      $ref: "#/components/schemas/AlertCounts"
+```
+
+### 儀表板數據
+```yaml
+endpoint: /api/v1/dashboard
+method: GET
+description: 獲取綜合儀表板數據
+
+response:
+  type: object
+  required: [consciousness, services, sla, alerts, systemLoad, lastUpdate]
+  properties:
+    consciousness:
+      $ref: "#/components/schemas/ConsciousnessSummary"
+    services:
+      $ref: "#/components/schemas/ServicesSummary"
+    sla:
+      $ref: "#/components/schemas/SLASummary"
+    alerts:
+      $ref: "#/components/schemas/AlertCounts"
+    systemLoad:
+      $ref: "#/components/schemas/SystemLoad"
+    lastUpdate:
+      type: string
+      format: date-time
+```
+
+## 數據模型定義
+
+### ConsciousnessSummary
+```yaml
+type: object
+required: [level, mood, awakeFor, checkCount]
+properties:
+  level:
+    type: number
+    minimum: 0
+    maximum: 100
+  mood:
+    type: string
+    enum: [excellent, good, fair, poor, critical]
+  awakeFor:
+    type: number
+  checkCount:
+    type: number
+```
+
+### ServiceObservation
+```yaml
+type: object
+required: [name, status, responseTime, lastCheck]
+properties:
+  name:
+    type: string
+  url:
+    type: string
+    format: uri
+  status:
+    type: string
+    enum: [healthy, unhealthy, unknown]
+  responseTime:
+    type: number
+    minimum: 0
+  lastCheck:
+    type: string
+    format: date-time
+  error:
+    type: string
+    description: 錯誤信息 (當 status 為 unhealthy 時)
+```
+
+### ServiceHealth
+```yaml
+type: object
+required: [name, url, status, responseTime, lastCheck]
+properties:
+  name:
+    type: string
+    example: "identity-service"
+  url:
+    type: string
+    format: uri
+    example: "http://localhost:3001/health"
+  status:
+    type: string
+    enum: [healthy, unhealthy, unknown]
+  responseTime:
+    type: number
+    minimum: 0
+    description: 響應時間(毫秒)
+  lastCheck:
+    type: string
+    format: date-time
+  checks:
+    type: number
+    description: 總檢查次數
+  uptime:
+    type: number
+    description: 可用性百分比
+```
+
+### SLAMetric
+```yaml
+type: object
+required: [service, targetUptime, actualUptime, targetResponseTime, averageResponseTime, incidentCount]
+properties:
+  service:
+    type: string
+  targetUptime:
+    type: number
+    minimum: 0
+    maximum: 100
+    description: 目標可用性百分比
+  actualUptime:
+    type: number
+    minimum: 0
+    maximum: 100
+    description: 實際可用性百分比
+  targetResponseTime:
+    type: number
+    minimum: 0
+    description: 目標響應時間(毫秒)
+  averageResponseTime:
+    type: number
+    minimum: 0
+    description: 平均響應時間(毫秒)
+  incidentCount:
+    type: number
+    minimum: 0
+    description: 事故數量
+  lastIncident:
+    type: string
+    format: date-time
+    description: 最後事故時間
+```
+
+### Alert
+```yaml
+type: object
+required: [id, type, service, message, timestamp, resolved]
+properties:
+  id:
+    type: string
+    description: 告警唯一標識
+  type:
+    type: string
+    enum: [error, warning, info]
+  service:
+    type: string
+    description: 相關服務名稱
+  message:
+    type: string
+    description: 告警消息
+  timestamp:
+    type: string
+    format: date-time
+    description: 告警發生時間
+  resolved:
+    type: boolean
+    description: 是否已解決
+  resolvedAt:
+    type: string
+    format: date-time
+    description: 解決時間
+  severity:
+    type: string
+    enum: [low, medium, high, critical]
+```
+
+### SystemLoad
+```yaml
+type: object
+required: [cpu, memory, disk]
+properties:
+  cpu:
+    type: number
+    minimum: 0
+    maximum: 100
+    description: CPU使用率百分比
+  memory:
+    type: number
+    minimum: 0
+    maximum: 100
+    description: 內存使用率百分比
+  disk:
+    type: number
+    minimum: 0
+    maximum: 100
+    description: 磁盤使用率百分比
+  network:
+    type: object
+    properties:
+      bytesIn:
+        type: number
+        description: 入站流量(bytes/sec)
+      bytesOut:
+        type: number
+        description: 出站流量(bytes/sec)
+```
+
+### ServicesSummary
+```yaml
+type: object
+required: [total, healthy, unhealthy, unknown]
+properties:
+  total:
+    type: number
+  healthy:
+    type: number
+  unhealthy:
+    type: number
+  unknown:
+    type: number
+```
+
+### SLASummary
+```yaml
+type: object
+required: [total, meetingTargets, averageUptime, averageResponseTime]
+properties:
+  total:
+    type: number
+    description: 總服務數
+  meetingTargets:
+    type: number
+    description: 達標服務數
+  averageUptime:
+    type: number
+    description: 平均可用性
+  averageResponseTime:
+    type: number
+    description: 平均響應時間
+```
+
+### AlertCounts
+```yaml
+type: object
+required: [total, error, warning, info]
+properties:
+  total:
+    type: number
+  error:
+    type: number
+  warning:
+    type: number
+  info:
+    type: number
+```
+
+## 錯誤響應格式
+
+### 標準錯誤響應
+```yaml
+type: object
+required: [error, message, timestamp]
+properties:
+  error:
+    type: string
+    description: 錯誤類型
+  message:
+    type: string
+    description: 錯誤描述
+  timestamp:
+    type: string
+    format: date-time
+  details:
+    type: object
+    description: 額外錯誤詳情
+```
+
+### HTTP 狀態碼
+- `200` - 成功
+- `400` - 請求錯誤
+- `404` - 資源不存在
+- `500` - 服務器內部錯誤
+- `503` - 服務不可用
+
+## 版本控制
+
+API 版本通過 URL 路徑管理：
+- `/api/v1/` - 當前版本
+- 向後兼容性保證
+- 廢棄功能會提前通知
+
+## 認證
+
+L1 版本暫不需要認證，L2+ 版本將支持：
+- JWT Bearer Token
+- API Key
+- mTLS (L4+)
+
+## 限流
+
+- 每秒請求數: 100/sec
+- 每分鐘請求數: 1000/min
+- 超出限制返回 429 狀態碼

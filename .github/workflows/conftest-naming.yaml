@@ -1,0 +1,73 @@
+name: Conftest Naming Convention Validation
+
+on:
+  pull_request:
+    paths:
+      - '**.yaml'
+      - '**.yml'
+      - '.config/conftest/**'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate-naming:
+    name: Validate Naming Conventions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Install Conftest
+        run: |
+          CONFTEST_VERSION=0.54.0
+          wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          tar xzf conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz
+          sudo mv conftest /usr/local/bin/
+          conftest --version
+
+      - name: Find Kubernetes manifests
+        id: find-manifests
+        run: |
+          find . -type f \( -name "*.yaml" -o -name "*.yml" \) \
+            -not -path "./.git/*" \
+            -not -path "./node_modules/*" \
+            -not -path "./.github/*" \
+            -not -path "./08-observability/*" | tee manifests.txt
+
+      - name: Validate manifests with Conftest
+        id: conftest
+        run: |
+          if [! -s manifests.txt]; then
+            echo "No manifests found to validate"
+            exit 0
+          fi
+
+          conftest test \
+            --policy .config/conftest/policies \
+            --all-namespaces \
+            $(cat manifests.txt) || echo "CONFTEST_FAILED=true" >> $GITHUB_ENV
+
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea  # v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            const output = process.env.CONFTEST_FAILED === 'true'
+              ? '❌ Naming convention violations detected. Please fix the issues and re-run the check.'
+              : '✅ All resources comply with naming conventions.';
+
+            github.rest.issues.createComment({issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.name,
+              body: `## Naming Convention Validation\n\n${output}`});
+
+      - name: Fail if violations found
+        if: env.CONFTEST_FAILED == 'true'
+        run: |
+          echo "::error::Naming convention violations detected"
+          exit 1
