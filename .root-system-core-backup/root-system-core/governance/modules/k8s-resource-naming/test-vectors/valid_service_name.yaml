@@ -1,0 +1,11 @@
+name: valid_service_name
+description: "验证有效的服务名称"
+data:
+  service_name: "platform-api"
+  pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])$"
+  max_length: 63
+valid: true
+metadata:
+  test_id: "K8S-001"
+  severity: "critical"
+  tags: ["service", "validation"]

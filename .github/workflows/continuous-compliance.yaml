@@ -1,0 +1,100 @@
+name: continuous-compliance-automation
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    paths:
+      - 'manifests/**'
+      - 'skills/compliance-automation/**'
+    paths-ignore:
+      - 'root-system-core/**'
+  schedule:
+    - cron: '0 */6 * * *'  # 每6小時自動掃描
+
+jobs:
+  intelligent-scan-and-fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        pip install pyyaml
+    
+    - name: Run Intelligent Compliance Scanner
+      run: |
+        python skills/compliance-automation/intelligent-scanner.py
+    
+    - name: Upload Compliance Report
+      uses: actions/upload-artifact@v4
+      with:
+        name: compliance-report
+        path: compliance-report.json
+    
+    - name: Auto-Commit Fixes
+      if: github.event_name == 'pull_request' || github.event_name == 'push'
+      run: |
+        if git diff --quiet; then
+          echo "沒有需要提交的修復"
+        else
+          git config --local user.email "compliance-bot@example.com"
+          git config --local user.name "Compliance Automation Bot"
+          git add .
+          git commit -m "🤖 自動合規修復: 鏡像替換與安全強化"
+          git push
+        fi
+    
+    - name: Create PR for Manual Fixes
+      if: always() && github.event_name == 'schedule'
+      uses: peter-evans/create-pull-request@v5
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+        commit-message: "🤖 定期合規修復"
+        title: "自動合規修復與優化"
+        body: |
+          本次自動合規掃描發現以下需要手動處理的問題：
+          
+          - 高風險鏡像替換
+          - 安全上下文強化  
+          - 命名空間標籤補全
+          
+          請審核並合併此PR以提升整體合規水平。
+        branch: auto-compliance-fixes
+        base: main
+
+  policy-telemetry:
+    runs-on: ubuntu-latest
+    needs: intelligent-scan-and-fix
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Download Compliance Report
+      uses: actions/download-artifact@v4
+      with:
+        name: compliance-report
+    
+    - name: Generate Policy Metrics
+      run: |
+        echo "正在生成策略遙測數據..."
+        # 這裡可以集成到Prometheus或其他監控系統
+        echo "policy_compliance_score $(jq '.compliance_score' compliance-report.json)" > metrics.txt
+        echo "policy_violations_total $(jq '.violations_found' compliance-report.json)" >> metrics.txt
+        echo "policy_auto_fixes_applied $(jq '.auto_fixes_applied' compliance-report.json)" >> metrics.txt
+    
+    - name: Upload Metrics
+      uses: actions/upload-artifact@v4
+      with:
+        name: policy-metrics
+        path: metrics.txt

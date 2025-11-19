@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: foundation
+  labels:
+    # Standard namespace.io labels (platform-neutral)
+    namespace.io/name: foundation
+    namespace.io/lifecycle: active
+    namespace.io/tier: foundation
+    
+    # Legacy labels (maintained for compatibility)
+    name: foundation
+    environment: production
+    governance-tier: foundation
+    
+    # Kubernetes standard labels
+    app.kubernetes.io/managed-by: gitops
+    app.kubernetes.io/part-of: ops-core-root-system
+  
+  annotations:
+    namespace.io/description: "Foundation namespace for core system components"
+    namespace.io/created: "2025-11-07T07:16:20.088Z"
+    namespace.io/owner: "ops-team@root-gov-dev"
+    gitops.namespace.io/sync-wave: "0"
+    gitops.namespace.io/prune: "true"
