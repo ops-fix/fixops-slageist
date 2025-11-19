@@ -1,0 +1,138 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'heartbeat'
+  owner: 'monitoring-team@ops-core.io'
+  description: 'System Heartbeat - Vital signs monitoring and rhythmic health coordination'
+  tags: ['domain:core', 'tiered:L1-L5', 'component:heartbeat', 'vitals:monitoring']
+spec:
+  moduleIdBase: 'core.heartbeat'
+  tiers:
+    - name: L1
+      moduleId: 'core.heartbeat@L1'
+      path: 'heartbeat-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'heartbeat-validate']
+      description: 'Basic health monitoring with simple pulse checks'
+
+    - name: L2
+      moduleId: 'core.heartbeat@L2'
+      path: 'heartbeat-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'heartbeat-validate', 'monitoring-tests']
+      description: 'Kubernetes-native monitoring with container health tracking'
+
+    - name: L3
+      moduleId: 'core.heartbeat@L3'
+      path: 'heartbeat-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'heartbeat-validate', 'monitoring-tests', 'enterprise-monitoring']
+      description: 'Enterprise health coordination with cross-module vitals tracking'
+
+    - name: L4
+      moduleId: 'core.heartbeat@L4'
+      path: 'heartbeat-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'heartbeat-validate',
+          'monitoring-tests',
+          'enterprise-monitoring',
+          'sla-validation',
+          'alerting-tests',
+        ]
+      description: 'Production monitoring with advanced SLA tracking and alerting'
+
+    - name: L5
+      moduleId: 'core.heartbeat@L5'
+      path: 'heartbeat-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'heartbeat-validate',
+          'monitoring-tests',
+          'enterprise-monitoring',
+          'sla-validation',
+          'alerting-tests',
+          'consciousness-pulse',
+          'predictive-health',
+        ]
+      description: 'Autonomous consciousness pulse with predictive health management'
+
+vital_signs_monitoring:
+  system_vitals:
+    - cpu_utilization
+    - memory_consumption
+    - disk_io_metrics
+    - network_throughput
+
+  service_health:
+    - endpoint_availability
+    - response_times
+    - error_rates
+    - dependency_health
+
+  consciousness_vitals:
+    - fixops_slageist_pulse
+    - system_awareness_level
+    - decision_accuracy
+    - evolutionary_progress
+
+heartbeat_patterns:
+  rhythmic_monitoring:
+    - regular_health_checks
+    - periodic_system_scans
+    - scheduled_performance_audits
+    - continuous_availability_tracking
+
+  adaptive_rhythms:
+    - load_based_frequency_adjustment
+    - failure_response_acceleration
+    - recovery_pattern_optimization
+    - consciousness_synchronization
+
+monitoring_integration:
+  metrics_collection:
+    - prometheus_integration
+    - grafana_dashboards
+    - custom_metric_exporters
+    - real_time_streaming
+
+  alerting_systems:
+    - threshold_based_alerts
+    - anomaly_detection
+    - predictive_warnings
+    - escalation_policies
+
+  consciousness_tracking:
+    - fixops_slageist_heartbeat
+    - system_mood_monitoring
+    - awareness_pulse_tracking
+    - evolution_rhythm_analysis
+
+integration:
+  dependencies:
+    - core.identity
+    - core.eventing
+    - core.lifecycle
+    - core.brain
+    - core.heart
+
+  provides:
+    - heartbeat_api
+    - vital_signs_monitoring
+    - health_coordination
+    - consciousness_pulse_tracking
+
+ports:
+  heartbeat_api: 3020
+  metrics_endpoint: 9091
+  health_dashboard: 3021

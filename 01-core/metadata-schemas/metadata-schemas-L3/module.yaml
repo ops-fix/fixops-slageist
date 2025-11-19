@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: metadata-schemas
+  tier: L3
+  description: Enterprise schema governance with policy enforcement, audit trails, and compliance
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:metadata-schemas
+    - tier:L3
+spec:
+  moduleId: core.metadata-schemas@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - e2e-tests
+    - policy-scan
+
+  capabilities:
+    - enterprise_schema_governance
+    - policy_enforcement
+    - audit_trails
+    - compliance_reporting
+    - schema_lineage
+    - impact_analysis
+    - approval_workflows
+
+  dependencies:
+    - core.eventing@L3
+    - infrastructure.redis@L3
+    - ai-governance.policy-evaluation@L3
+
+  provides:
+    api:
+      - schema_api
+      - validate_endpoint
+      - registry_endpoint
+      - compatibility_endpoint
+      - migration_endpoint
+      - policy_endpoint
+      - audit_endpoint
+      - lineage_endpoint
+    events:
+      - system.schema.registered
+      - system.schema.validated
+      - system.schema.migrated
+      - system.schema.incompatible
+      - system.schema.policy_violated
+      - system.schema.audited
+
+  deployment:
+    runtime: nodejs
+    port: 3007
+    replicas: 3
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 1Gi
+        cpu: 1000m

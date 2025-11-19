@@ -1,0 +1,13 @@
+name: invalid_service_uppercase
+description: '验证服务名称不能包含大写字母'
+data:
+  service_name: 'Platform-API'
+  pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])$'
+  max_length: 63
+valid: false
+expected_errors:
+  - "Service name must consist of lower case alphanumeric characters or '-'"
+metadata:
+  test_id: 'K8S-002'
+  severity: 'high'
+  tags: ['service', 'validation']

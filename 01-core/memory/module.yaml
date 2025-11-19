@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'memory'
+  owner: 'cognitive-systems-team@ops-core.io'
+  description: 'Memory - Decision history, pattern learning, and situational recall system'
+  tags: ['domain:core', 'tiered:L1-L5', 'component:memory', 'cognitive:learning']
+spec:
+  moduleIdBase: 'core.memory'
+  tiers:
+    - name: L1
+      moduleId: 'core.memory@L1'
+      path: 'memory-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'memory-validate']
+      description: 'Basic memory storage with decision history'
+
+    - name: L2
+      moduleId: 'core.memory@L2'
+      path: 'memory-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'memory-validate', 'recall-tests']
+      description: 'Kubernetes-native memory with pattern learning'
+
+    - name: L3
+      moduleId: 'core.memory@L3'
+      path: 'memory-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'memory-validate', 'recall-tests', 'enterprise-compliance']
+      description: 'Enterprise memory with advanced analytics'
+
+    - name: L4
+      moduleId: 'core.memory@L4'
+      path: 'memory-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'memory-validate',
+          'recall-tests',
+          'enterprise-compliance',
+          'distributed-memory',
+          'consistency-verify',
+        ]
+      description: 'Multi-cloud distributed memory with global recall'
+
+    - name: L5
+      moduleId: 'core.memory@L5'
+      path: 'memory-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'memory-validate',
+          'recall-tests',
+          'enterprise-compliance',
+          'distributed-memory',
+          'consistency-verify',
+          'predictive-learning',
+        ]
+      description: 'Autonomous learning memory with predictive insights'
+
+memory_capabilities:
+  storage_types:
+    - decision_history
+    - error_corrections
+    - pattern_library
+    - evidence_chains
+    - context_snapshots
+    - learning_insights
+
+  recall_modes:
+    - exact_match
+    - similarity_search
+    - temporal_query
+    - pattern_based
+    - context_aware
+
+  learning_methods:
+    - pattern_extraction
+    - success_analysis
+    - failure_correlation
+    - optimization_tracking
+    - feedback_integration
+
+attestation_chain:
+  evidence_types:
+    - decision_rationale
+    - execution_result
+    - verification_proof
+    - rollback_record
+    - approval_trail
+
+  chain_features:
+    - cryptographic_signing
+    - tamper_detection
+    - audit_trail
+    - compliance_proof
+    - lineage_tracking
+
+integration:
+  dependencies:
+    - core.eventing
+    - core.identity
+    - core.brain
+    - core.nerve
+    - core.muscle
+
+  provides:
+    - memory_api
+    - recall_service
+    - learning_engine
+    - evidence_chain
+    - pattern_matcher
