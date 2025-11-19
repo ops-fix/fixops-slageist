@@ -1,0 +1,13 @@
+name: invalid_namespace_prefix
+description: "验证无效的命名空间前缀"
+data:
+  namespace: "invalid-platform-dev"
+  pattern: "^(team|tenant|feature)-[a-z0-9-]+$"
+  max_length: 63
+valid: false
+expected_errors:
+  - "Namespace must start with team, tenant, or feature prefix"
+metadata:
+  test_id: "NAMESPACE-002"
+  severity: "high"
+  tags: ["namespace", "validation"]
