@@ -1,0 +1,12 @@
+name: invalid_canary_percentage
+description: '验证无效的金丝雀流量百分比'
+data:
+  CANARY_ENABLED: true
+  CANARY_TRAFFIC_PERCENTAGE: 150
+valid: false
+expected_errors:
+  - 'CANARY_TRAFFIC_PERCENTAGE must be between 1 and 100'
+metadata:
+  test_id: 'DEPLOYMENT-002'
+  severity: 'high'
+  tags: ['deployment', 'validation']

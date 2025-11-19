@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: eval-suites
+  tier: L2
+  description: Kubernetes-native evaluation with distributed testing
+  owner: ai-team@ops-core.io
+  tags:
+    - domain:intelligence
+    - component:eval-suites
+    - tier:L2
+spec:
+  moduleId: intelligence.eval-suites@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - model_evaluation
+      - performance_testing
+      - quality_assurance
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3021
+    healthCheck: /health
+    readinessCheck: /ready

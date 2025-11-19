@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'chaos-experiments'
+  owner: 'team@example.com'
+  description: 'Chaos engineering experiments'
+  tags: ['domain:testing', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'testing.chaos-experiments'
+  tiers:
+    - name: L1
+      moduleId: 'testing.chaos-experiments@L1'
+      path: 'chaos-experiments-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'testing.chaos-experiments@L2'
+      path: 'chaos-experiments-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'testing.chaos-experiments@L3'
+      path: 'chaos-experiments-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'testing.chaos-experiments@L4'
+      path: 'chaos-experiments-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'testing.chaos-experiments@L5'
+      path: 'chaos-experiments-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]

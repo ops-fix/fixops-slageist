@@ -1,0 +1,394 @@
+# Prometheus 配置文件
+# 用於監控 Architect L1-L5 所有組件
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'architect-cluster'
+    environment: 'production'
+
+# 告警規則文件
+rule_files:
+  - '/etc/prometheus/rules/architect-alerts.yml'
+  - '/etc/prometheus/rules/l1-alerts.yml'
+  - '/etc/prometheus/rules/l2-alerts.yml'
+  - '/etc/prometheus/rules/l3-alerts.yml'
+  - '/etc/prometheus/rules/l4-alerts.yml'
+  - '/etc/prometheus/rules/l5-alerts.yml'
+
+# 抓取配置
+scrape_configs:
+  # ==================================================
+  # Kubernetes 系統組件
+  # ==================================================
+  - job_name: 'kubernetes-apiservers'
+    kubernetes_sd_configs:
+      - role: endpoints
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    relabel_configs:
+      - source_labels:
+          [
+            __meta_kubernetes_namespace,
+            __meta_kubernetes_service_name,
+            __meta_kubernetes_endpoint_port_name,
+          ]
+        action: keep
+        regex: default;kubernetes;https
+
+  - job_name: 'kubernetes-nodes'
+    kubernetes_sd_configs:
+      - role: node
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+
+  - job_name: 'kubernetes-pods'
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: true
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        action: replace
+        target_label: __metrics_path__
+        regex: (.+)
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        regex: ([^:]+)(?::\d+)?;(\d+)
+        replacement: $1:$2
+        target_label: __address__
+      - action: labelmap
+        regex: __meta_kubernetes_pod_label_(.+)
+      - source_labels: [__meta_kubernetes_namespace]
+        action: replace
+        target_label: kubernetes_namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        target_label: kubernetes_pod_name
+
+  # ==================================================
+  # Architect L1 (Embryonic) 組件
+  # ==================================================
+  - job_name: 'architect-l1-admission-webhook'
+    kubernetes_sd_configs:
+      - role: endpoints
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: architect-admission-webhook
+      - source_labels: [__meta_kubernetes_endpoint_port_name]
+        action: keep
+        regex: metrics
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - target_label: level
+        replacement: L1
+
+  - job_name: 'architect-l1-opa'
+    kubernetes_sd_configs:
+      - role: endpoints
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: architect-opa
+      - target_label: level
+        replacement: L1
+
+  # ==================================================
+  # Architect L2 (Juvenile) 組件
+  # ==================================================
+  - job_name: 'architect-l2-brain'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l2-brain
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - target_label: level
+        replacement: L2
+
+  - job_name: 'architect-l2-sensor'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_component]
+        action: keep
+        regex: sensor
+      - target_label: level
+        replacement: L2
+      - target_label: component
+        replacement: sensor
+
+  - job_name: 'architect-l2-reflex'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_component]
+        action: keep
+        regex: reflex
+      - target_label: level
+        replacement: L2
+      - target_label: component
+        replacement: reflex
+
+  - job_name: 'architect-l2-memory'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_component]
+        action: keep
+        regex: memory
+      - target_label: level
+        replacement: L2
+      - target_label: component
+        replacement: memory
+
+  - job_name: 'architect-l2-learning'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_component]
+        action: keep
+        regex: learning
+      - target_label: level
+        replacement: L2
+      - target_label: component
+        replacement: learning
+
+  # ==================================================
+  # Architect L3 (Adolescent) 組件
+  # ==================================================
+  - job_name: 'architect-l3-predictive-engine'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l3-predictive
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics
+      - target_label: level
+        replacement: L3
+      - target_label: component
+        replacement: predictive-engine
+
+  - job_name: 'architect-l3-federation'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l3-federation
+      - target_label: level
+        replacement: L3
+      - target_label: component
+        replacement: federation
+
+  - job_name: 'architect-l3-capacity'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l3-capacity
+      - target_label: level
+        replacement: L3
+      - target_label: component
+        replacement: capacity-planner
+
+  # ==================================================
+  # Architect L4 (Mature) 組件
+  # ==================================================
+  - job_name: 'architect-l4-cloud-abstraction'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l4-cloud
+      - target_label: level
+        replacement: L4
+      - target_label: component
+        replacement: cloud-abstraction
+
+  - job_name: 'architect-l4-quantum-crypto'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l4-quantum
+      - target_label: level
+        replacement: L4
+      - target_label: component
+        replacement: quantum-crypto
+
+  - job_name: 'architect-l4-disaster-recovery'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l4-dr
+      - target_label: level
+        replacement: L4
+      - target_label: component
+        replacement: disaster-recovery
+
+  - job_name: 'architect-l4-cost-optimizer'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l4-cost
+      - target_label: level
+        replacement: L4
+      - target_label: component
+        replacement: cost-optimizer
+
+  # ==================================================
+  # Architect L5 (Transcendent) 組件
+  # ==================================================
+  - job_name: 'architect-l5-consciousness'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l5-consciousness
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: metrics
+      - target_label: level
+        replacement: L5
+      - target_label: component
+        replacement: consciousness
+    scrape_interval: 30s # L5 意識引擎需要更頻繁的監控
+
+  - job_name: 'architect-l5-ecosystem'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-l5-ecosystem
+      - target_label: level
+        replacement: L5
+      - target_label: component
+        replacement: ecosystem
+
+  # ==================================================
+  # NATS (事件總線)
+  # ==================================================
+  - job_name: 'architect-nats'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: architect-nats
+      - target_label: component
+        replacement: event-bus
+
+  # ==================================================
+  # BadgerDB (持久化存儲)
+  # ==================================================
+  - job_name: 'architect-badgerdb-exporter'
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - architect-system
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: badgerdb-exporter
+      - target_label: component
+        replacement: storage
+
+# Alertmanager 配置
+alerting:
+  alertmanagers:
+    - kubernetes_sd_configs:
+        - role: pod
+          namespaces:
+            names:
+              - architect-system
+      relabel_configs:
+        - source_labels: [__meta_kubernetes_pod_label_app]
+          action: keep
+          regex: architect-alertmanager
+        - source_labels: [__meta_kubernetes_pod_container_port_name]
+          action: keep
+          regex: http
