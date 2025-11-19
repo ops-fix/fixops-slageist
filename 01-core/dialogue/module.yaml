@@ -1,0 +1,54 @@
+moduleId: core.dialogue@L1-L5
+name: Contextual Dialogue Engine
+domain: 01-core
+version: 1.0.0
+tier: L1-L5
+stability: beta
+riskLevel: low
+
+description: |
+  Context-aware dialogue management system for multi-turn conversations,
+  session tracking, and intelligent response generation.
+
+responsibility: |
+  - Multi-turn dialogue management
+  - Context preservation across conversations
+  - Session state tracking
+  - Intent-aware responses
+  - Conversation history management
+
+capabilities:
+  - Contextual conversation API
+  - Session management
+  - Multi-turn dialogue
+  - Context tracking
+  - Response generation
+  - Conversation analytics
+
+ports:
+  L1:
+    - 3034: Dialogue API
+    - 3035: Dialogue dashboard
+
+dependencies:
+  - core.intent-engine@L1
+  - core.memory@L1
+  - core.brain@L1
+
+integration:
+  - Uses Intent Engine for understanding
+  - Stores conversations in Memory
+  - Requests decisions from Brain
+  - Maintains conversation context
+
+requiredChecks:
+  - schema-validate
+  - contract-tests
+  - integration-tests
+
+tags:
+  - dialogue
+  - conversation
+  - context
+  - nlp
+  - multi-turn

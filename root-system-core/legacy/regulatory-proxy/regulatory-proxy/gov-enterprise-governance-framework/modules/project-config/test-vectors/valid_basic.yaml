@@ -1,0 +1,11 @@
+name: valid_project_config
+description: '验证有效的项目基础配置'
+data:
+  PROJECT_NAME: 'platform-governance-monitoring'
+  PROJECT_VERSION: '1.0.0'
+  PROJECT_NAMESPACE_PREFIX: 'platform-gov'
+valid: true
+metadata:
+  test_id: 'PROJECT-001'
+  severity: 'critical'
+  tags: ['foundation', 'validation']
