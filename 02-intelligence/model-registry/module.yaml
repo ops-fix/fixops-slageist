@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "model-registry"
+  owner: "team@example.com"
+  description: "AI/ML model registry and versioning"
+  tags: ["domain:intelligence", "tiered:L1-L5"]
+spec:
+  moduleIdBase: "intelligence.model-registry"
+  tiers:
+    - name: L1
+      moduleId: "intelligence.model-registry@L1"
+      path: "model-registry-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "contracts-validate"]
+    - name: L2
+      moduleId: "intelligence.model-registry@L2"
+      path: "model-registry-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests"]
+    - name: L3
+      moduleId: "intelligence.model-registry@L3"
+      path: "model-registry-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "policy-scan"]
+    - name: L4
+      moduleId: "intelligence.model-registry@L4"
+      path: "model-registry-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos"]
+    - name: L5
+      moduleId: "intelligence.model-registry@L5"
+      path: "model-registry-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos", "provenance-verify", "dr-strategy"]

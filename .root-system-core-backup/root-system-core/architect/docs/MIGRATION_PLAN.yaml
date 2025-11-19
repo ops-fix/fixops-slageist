@@ -1,0 +1,94 @@
+---
+kind: MigrationPlan
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-migration-rollout-plan
+  version: "1.0.0"
+  created_at: "2025-11-02T00:00:00Z"
+
+spec:
+  description: "遷移與部署計畫 - 4 Phase Rollout"
+
+  phases:
+    - phase: 1
+      name: "Foundation (Weeks 1-4)"
+      duration: "4 weeks"
+      deliverables:
+        - "Deploy Control Plane in dev environment"
+        - "Integrate OPA Policy Engine"
+        - "Basic Gate execution framework"
+        - "Observability stack setup"
+      success_criteria:
+        - "Control Plane passing health checks"
+        - "Sample policy evaluation working"
+        - "Metrics flowing to Prometheus"
+
+    - phase: 2
+      name: "Integration (Weeks 5-10)"
+      duration: "6 weeks"
+      deliverables:
+        - "GitOps binding (ArgoCD/Flux)"
+        - "CI/CD integration"
+        - "mTLS setup"
+        - "Provenance & Attestation pipeline"
+      success_criteria:
+        - "Automated deployments via GitOps"
+        - "Supply chain verification working"
+        - "Zero-trust network established"
+
+    - phase: 3
+      name: "Evolution (Weeks 11-18)"
+      duration: "8 weeks"
+      deliverables:
+        - "Self-healing engine activation"
+        - "Shadow environment setup"
+        - "Multi-tenant support"
+        - "Compliance policy packs (PCI-DSS, CIS)"
+      success_criteria:
+        - "Auto-remediation success rate > 90%"
+        - "Tenant isolation validated"
+        - "Compliance scans automated"
+
+    - phase: 4
+      name: "Production & Optimization (Ongoing)"
+      deliverables:
+        - "Production rollout (canary → full)"
+        - "Performance tuning"
+        - "Advanced analytics"
+        - "Compliance packs expansion"
+      success_criteria:
+        - "SLOs met consistently"
+        - "< 5min MTTR"
+        - "Zero critical security findings"
+
+  rollout_strategy:
+    type: "Progressive Canary"
+    stages:
+      - environment: "dev"
+        traffic: "100%"
+        duration: "2 weeks"
+      - environment: "staging"
+        traffic: "100%"
+        duration: "2 weeks"
+      - environment: "prod"
+        stages:
+          - {traffic: "5%", duration: "1 day"}
+          - {traffic: "25%", duration: "3 days"}
+          - {traffic: "50%", duration: "1 week"}
+          - {traffic: "100%", duration: "ongoing"}
+
+  rollback_criteria:
+    - "Error rate > 1%"
+    - "Latency p99 > 500ms"
+    - "Critical security vulnerability detected"
+    - "Availability < 99%"
+
+  risk_mitigation:
+    - "Maintain legacy system in parallel during Phase 3"
+    - "Feature flags for gradual activation"
+    - "Automated rollback on SLO breach"
+    - "24/7 on-call during production rollout"
+
+provenance:
+  generator: "ARCHITECT-GOVERNANCE-SYSTEM"
+  generated_at: "2025-11-02T00:00:00Z"
