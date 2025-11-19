@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: platform-apis-l5
+namespace: 04-platform-platform-apis
+commonLabels:
+  app.kubernetes.io/name: platform-apis
+  app.kubernetes.io/part-of: 04-platform
+  app.kubernetes.io/layer: L5
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

@@ -1,0 +1,117 @@
+apiVersion: architect.gov.dev/v1alpha1
+kind: HashLockBundle
+metadata:
+  name: canonical-hash-lock-v1
+  version: v1.0.0
+spec:
+  description: 'Content Hash Locking for Integrity Verification'
+
+  # Hash algorithm configuration
+  algorithms:
+    primary: sha256
+    secondary: sha512
+    legacy: sha1 # for compatibility only
+
+  # Lock generation steps
+  steps:
+    - name: collect-artifacts
+      type: artifact-collection
+      inputs:
+        - container_images
+        - helm_charts
+        - terraform_modules
+        - policy_files
+        - configuration_files
+      outputs:
+        - artifact-inventory.json
+
+    - name: calculate-hashes
+      type: hash-calculation
+      algorithm: sha256
+      inputs:
+        - artifact-inventory.json
+      outputs:
+        - hash-manifest.json
+
+    - name: create-merkle-tree
+      type: merkle-tree-generation
+      inputs:
+        - hash-manifest.json
+      outputs:
+        - merkle-root.json
+        - merkle-tree.json
+
+    - name: sign-hash-lock
+      type: signing
+      tool: cosign
+      keyProvider: kms
+      inputs:
+        - merkle-root.json
+        - hash-manifest.json
+      outputs:
+        - hash-lock-signature.json
+
+    - name: publish-hash-lock
+      type: publication
+      inputs:
+        - hash-manifest.json
+        - merkle-tree.json
+        - hash-lock-signature.json
+      outputs:
+        - hash-lock-bundle.json
+
+  # Verification steps
+  verification:
+    - name: verify-signature
+      type: signature-verification
+      tool: cosign
+
+    - name: verify-merkle-proof
+      type: merkle-proof-verification
+
+    - name: compare-hashes
+      type: hash-comparison
+      failOnMismatch: true
+
+  # Lock policy
+  policy:
+    # Artifacts that must be locked
+    requiredArtifacts:
+      - container_images
+      - helm_charts
+      - policy_files
+
+    # Artifacts that should trigger re-lock
+    triggerArtifacts:
+      - configuration_files
+      - terraform_modules
+
+    # Lock expiration
+    expiration:
+      enabled: true
+      duration: 30d
+      autoRenew: false
+
+    # Break-glass procedure
+    breakGlass:
+      enabled: true
+      requireApprovers: 2
+      auditLog: true
+
+  # Storage
+  storage:
+    type: git-backed
+    repository: root-gov-dev/hash-locks
+    branch: main
+    path: locks/
+    retention: 1y
+
+  # Notifications
+  notifications:
+    onLockCreated:
+      - slack://security-team
+    onLockViolation:
+      - pagerduty://on-call
+      - slack://security-team
+    onLockExpiration:
+      - email://platform-team@example.com

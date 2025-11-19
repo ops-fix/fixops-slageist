@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: metadata-schemas
+  tier: L4
+  description: Multi-cloud schema federation with cross-region synchronization and global registry
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:metadata-schemas
+    - tier:L4
+spec:
+  moduleId: core.metadata-schemas@L4
+  version: 1.0.0
+  stability: alpha
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - e2e-tests
+    - policy-scan
+    - security-scan
+    - sbom-attestation
+    - chaos-tests
+
+  capabilities:
+    - multi_cloud_schema_federation
+    - cross_region_sync
+    - global_registry
+    - distributed_validation
+    - schema_replication
+    - conflict_resolution
+    - geo_distribution
+
+  dependencies:
+    - core.eventing@L4
+    - infrastructure.redis@L4
+    - ai-governance.policy-evaluation@L4
+    - platform.multi-cloud-orchestrator@L4
+
+  provides:
+    api:
+      - schema_api
+      - validate_endpoint
+      - registry_endpoint
+      - compatibility_endpoint
+      - migration_endpoint
+      - policy_endpoint
+      - audit_endpoint
+      - lineage_endpoint
+      - federation_endpoint
+      - replication_endpoint
+    events:
+      - system.schema.registered
+      - system.schema.validated
+      - system.schema.migrated
+      - system.schema.incompatible
+      - system.schema.policy_violated
+      - system.schema.audited
+      - system.schema.replicated
+      - system.schema.conflict
+
+  deployment:
+    runtime: nodejs
+    port: 3007
+    replicas: 5
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 2Gi
+        cpu: 2000m
+    multiCloud:
+      enabled: true
+      regions:
+        - us-east-1
+        - eu-west-1
+        - ap-southeast-1
