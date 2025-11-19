@@ -1,0 +1,266 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: baseline-security-compliance
+  labels:
+    axiom.io/tier: l-a
+    axiom.io/version: v1.0
+    axiom.io/baseline: security-compliance
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: baseline-security-config
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: security-baseline
+data:
+  pipeline-hash-verification.json: |
+    {"continuous_pipeline_hash_check": {"target_consistency": 10, "verify_all_logs": true, "mttd_threshold": 60}, "attestation_coverage": {"required_percentage": 100, "source_proof_index": true}, "drift_detection": {"max_detection_time": 60, "event_timestamp_comparison": true}}
+  policy-coverage-config.json: |
+    {"policy_coverage": {"minimum_percentage": 95, "hit_rate_reporting": true}, "sbom_vulnerability": {"high_risk_tolerance": 0, "scan_report_required": true}, "akg_traceability": {"completeness_percentage": 100, "graph_sampling_test": true}}
+  upgrade-proposal-config.json: |
+    {"upgrade_proposal": {"dry_run_required": true, "hash_drift_tolerance": 0, "proposal_log_path": "/var/log/upgrade-proposal.log"}, "json_validation": {"single_line_required": true, "schema_validation": true, "newline_prohibition": true}}
+  attestation-requirement.json: |
+    {"job_attest": {"marking_required": true, "skip_prohibition": true, "ci_audit_required": true}, "digest_verification": {"json_path": "/var/data/digest.json", "lock_path": "/var/data/hash.lock", "cross_verify_required": true}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: security-baseline-controller
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: baseline-controller
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: security-baseline-controller
+  template:
+    metadata:
+      labels:
+        app: security-baseline-controller
+        axiom.io/hash-verified: enabled
+    spec:
+      serviceAccountName: security-baseline-sa
+      containers:
+        - name: baseline-controller
+          image: axiom/security-baseline-controller:v1.0
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: PIPELINE_HASH_VERIFICATION
+              value: 'continuous-10-times'
+            - name: ATTESTATION_COVERAGE
+              value: '100-percent-required'
+            - name: DRIFT_DETECTION_MTTD
+              value: '60-seconds-max'
+            - name: POLICY_COVERAGE_TARGET
+              value: '95-percent-minimum'
+            - name: SBOM_HIGH_RISK_TOLERANCE
+              value: 'zero-tolerance'
+          volumeMounts:
+            - name: security-config
+              mountPath: /etc/security-config
+            - name: hash-verification
+              mountPath: /var/data
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: security-config
+          configMap:
+            name: baseline-security-config
+        - name: hash-verification
+          emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: security-baseline-sa
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: service-account
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: security-baseline-controller
+  labels:
+    axiom.io/component: cluster-role
+rules:
+  - apiGroups: ['']
+    resources: ['pods', 'services', 'configmaps', 'secrets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch']
+  - apiGroups: ['apps']
+    resources: ['deployments', 'replicasets']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch']
+  - apiGroups: ['policy']
+    resources: ['podsecuritypolicies']
+    verbs: ['get', 'list', 'watch']
+  - apiGroups: ['security.istio.io']
+    resources: ['authorizationpolicies', 'peerauthentications']
+    verbs: ['get', 'list', 'watch', 'create', 'update', 'patch']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: security-baseline-controller
+  labels:
+    axiom.io/component: cluster-role-binding
+subjects:
+  - kind: ServiceAccount
+    name: security-baseline-sa
+    namespace: baseline-security-compliance
+roleRef:
+  kind: ClusterRole
+  name: security-baseline-controller
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: security-baseline-service
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: baseline-service
+spec:
+  selector:
+    app: security-baseline-controller
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hash-verification-job
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: hash-verification
+spec:
+  schedule: '*/5 * * * *'
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            axiom.io/job-type: hash-verification
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: hash-verifier
+              image: axiom/hash-verifier:v1.0
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  echo "Starting G1-G10 verification process"
+                  echo "G1: Pipeline hash consistency check - 10 times verification"
+                  for i in $(seq 1 10); do
+                    echo "Pipeline hash verification attempt $i"
+                    if ! verify-pipeline-hash; then
+                      echo "Hash verification failed at attempt $i"
+                      exit 1
+                    fi
+                  done
+                  echo "G2: 100% artifact attestation coverage check"
+                  if ! check-attestation-coverage; then
+                    echo "Attestation coverage verification failed"
+                    exit 1
+                  fi
+                  echo "G3: Drift detection MTTD < 60 seconds"
+                  if ! check-drift-detection-mttd; then
+                    echo "Drift detection MTTD verification failed"
+                    exit 1
+                  fi
+                  echo "G4: Policy coverage >= 95%"
+                  if ! check-policy-coverage; then
+                    echo "Policy coverage verification failed"
+                    exit 1
+                  fi
+                  echo "G5: SBOM zero high-risk vulnerabilities"
+                  if ! check-sbom-vulnerabilities; then
+                    echo "SBOM vulnerability check failed"
+                    exit 1
+                  fi
+                  echo "G6: AKG traceability chain 100% completeness"
+                  if ! check-akg-traceability; then
+                    echo "AKG traceability verification failed"
+                    exit 1
+                  fi
+                  echo "G7: Upgrade proposal dry-run no hash drift"
+                  if ! check-upgrade-proposal; then
+                    echo "Upgrade proposal verification failed"
+                    exit 1
+                  fi
+                  echo "G8: All single-line JSON schema validation"
+                  if ! check-json-schema-validation; then
+                    echo "JSON schema validation failed"
+                    exit 1
+                  fi
+                  echo "G9: job:attest marking required and not skipped"
+                  if ! check-attest-marking; then
+                    echo "Attest marking verification failed"
+                    exit 1
+                  fi
+                  echo "G10: digest.json + hash.lock cross-verification"
+                  if ! check-digest-hash-consistency; then
+                    echo "Digest hash consistency verification failed"
+                    exit 1
+                  fi
+                  echo "All G1-G10 baseline verification completed successfully"
+              env:
+                - name: VERIFICATION_MODE
+                  value: 'strict-baseline'
+              volumeMounts:
+                - name: verification-data
+                  mountPath: /var/data
+          volumes:
+            - name: verification-data
+              emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: baseline-security-network-policy
+  namespace: baseline-security-compliance
+  labels:
+    axiom.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: security-baseline-controller
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              axiom.io/trusted: 'true'
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53

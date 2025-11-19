@@ -1,0 +1,195 @@
+name: Gate Lock & Attest
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'web/**'
+      - 'platform-infra/**'
+      - 'architect/**'
+  push:
+    branches:
+      - main
+      - develop
+
+jobs:
+  policy-check:
+    runs-on: ubuntu-latest
+    name: Policy Check with Conftest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Conftest
+        uses: fluxcd/flux2/action/conftest@main
+        with:
+          version: latest
+
+      - name: Run baseline security policies
+        run: |
+          conftest test platform-infra/k8s/helm \
+            --policy architect/policies/rego \
+            --namespace baseline \
+            --fail-on-warn
+
+      - name: Run CIS Kubernetes policies
+        run: |
+          conftest test platform-infra/k8s/helm \
+            --policy architect/policies/packs/cis-k8s/rego \
+            --namespace cis_k8s
+
+      - name: Comment PR with Results
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '❌ Policy check failed. Please review the logs.'
+            })
+
+  sbom-generation:
+    runs-on: ubuntu-latest
+    name: Generate SBOM
+    needs: policy-check
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate SBOM with Syft
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          artifact-name: sbom.spdx.json
+          output-file: ./build/sbom/sbom.spdx.json
+          format: spdx-json
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: ./build/sbom/sbom.spdx.json
+
+  vulnerability-scan:
+    runs-on: ubuntu-latest
+    name: Vulnerability Scan
+    needs: sbom-generation
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom
+          path: ./build/sbom/
+
+      - name: Scan for vulnerabilities
+        uses: anchore/scan-action@v3
+        with:
+          sbom: ./build/sbom/sbom.spdx.json
+          fail-build: true
+          severity-cutoff: high
+
+      - name: Upload vulnerability report
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: results.sarif
+
+  sign-and-attest:
+    runs-on: ubuntu-latest
+    name: Sign and Attest
+    needs: vulnerability-scan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Download SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom
+          path: ./build/sbom/
+
+      - name: Sign SBOM
+        run: |
+          cosign sign-blob --yes \
+            ./build/sbom/sbom.spdx.json \
+            --output-signature ./build/sbom/sbom.spdx.json.sig
+
+      - name: Generate Provenance
+        run: |
+          cat > ./build/provenance/provenance.json <<EOF
+          {
+            "buildType": "https://github.com/Attestations/GitHubActionsWorkflow@v1",
+            "builder": {
+              "id": "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            },
+            "invocation": {
+              "configSource": {
+                "uri": "git+https://github.com/${{ github.repository }}@${{ github.ref }}",
+                "digest": {
+                  "sha1": "${{ github.sha }}"
+                }
+              }
+            },
+            "metadata": {
+              "buildInvocationId": "${{ github.run_id }}",
+              "completeness": {
+                "parameters": true,
+                "environment": true,
+                "materials": true
+              },
+              "reproducible": false
+            },
+            "materials": [
+              {
+                "uri": "git+https://github.com/${{ github.repository }}@${{ github.ref }}",
+                "digest": {
+                  "sha1": "${{ github.sha }}"
+                }
+              }
+            ]
+          }
+          EOF
+
+      - name: Attest Provenance
+        run: |
+          cosign attest-blob --yes \
+            --predicate ./build/provenance/provenance.json \
+            --type slsaprovenance \
+            ./build/sbom/sbom.spdx.json
+
+      - name: Upload Attestations
+        uses: actions/upload-artifact@v4
+        with:
+          name: attestations
+          path: |
+            ./build/sbom/
+            ./build/provenance/
+
+  gate-approval:
+    runs-on: ubuntu-latest
+    name: Gate Approval Status
+    needs: [policy-check, sbom-generation, vulnerability-scan]
+    if: always()
+    steps:
+      - name: Check gate status
+        run: |
+          if [ "${{ needs.policy-check.result }}" == "success" ] && \
+             [ "${{ needs.sbom-generation.result }}" == "success" ] && \
+             [ "${{ needs.vulnerability-scan.result }}" == "success" ]; then
+            echo "✅ All gates passed"
+            exit 0
+          else
+            echo "❌ One or more gates failed"
+            exit 1
+          fi

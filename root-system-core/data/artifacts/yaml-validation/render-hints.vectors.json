@@ -1,0 +1,30 @@
+{
+  "module": "render-hints",
+  "schema": "governance/modules/render-hints/schema.json",
+  "vectors": [
+    {
+      "name": "invalid_locale",
+      "file": "governance/modules/render-hints/test-vectors/invalid_locale.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "i18n/default_locale: 'zh_tw' does not match '^[a-z]{2}(?:-[A-Z]{2})?$'",
+        "i18n/supported_locales/0: 'zh_tw' does not match '^[a-z]{2}(?:-[A-Z]{2})?$'"
+      ]
+    },
+    {
+      "name": "valid_basic",
+      "file": "governance/modules/render-hints/test-vectors/valid_basic.yaml",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0
+  }
+}

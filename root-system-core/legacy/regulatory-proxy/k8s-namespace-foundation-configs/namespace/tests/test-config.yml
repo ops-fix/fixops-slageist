@@ -1,0 +1,301 @@
+# YAML Skills 供應鏈測試主配置
+version: '2.1'
+name: 'yaml-skills-supplychain-tests'
+description: 'Complete YAML Skills Supply Chain Testing Framework'
+
+# 全域設定
+global:
+  test_environment: 'production'
+  timeout: 300
+  retry_count: 3
+  parallel_execution: true
+  report_format: ['json', 'html', 'junit']
+  log_level: 'info'
+  enable_metrics: true
+  metrics_port: 9090
+
+# 測試階段定義
+stages:
+  - validate
+  - security
+  - dependency
+  - integration
+  - performance
+  - compliance
+
+# 測試套件配置
+test_suites:
+  basic_validation:
+    stage: validate
+    enabled: true
+    priority: high
+    timeout: 60
+    tests:
+      - yaml_syntax_test
+      - schema_validation_test
+      - structure_validation_test
+      - structure_integrity_test
+    on_failure:
+      action: 'stop'
+      notify: true
+
+  security_tests:
+    stage: security
+    enabled: true
+    priority: critical
+    timeout: 120
+    tests:
+      - vulnerability_scan_test
+      - secret_detection_test
+      - permission_validation_test
+      - rbac_validation_test
+      - network_policy_test
+    on_failure:
+      action: 'stop'
+      notify: true
+      escalate: true
+
+  dependency_tests:
+    stage: dependency
+    enabled: true
+    priority: high
+    timeout: 90
+    tests:
+      - dependency_scan_test
+      - license_compliance_test
+      - version_compatibility_test
+      - cve_scan_test
+    on_failure:
+      action: 'continue'
+      notify: true
+
+  integration_tests:
+    stage: integration
+    enabled: true
+    priority: medium
+    timeout: 180
+    tests:
+      - api_integration_test
+      - database_connection_test
+      - service_mesh_test
+      - redis_connection_test
+      - kubernetes_api_test
+    on_failure:
+      action: 'continue'
+      notify: false
+
+  performance_tests:
+    stage: performance
+    enabled: true
+    priority: low
+    timeout: 300
+    tests:
+      - load_test
+      - stress_test
+      - indexing_performance_test
+      - query_performance_test
+    on_failure:
+      action: 'continue'
+      notify: false
+
+  compliance_tests:
+    stage: compliance
+    enabled: true
+    priority: high
+    timeout: 120
+    tests:
+      - naming_convention_test
+      - label_compliance_test
+      - annotation_compliance_test
+      - resource_quota_compliance_test
+    on_failure:
+      action: 'continue'
+      notify: true
+
+# 測試資料配置
+test_data:
+  location: './test-data'
+  datasets:
+    - name: 'valid_configs'
+      path: 'valid'
+      description: 'Valid YAML configurations'
+    - name: 'invalid_configs'
+      path: 'invalid'
+      description: 'Invalid YAML configurations for negative testing'
+    - name: 'security_samples'
+      path: 'security'
+      description: 'Security test samples'
+    - name: 'performance_samples'
+      path: 'performance'
+      description: 'Performance test datasets'
+
+# 報告設定
+reporting:
+  output_directory: './test-reports'
+  archive_results: true
+  retention_days: 90
+  formats:
+    - json
+    - html
+    - junit
+    - markdown
+  notification:
+    enabled: true
+    channels:
+      - type: 'email'
+        recipients: ['platform-team@agency.gov']
+        on_failure: true
+        on_success: false
+      - type: 'slack'
+        webhook: '${SLACK_WEBHOOK_URL}'
+        channel: '#namespace-alerts'
+        on_failure: true
+        on_success: true
+      - type: 'github'
+        create_issue: true
+        on_failure: true
+        on_success: false
+  metrics:
+    enabled: true
+    prometheus_endpoint: 'http://prometheus:9090'
+    grafana_dashboard: 'namespace-tests'
+
+# 環境變數
+environment:
+  KUBECONFIG: '${HOME}/.kube/config'
+  REDIS_URL: 'redis://localhost:6379'
+  TEST_NAMESPACE: 'agency-proxy-test'
+  LOG_LEVEL: 'debug'
+  PYTHONPATH: '${PWD}:${PYTHONPATH}'
+
+# 相依性
+dependencies:
+  tools:
+    - name: 'kubectl'
+      version: '>=1.28.0'
+      required: true
+    - name: 'python'
+      version: '>=3.8'
+      required: true
+    - name: 'redis-cli'
+      version: '>=6.0'
+      required: false
+    - name: 'yamllint'
+      version: '>=1.26'
+      required: true
+  python_packages:
+    - 'kubernetes>=28.0.0'
+    - 'pyyaml>=6.0'
+    - 'jsonschema>=4.0.0'
+    - 'pytest>=7.0.0'
+    - 'pytest-asyncio>=0.21.0'
+    - 'aioredis>=2.0.0'
+
+# 清理設定
+cleanup:
+  after_each_test: false
+  after_suite: true
+  after_all: true
+  keep_on_failure: true
+  actions:
+    - remove_temp_files
+    - cleanup_test_namespaces
+    - clear_redis_cache
+    - archive_logs
+
+# 並行執行設定
+parallel:
+  enabled: true
+  max_workers: 4
+  strategy: 'suite' # suite, test, or mixed
+  fail_fast: false
+
+# 重試策略
+retry:
+  enabled: true
+  max_attempts: 3
+  backoff_multiplier: 2
+  initial_delay: 5
+  max_delay: 60
+  retry_on:
+    - 'ConnectionError'
+    - 'TimeoutError'
+    - 'TransientError'
+
+# 覆蓋率設定
+coverage:
+  enabled: true
+  minimum_coverage: 80
+  report_types: ['html', 'xml', 'json']
+  include_paths:
+    - 'namespace-indexer.py'
+    - 'schemas/**/*.json'
+  exclude_paths:
+    - 'tests/**'
+    - 'examples/**'
+
+# 效能基準
+benchmarks:
+  indexing:
+    max_duration_seconds: 60
+    max_memory_mb: 512
+  query:
+    max_response_time_ms: 100
+    max_concurrent_queries: 100
+  cache:
+    min_hit_rate: 0.8
+    max_eviction_rate: 0.1
+
+# 安全掃描設定
+security:
+  scanners:
+    - name: 'trivy'
+      enabled: true
+      severity: ['CRITICAL', 'HIGH', 'MEDIUM']
+    - name: 'snyk'
+      enabled: false
+      severity: ['critical', 'high']
+  secret_patterns:
+    - "(?i)password\\s*[:=]\\s*['\"]?[\\w-]{8,}"
+    - "(?i)api[_-]?key\\s*[:=]\\s*['\"]?[\\w-]{20,}"
+    - "(?i)secret\\s*[:=]\\s*['\"]?[\\w-]{16,}"
+    - "(?i)token\\s*[:=]\\s*['\"]?[\\w-]{20,}"
+
+# 標籤與過濾
+tags:
+  enabled: true
+  run_by_tag:
+    - 'critical'
+    - 'smoke'
+  exclude_tags:
+    - 'wip'
+    - 'deprecated'
+
+# 自訂鉤子
+hooks:
+  before_all:
+    - 'scripts/setup-test-environment.sh'
+  after_all:
+    - 'scripts/cleanup-test-environment.sh'
+  before_suite:
+    - "echo 'Starting test suite'"
+  after_suite:
+    - "echo 'Completed test suite'"
+  on_failure:
+    - 'scripts/collect-debug-logs.sh'
+
+# 監控與可觀測性
+observability:
+  tracing:
+    enabled: true
+    jaeger_endpoint: 'http://jaeger:14268/api/traces'
+    sample_rate: 0.1
+  logging:
+    structured: true
+    format: 'json'
+    output: ['console', 'file']
+    file_path: './test-reports/test.log'
+  metrics:
+    enabled: true
+    port: 9090
+    path: '/metrics'
