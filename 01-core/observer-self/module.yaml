@@ -1,0 +1,54 @@
+moduleId: core.observer-self@L1-L5
+name: Self-Observation Engine (Meta-Cognition)
+domain: 01-core
+version: 1.0.0
+tier: L1-L5
+stability: beta
+riskLevel: low
+
+description: |
+  Meta-cognition engine for self-observation, introspection, and self-awareness.
+  Monitors internal state, cognitive performance, and provides self-assessment capabilities.
+
+responsibility: |
+  - Self-awareness and introspection
+  - Cognitive performance monitoring
+  - Internal state tracking
+  - Self-assessment and diagnostics
+  - Meta-cognitive insights generation
+
+capabilities:
+  - Self-observation API
+  - Cognitive state tracking
+  - Performance introspection
+  - Health self-assessment
+  - Decision quality analysis
+  - Learning rate monitoring
+
+ports:
+  L1:
+    - 3030: Meta-cognition API
+    - 3031: Self-observation dashboard
+
+dependencies:
+  - core.brain@L1
+  - core.memory@L1
+  - core.heartbeat@L1
+
+integration:
+  - Monitors Brain decision quality
+  - Tracks Memory learning patterns
+  - Reports to Heartbeat monitoring
+  - Provides introspection to all modules
+
+requiredChecks:
+  - schema-validate
+  - contract-tests
+  - integration-tests
+
+tags:
+  - meta-cognition
+  - self-observation
+  - introspection
+  - consciousness
+  - cognitive-monitoring

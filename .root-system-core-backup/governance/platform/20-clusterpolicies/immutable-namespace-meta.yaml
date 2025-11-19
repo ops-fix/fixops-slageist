@@ -1,0 +1,25 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: immutable-namespace-meta
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: prevent-namespace-label-changes
+    match:
+      resources:
+        kinds:
+        - Namespace
+    preconditions:
+      all:
+      - key: "{{ request.operation }}"
+        operator: In
+        value: ["UPDATE"]
+    validate:
+      message: "Namespace labels and annotations are immutable"
+      deny:
+        conditions:
+          all:
+          - key: "{{ request.oldObject.metadata.labels }}"
+            operator: NotEquals
+            value: "{{ request.object.metadata.labels }}"

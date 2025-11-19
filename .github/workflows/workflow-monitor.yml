@@ -1,0 +1,318 @@
+name: 📊 Workflow Monitoring & Analytics
+
+# Monitor all workflow executions and collect metrics
+# Provides insights into workflow performance, failures, and optimization opportunities
+
+on:
+  workflow_run:
+    workflows: ["*"]
+    types: [completed, requested, in_progress]
+  schedule:
+    # Generate daily summary at 8 AM UTC
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      report-type:
+        description: 'Type of report to generate'
+        required: false
+        default: 'summary'
+        type: choice
+        options: ['summary', 'detailed', 'performance']
+
+permissions:
+  actions: read
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false  # Don't cancel monitoring
+
+env:
+  MONITORING_ENABLED: true
+
+jobs:
+  # ==========================================================================
+  # Collect Workflow Metrics
+  # ==========================================================================
+  collect-metrics:
+    name: 📈 Collect Metrics
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_run'
+    outputs:
+      workflow-name: ${{ steps.info.outputs.workflow-name }}
+      status: ${{ steps.info.outputs.status }}
+      duration: ${{ steps.info.outputs.duration }}
+      conclusion: ${{ steps.info.outputs.conclusion }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Extract workflow information
+        id: info
+        run: |
+          WORKFLOW_NAME="${{ github.event.workflow_run.name }}"
+          STATUS="${{ github.event.workflow_run.status }}"
+          CONCLUSION="${{ github.event.workflow_run.conclusion }}"
+          
+          # Calculate duration
+          START_TIME="${{ github.event.workflow_run.created_at }}"
+          END_TIME="${{ github.event.workflow_run.updated_at }}"
+          
+          echo "workflow-name=$WORKFLOW_NAME" >> $GITHUB_OUTPUT
+          echo "status=$STATUS" >> $GITHUB_OUTPUT
+          echo "conclusion=$CONCLUSION" >> $GITHUB_OUTPUT
+          
+          # Log for debugging
+          echo "Monitoring workflow: $WORKFLOW_NAME"
+          echo "Status: $STATUS"
+          echo "Conclusion: $CONCLUSION"
+
+      - name: Store metrics
+        run: |
+          mkdir -p .workflow-metrics
+          
+          cat > .workflow-metrics/$(date +%Y%m%d-%H%M%S).json << EOF
+          {
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "workflow": "${{ steps.info.outputs.workflow-name }}",
+            "status": "${{ steps.info.outputs.status }}",
+            "conclusion": "${{ steps.info.outputs.conclusion }}",
+            "run_id": "${{ github.event.workflow_run.id }}",
+            "run_number": "${{ github.event.workflow_run.run_number }}",
+            "event": "${{ github.event.workflow_run.event }}",
+            "branch": "${{ github.event.workflow_run.head_branch }}"
+          }
+          EOF
+
+      - name: Upload metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-metrics-${{ github.run_id }}
+          path: .workflow-metrics/
+          retention-days: 30
+
+  # ==========================================================================
+  # Analyze Workflow Performance
+  # ==========================================================================
+  analyze-performance:
+    name: 🔍 Performance Analysis
+    runs-on: ubuntu-latest
+    needs: collect-metrics
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Analyze failure patterns
+        run: |
+          echo "Analyzing failure for: ${{ needs.collect-metrics.outputs.workflow-name }}"
+          echo "Status: ${{ needs.collect-metrics.outputs.status }}"
+          echo "Conclusion: ${{ needs.collect-metrics.outputs.conclusion }}"
+          
+          # Check for common failure patterns
+          echo "## Common Failure Patterns" > failure-analysis.md
+          echo "- Workflow: ${{ needs.collect-metrics.outputs.workflow-name }}" >> failure-analysis.md
+          echo "- Run ID: ${{ github.event.workflow_run.id }}" >> failure-analysis.md
+          echo "- Branch: ${{ github.event.workflow_run.head_branch }}" >> failure-analysis.md
+
+      - name: Create failure issue (if repeated)
+        if: github.event.workflow_run.run_attempt > 1
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = `Workflow Failure: ${{ needs.collect-metrics.outputs.workflow-name }}`;
+            const body = `## Workflow Failure Alert
+            
+            **Workflow:** ${{ needs.collect-metrics.outputs.workflow-name }}
+            **Run ID:** ${{ github.event.workflow_run.id }}
+            **Attempt:** ${{ github.event.workflow_run.run_attempt }}
+            **Branch:** ${{ github.event.workflow_run.head_branch }}
+            **Conclusion:** ${{ needs.collect-metrics.outputs.conclusion }}
+            
+            This workflow has failed multiple times. Please investigate.
+            
+            [View Workflow Run](${{ github.event.workflow_run.html_url }})
+            
+            ### Recommended Actions
+            1. Check workflow logs for error messages
+            2. Verify dependencies are up to date
+            3. Review recent code changes
+            4. Check CI infrastructure status
+            
+            ---
+            *Auto-generated by workflow monitoring*`;
+            
+            // Check if issue already exists
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              labels: ['workflow-failure', 'monitoring'],
+              state: 'open'
+            });
+            
+            const existingIssue = issues.data.find(issue => 
+              issue.title.includes('${{ needs.collect-metrics.outputs.workflow-name }}')
+            );
+            
+            if (!existingIssue) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: body,
+                labels: ['workflow-failure', 'monitoring', 'needs-investigation']
+              });
+            }
+
+  # ==========================================================================
+  # Daily Summary Report
+  # ==========================================================================
+  daily-summary:
+    name: 📊 Daily Summary Report
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event.inputs.report-type != ''
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Generate summary report
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const now = new Date();
+            const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+            
+            // Fetch workflow runs from last 24 hours
+            const runs = await github.rest.actions.listWorkflowRunsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+              created: `>${yesterday.toISOString()}`
+            });
+            
+            // Analyze runs
+            const total = runs.data.workflow_runs.length;
+            const successful = runs.data.workflow_runs.filter(r => r.conclusion === 'success').length;
+            const failed = runs.data.workflow_runs.filter(r => r.conclusion === 'failure').length;
+            const cancelled = runs.data.workflow_runs.filter(r => r.conclusion === 'cancelled').length;
+            
+            const successRate = total > 0 ? ((successful / total) * 100).toFixed(2) : 0;
+            
+            // Group by workflow
+            const byWorkflow = {};
+            runs.data.workflow_runs.forEach(run => {
+              if (!byWorkflow[run.name]) {
+                byWorkflow[run.name] = { total: 0, success: 0, failed: 0 };
+              }
+              byWorkflow[run.name].total++;
+              if (run.conclusion === 'success') byWorkflow[run.name].success++;
+              if (run.conclusion === 'failure') byWorkflow[run.name].failed++;
+            });
+            
+            // Generate report
+            let report = `# Workflow Monitoring - Daily Summary\n\n`;
+            report += `**Date:** ${now.toISOString().split('T')[0]}\n\n`;
+            report += `## Overall Statistics\n\n`;
+            report += `- **Total Runs:** ${total}\n`;
+            report += `- **Successful:** ${successful} (${successRate}%)\n`;
+            report += `- **Failed:** ${failed}\n`;
+            report += `- **Cancelled:** ${cancelled}\n\n`;
+            report += `## By Workflow\n\n`;
+            report += `| Workflow | Total | Success | Failed | Success Rate |\n`;
+            report += `|----------|-------|---------|--------|-------------|\n`;
+            
+            Object.entries(byWorkflow).forEach(([name, stats]) => {
+              const rate = ((stats.success / stats.total) * 100).toFixed(1);
+              report += `| ${name} | ${stats.total} | ${stats.success} | ${stats.failed} | ${rate}% |\n`;
+            });
+            
+            report += `\n---\n*Generated by workflow monitoring at ${now.toISOString()}*\n`;
+            
+            console.log(report);
+            
+            // Save report
+            const fs = require('fs');
+            fs.writeFileSync('workflow-summary.md', report);
+
+      - name: Upload summary report
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-summary-${{ github.run_id }}
+          path: workflow-summary.md
+          retention-days: 90
+
+      - name: Post summary to discussions (if enabled)
+        if: github.event_name == 'schedule'
+        run: |
+          echo "Daily summary generated. Check artifacts for report."
+          # TODO: Post to GitHub Discussions when API is available
+
+  # ==========================================================================
+  # Performance Optimization Recommendations
+  # ==========================================================================
+  optimization-recommendations:
+    name: 💡 Optimization Recommendations
+    runs-on: ubuntu-latest
+    if: github.event.inputs.report-type == 'performance'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Analyze workflow performance
+        run: |
+          echo "## Workflow Performance Analysis" > recommendations.md
+          echo "" >> recommendations.md
+          echo "### Current Workflows" >> recommendations.md
+          ls -1 .github/workflows/*.yml | while read workflow; do
+            echo "- $(basename $workflow)" >> recommendations.md
+          done
+          
+          echo "" >> recommendations.md
+          echo "### Optimization Opportunities" >> recommendations.md
+          echo "" >> recommendations.md
+          echo "1. **Caching Strategy**" >> recommendations.md
+          echo "   - Implement dependency caching for faster installs" >> recommendations.md
+          echo "   - Cache build artifacts between runs" >> recommendations.md
+          echo "" >> recommendations.md
+          echo "2. **Parallel Execution**" >> recommendations.md
+          echo "   - Run independent jobs in parallel" >> recommendations.md
+          echo "   - Use matrix strategy for test parallelization" >> recommendations.md
+          echo "" >> recommendations.md
+          echo "3. **Selective Testing**" >> recommendations.md
+          echo "   - Run only affected tests on PRs" >> recommendations.md
+          echo "   - Full suite on main branch only" >> recommendations.md
+
+      - name: Upload recommendations
+        uses: actions/upload-artifact@v4
+        with:
+          name: optimization-recommendations
+          path: recommendations.md
+          retention-days: 90
+
+  # ==========================================================================
+  # Monitoring Summary
+  # ==========================================================================
+  monitoring-summary:
+    name: 📋 Summary
+    runs-on: ubuntu-latest
+    needs: [collect-metrics, analyze-performance]
+    if: always()
+    steps:
+      - name: Summary output
+        run: |
+          echo "## Workflow Monitoring Summary"
+          echo ""
+          echo "Monitoring for workflow runs completed."
+          echo "Metrics collected and stored for analysis."
+          echo ""
+          echo "Next steps:"
+          echo "1. Review daily summary reports"
+          echo "2. Investigate repeated failures"
+          echo "3. Implement optimization recommendations"

@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: operators
+  tier: L5
+  description: Autonomous operators with self-optimization
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:platform
+    - component:operators
+    - tier:L5
+spec:
+  moduleId: platform.operators@L5
+  version: 1.0.0
+  stability: stable
+  riskLevel: very-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - resource_management
+        - lifecycle_automation
+        - custom_resources
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3040
+    healthCheck: /health
+    readinessCheck: /ready

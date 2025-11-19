@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: platform-apis
+  tier: L4
+  description: Multi-cloud platform APIs with unified interface
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:platform
+    - component:platform-apis
+    - tier:L4
+spec:
+  moduleId: platform.platform-apis@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - api_gateway
+        - request_routing
+        - authentication
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3041
+    healthCheck: /health
+    readinessCheck: /ready
