@@ -1,0 +1,344 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://architect.io/schemas/gate-input.schema.json",
+  "title": "Gate Input Schema",
+  "description": "Schema for validating input to governance gates",
+  "type": "object",
+  "required": ["resource", "operation", "context"],
+  "properties": {
+    "resource": {
+      "type": "object",
+      "required": ["kind", "apiVersion", "metadata"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Resource kind (e.g., Deployment, Service)"
+        },
+        "apiVersion": {
+          "type": "string",
+          "description": "API version (e.g., apps/v1)"
+        },
+        "metadata": {
+          "type": "object",
+          "required": ["name", "namespace"],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "spec": {
+          "type": "object",
+          "description": "Resource specification"
+        }
+      }
+    },
+    "operation": {
+      "type": "string",
+      "enum": ["CREATE", "UPDATE", "DELETE", "CONNECT"],
+      "description": "Operation being performed"
+    },
+    "context": {
+      "type": "object",
+      "required": ["user", "timestamp"],
+      "properties": {
+        "user": {
+          "type": "object",
+          "required": ["username"],
+          "properties": {
+            "username": {
+              "type": "string"
+            },
+            "uid": {
+              "type": "string"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_ip": {
+          "type": "string",
+          "format": "ipv4"
+        }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "description": "Gate execution results",
+      "properties": {
+        "security": {
+          "$ref": "#/definitions/gateResult"
+        },
+        "compliance": {
+          "$ref": "#/definitions/gateResult"
+        },
+        "performance": {
+          "$ref": "#/definitions/gateResult"
+        },
+        "supply-chain": {
+          "$ref": "#/definitions/gateResult"
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Performance metrics",
+      "properties": {
+        "latency": {
+          "type": "object",
+          "properties": {
+            "p50": {
+              "type": "number",
+              "minimum": 0
+            },
+            "p95": {
+              "type": "number",
+              "minimum": 0
+            },
+            "p99": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "throughput": {
+          "type": "object",
+          "properties": {
+            "requests_per_second": {
+              "type": "number",
+              "minimum": 0
+            },
+            "events_per_second": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "error_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "object",
+              "properties": {
+                "usage_percent": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            "memory": {
+              "type": "object",
+              "properties": {
+                "usage_percent": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            "storage": {
+              "type": "object",
+              "properties": {
+                "usage_percent": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sbom": {
+      "type": "object",
+      "description": "Software Bill of Materials",
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["SPDX-2.3", "CycloneDX"]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/component"
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Build provenance information",
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["in-toto", "SLSA"]
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "build_verified": {
+          "type": "boolean"
+        },
+        "source_verified": {
+          "type": "boolean"
+        },
+        "signature_valid": {
+          "type": "boolean"
+        },
+        "sbom_present": {
+          "type": "boolean"
+        }
+      }
+    },
+    "signatures": {
+      "type": "object",
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["Ed25519", "RSA-4096", "ECDSA"]
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "signers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "vulnerabilities": {
+      "type": "array",
+      "description": "Known vulnerabilities",
+      "items": {
+        "$ref": "#/definitions/vulnerability"
+      }
+    }
+  },
+  "definitions": {
+    "gateResult": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["passed", "failed", "warning"]
+        },
+        "message": {
+          "type": "string"
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "licenses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vulnerabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/vulnerability"
+          }
+        }
+      }
+    },
+    "vulnerability": {
+      "type": "object",
+      "required": ["id", "severity"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "CVE ID or similar"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low", "info"]
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "fixed_version": {
+          "type": "string",
+          "description": "Version where vulnerability is fixed"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

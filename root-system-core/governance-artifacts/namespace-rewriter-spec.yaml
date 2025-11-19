@@ -1,0 +1,407 @@
+# Namespace Rewriter Module Specification
+#
+# CI/CD-driven automation for namespace governance validation and enforcement
+
+$schema: "https://platform-governance/schemas/namespace-rewriter/v1.0.0"
+version: "1.0.0"
+description: "Namespace rewriter module for automated governance and validation"
+lastUpdated: "2025-11-05T13:02:40.291Z"
+
+metadata:
+  module: "namespace-rewriter"
+  namespace: "gov.tools.namespace-rewriter"
+  category: "governance-tools"
+  namespace-governed: true
+  auto-evolution: true
+  version: "1.0.0"
+
+# Module Purpose
+purpose:
+  primary: "Automated namespace governance validation and enforcement in CI/CD pipelines"
+  secondary:
+    - "Validate namespace compliance"
+    - "Generate namespace metadata"
+    - "Enforce naming conventions"
+    - "Auto-repair namespace violations"
+    - "Generate governance reports"
+
+# Capabilities
+capabilities:
+  validation:
+    - name: "Namespace Compliance Validation"
+      description: "Validate all modules comply with namespace conventions"
+      inputs: ["source-files", "namespace-registry"]
+      outputs: ["compliance-report"]
+
+    - name: "Metadata Completeness Check"
+      description: "Verify all modules have complete governance metadata"
+      inputs: ["namespace-metadata", "module-list"]
+      outputs: ["metadata-validation-report"]
+
+    - name: "Naming Convention Enforcement"
+      description: "Check filenames follow NN-kebab-case-name pattern"
+      inputs: ["file-list", "naming-rules"]
+      outputs: ["naming-violations"]
+
+    - name: "Circular Dependency Detection"
+      description: "Detect circular dependencies across namespace boundaries"
+      inputs: ["dependency-graph", "namespace-boundaries"]
+      outputs: ["circular-dependency-report"]
+
+  generation:
+    - name: "Metadata Generation"
+      description: "Auto-generate namespace metadata for new modules"
+      inputs: ["source-file", "namespace-hints"]
+      outputs: ["generated-metadata"]
+
+    - name: "Registry Update"
+      description: "Update namespace registry with new modules"
+      inputs: ["new-modules", "existing-registry"]
+      outputs: ["updated-registry"]
+
+    - name: "Compliance Report Generation"
+      description: "Generate comprehensive compliance reports"
+      inputs: ["validation-results", "namespace-coverage"]
+      outputs: ["compliance-report.json", "compliance-report.md"]
+
+  enforcement:
+    - name: "Auto-Repair"
+      description: "Automatically fix namespace violations"
+      inputs: ["violations", "repair-rules"]
+      outputs: ["fixed-files", "repair-log"]
+
+    - name: "CI/CD Gate"
+      description: "Block non-compliant changes in CI/CD pipeline"
+      inputs: ["pr-changes", "compliance-threshold"]
+      outputs: ["gate-decision", "failure-reasons"]
+
+# Configuration
+configuration:
+  registryPath: "governance-artifacts/namespace-registry.yaml"
+  metadataPath: "governance-artifacts/namespace-metadata.json"
+  rulesPath: "governance-artifacts/namespace-rules.yaml"
+
+  validation:
+    strictMode: true
+    failOnViolations: true
+    complianceThreshold: 95
+
+  autoRepair:
+    enabled: true
+    dryRun: false
+    backupOriginals: true
+
+  reporting:
+    format: ["json", "markdown", "html"]
+    includeDetails: true
+    generateCharts: true
+
+# CLI Interface
+cli:
+  commands:
+    validate:
+      description: "Validate namespace compliance"
+      usage: "namespace-rewriter validate [options]"
+      options:
+        - name: "--path"
+          type: "string"
+          description: "Path to validate"
+          required: false
+          default: "root-system-core/"
+
+        - name: "--strict"
+          type: "boolean"
+          description: "Enable strict mode"
+          required: false
+          default: true
+
+        - name: "--report"
+          type: "string"
+          description: "Output report file"
+          required: false
+          default: "compliance-report.json"
+
+      examples:
+        - "namespace-rewriter validate"
+        - "namespace-rewriter validate --path root-system-core/governance"
+        - "namespace-rewriter validate --strict --report report.json"
+
+    generate:
+      description: "Generate namespace metadata"
+      usage: "namespace-rewriter generate [options]"
+      options:
+        - name: "--module"
+          type: "string"
+          description: "Module path to generate metadata for"
+          required: true
+
+        - name: "--namespace"
+          type: "string"
+          description: "Target namespace"
+          required: false
+
+        - name: "--output"
+          type: "string"
+          description: "Output file"
+          required: false
+          default: "generated-metadata.json"
+
+      examples:
+        - "namespace-rewriter generate --module root-system-core/governance/evolution/evolutionEngine.ts"
+        - "namespace-rewriter generate --module root-system-core/intelligence/intelligenceGraph.ts --namespace intelligence.graph"
+
+    repair:
+      description: "Auto-repair namespace violations"
+      usage: "namespace-rewriter repair [options]"
+      options:
+        - name: "--dry-run"
+          type: "boolean"
+          description: "Show what would be fixed without making changes"
+          required: false
+          default: false
+
+        - name: "--backup"
+          type: "boolean"
+          description: "Backup files before repair"
+          required: false
+          default: true
+
+      examples:
+        - "namespace-rewriter repair --dry-run"
+        - "namespace-rewriter repair --backup"
+
+    report:
+      description: "Generate compliance report"
+      usage: "namespace-rewriter report [options]"
+      options:
+        - name: "--format"
+          type: "string"
+          description: "Report format (json, markdown, html)"
+          required: false
+          default: "markdown"
+
+        - name: "--output"
+          type: "string"
+          description: "Output file"
+          required: false
+          default: "namespace-compliance-report.md"
+
+      examples:
+        - "namespace-rewriter report"
+        - "namespace-rewriter report --format html --output report.html"
+
+# API Interface
+api:
+  methods:
+    validateNamespaceCompliance:
+      description: "Validate namespace compliance for given path"
+      parameters:
+        - name: "path"
+          type: "string"
+          required: true
+        - name: "options"
+          type: "ValidationOptions"
+          required: false
+      returns: "ComplianceReport"
+
+    generateMetadata:
+      description: "Generate metadata for a module"
+      parameters:
+        - name: "modulePath"
+          type: "string"
+          required: true
+        - name: "namespace"
+          type: "string"
+          required: false
+      returns: "ModuleMetadata"
+
+    updateRegistry:
+      description: "Update namespace registry with new module"
+      parameters:
+        - name: "moduleInfo"
+          type: "ModuleInfo"
+          required: true
+        - name: "registryPath"
+          type: "string"
+          required: false
+      returns: "RegistryUpdateResult"
+
+    detectCircularDependencies:
+      description: "Detect circular dependencies"
+      parameters:
+        - name: "dependencyGraph"
+          type: "DependencyGraph"
+          required: true
+      returns: "CircularDependency[]"
+
+# CI/CD Integration
+cicd:
+  github-actions:
+    workflow: ".github/workflows/namespace-governance.yml"
+    triggers:
+      - "pull_request"
+      - "push"
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v3"
+
+      - name: "Setup Node.js"
+        uses: "actions/setup-node@v3"
+        with:
+          node-version: "18"
+
+      - name: "Install Dependencies"
+        run: "npm ci"
+
+      - name: "Validate Namespace Compliance"
+        run: "npm run namespace:validate"
+
+      - name: "Generate Compliance Report"
+        run: "npm run namespace:report"
+
+      - name: "Upload Report"
+        uses: "actions/upload-artifact@v3"
+        with:
+          name: "namespace-compliance-report"
+          path: "governance-artifacts/compliance-report.md"
+
+      - name: "Comment on PR"
+        if: "github.event_name == 'pull_request'"
+        uses: "actions/github-script@v6"
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('governance-artifacts/compliance-report.md', 'utf8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: report
+            });
+
+  gitlab-ci:
+    job: "namespace-governance"
+    stage: "validate"
+    script:
+      - "npm ci"
+      - "npm run namespace:validate"
+      - "npm run namespace:report"
+    artifacts:
+      paths:
+        - "governance-artifacts/compliance-report.md"
+      reports:
+        junit: "governance-artifacts/compliance-report.xml"
+
+# NPM Scripts
+npm-scripts:
+  namespace:validate: "node scripts/namespace-rewriter.mjs validate"
+  namespace:generate: "node scripts/namespace-rewriter.mjs generate"
+  namespace:repair: "node scripts/namespace-rewriter.mjs repair --dry-run"
+  namespace:report: "node scripts/namespace-rewriter.mjs report --format markdown"
+  namespace:ci: "npm run namespace:validate && npm run namespace:report"
+
+# Rules Engine
+rules:
+  naming:
+    - rule: "filename-prefix"
+      pattern: "^[0-9]{2}-"
+      severity: "error"
+      message: "Filenames must start with numeric prefix (00-99)"
+
+    - rule: "filename-kebab-case"
+      pattern: "^[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*\\.(ts|tsx|js|jsx)$"
+      severity: "error"
+      message: "Filenames must use kebab-case"
+
+    - rule: "namespace-alignment"
+      pattern: "namespace matches directory structure"
+      severity: "warning"
+      message: "Namespace should align with directory structure"
+
+  metadata:
+    - rule: "metadata-required"
+      fields: ["namespace-governed", "version", "owner"]
+      severity: "error"
+      message: "All modules must have required metadata fields"
+
+    - rule: "version-format"
+      pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+      severity: "error"
+      message: "Version must follow semver format"
+
+  boundaries:
+    - rule: "strict-boundary-enforcement"
+      namespaces: ["supplychain"]
+      allowCrossBoundary: false
+      severity: "error"
+      message: "Supply chain namespace has strict boundary"
+
+    - rule: "circular-dependency-prevention"
+      severity: "error"
+      message: "Circular dependencies not allowed"
+
+# Outputs
+outputs:
+  compliance-report:
+    format: "markdown"
+    sections:
+      - "Executive Summary"
+      - "Compliance Metrics"
+      - "Violations"
+      - "Recommendations"
+
+  metadata-validation:
+    format: "json"
+    fields:
+      - "moduleId"
+      - "completeness"
+      - "missingFields"
+      - "status"
+
+  namespace-coverage:
+    format: "json"
+    metrics:
+      - "totalModules"
+      - "governedModules"
+      - "coveragePercentage"
+      - "namespaceBreakdown"
+
+# Error Handling
+errorHandling:
+  strictMode:
+    failOnError: true
+    exitCode: 1
+
+  gracefulMode:
+    failOnError: false
+    logErrors: true
+    generateReport: true
+
+# Logging
+logging:
+  level: "info"
+  format: "structured"
+  outputs:
+    - "console"
+    - "file:namespace-rewriter.log"
+    - "json:namespace-rewriter.json"
+
+# Performance
+performance:
+  caching:
+    enabled: true
+    ttl: 3600
+
+  parallelization:
+    enabled: true
+    maxWorkers: 4
+
+# Implementation Status
+implementation:
+  status: "specification-complete"
+  nextSteps:
+    - "Create TypeScript implementation"
+    - "Add unit tests"
+    - "Integrate with CI/CD"
+    - "Create documentation"
+    - "Deploy to production"

@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: velero
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloud-credentials
+  namespace: velero
+data:
+  cloud: <base64-encoded-aws-credentials>
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: velero
+  namespace: kube-system
+spec:
+  chart: velero
+  repo: https://vmware-tanzu.github.io/helm-charts
+  targetNamespace: velero
+  valuesContent: |-
+    configuration:
+      provider: aws
+      backupStorageLocation:
+        bucket: ai-platform-backup-bucket
+        config:
+          region: us-west-2
+          s3ForcePathStyle: false
+      volumeSnapshotLocation:
+        config:
+          region: us-west-2
+
+    credentials:
+      existingSecret: cloud-credentials
+
+    schedules:
+      daily-backup:
+        disabled: false
+        schedule: "0 2 * * *"
+        template:
+          ttl: "720h"
+          includedNamespaces:
+            - ai-platform-production
+            - ai-platform-staging
+          excludedResources:
+            - events
+            - events.events.k8s.io
+
+      weekly-backup:
+        disabled: false
+        schedule: "0 3 * * 0"
+        template:
+          ttl: "2160h"
+          includedNamespaces:
+            - ai-platform-production
