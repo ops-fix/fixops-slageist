@@ -1,0 +1,50 @@
+{
+  "_type": "https://in-toto.io/Statement/v0.1",
+  "predicateType": "https://slsa.dev/provenance/v0.2",
+  "subject": [
+    {
+      "name": "ai-architect-platform",
+      "digest": {
+        "sha256": "placeholder"
+      }
+    }
+  ],
+  "predicate": {
+    "builder": {
+      "id": "https://github.com/actions/runner"
+    },
+    "buildType": "https://github.com/Attestations/GitHubActionsWorkflow@v1",
+    "invocation": {
+      "configSource": {
+        "uri": "https://github.com/root-gov-dev/ops-core-root-system",
+        "digest": {
+          "sha1": "placeholder"
+        },
+        "entryPoint": ".github/workflows/build-provenance.yml"
+      },
+      "parameters": {
+        "version": "0.0.0",
+        "workflow": "Build Provenance & Attestation",
+        "event": "push"
+      }
+    },
+    "metadata": {
+      "buildStartedOn": "2025-11-18T00:00:00Z",
+      "buildFinishedOn": "2025-11-18T00:00:00Z",
+      "completeness": {
+        "parameters": true,
+        "environment": false,
+        "materials": true
+      },
+      "reproducible": false
+    },
+    "materials": [
+      {
+        "uri": "git+https://github.com/root-gov-dev/ops-core-root-system",
+        "digest": {
+          "sha1": "placeholder"
+        }
+      }
+    ]
+  }
+}

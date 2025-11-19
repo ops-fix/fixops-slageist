@@ -1,0 +1,124 @@
+ schema_version: "1.0.0"
+
+global_sla:
+  name: "production-sla"
+  description: "企業級生產環境 SLA"
+  
+  availability:
+    target: 99.99
+    unit: "%"
+  
+  latency:
+    p95: 50
+    p99: 100
+    p999: 500
+    unit: "ms"
+  
+  error_rate:
+    max: 1.0
+    unit: "%"
+
+system_slas:
+  api-server-prod:
+    name: "API Server - Production"
+    tier: "critical"
+    availability:
+      target: 99.99
+      critical_threshold: 99.95
+      warning_threshold: 99.97
+    latency:
+      p95: 50
+      warning_threshold: 60
+      critical_threshold: 100
+    error_rate:
+      max: 1.0
+      warning_threshold: 0.5
+      critical_threshold: 2.0
+    auto_remediation_triggers:
+      - trigger: "p95_latency_breach"
+        action: "auto_scale_up"
+        confidence: 0.95
+      - trigger: "error_rate_spike"
+        action: "restart_pods"
+        confidence: 0.80
+      - trigger: "cpu_saturation"
+        action: "scale_up_replicas"
+        confidence: 0.90
+
+  database-prod:
+    name: "Database - Production"
+    tier: "critical"
+    availability:
+      target: 99.999
+      critical_threshold: 99.995
+    latency:
+      p95: 10
+      warning_threshold: 15
+      critical_threshold: 30
+    error_rate:
+      max: 0.1
+      warning_threshold: 0.01
+      critical_threshold: 0.5
+    auto_remediation_triggers:
+      - trigger: "replication_lag"
+        action: "trigger_failover"
+        confidence: 0.40
+      - trigger: "connection_pool_exhaustion"
+        action: "increase_pool_size"
+        confidence: 0.85
+
+  cache-prod:
+    name: "Cache - Production"
+    tier: "high"
+    availability:
+      target: 99.9
+      critical_threshold: 99.5
+    latency:
+      p95: 5
+      warning_threshold: 10
+      critical_threshold: 20
+    auto_remediation_triggers:
+      - trigger: "cache_miss_rate_high"
+        action: "clear_stale_entries"
+        confidence: 0.95
+      - trigger: "cache_server_down"
+        action: "restart_cache_server"
+        confidence: 0.90
+
+breach_detection:
+  duration_threshold_seconds:
+    critical: 60
+    warning: 120
+  window_size_minutes: 5
+  severity_levels:
+    warning:
+      description: "輕微違規，不需要自動修復"
+      auto_remediate: false
+      escalate_to_human: false
+    medium:
+      description: "中度違規，嘗試自動修復"
+      auto_remediate: true
+      escalate_to_human: false
+    critical:
+      description: "嚴重違規，需要人工審查"
+      auto_remediate: false
+      escalate_to_human: true
+
+remediation_priority:
+  levels:
+    critical:
+      max_wait_time_seconds: 60
+      max_retries: 5
+      auto_execute: false
+    high:
+      max_wait_time_seconds: 300
+      max_retries: 3
+      auto_execute: true
+    medium:
+      max_wait_time_seconds: 900
+      max_retries: 2
+      auto_execute: true
+    low:
+      max_wait_time_seconds: 3600
+      max_retries: 1
+      auto_execute: true

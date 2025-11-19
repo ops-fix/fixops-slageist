@@ -1,0 +1,96 @@
+{{- if .Values.governance.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "governance-core.fullname" . }}-config
+  namespace: {{ include "governance-core.namespace" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    governance:
+      autoEvolution: {{ .Values.config.governance.autoEvolution }}
+      eventDriven: {{ .Values.config.governance.eventDriven }}
+      selfHealing: {{ .Values.config.governance.selfHealing }}
+      evolution:
+        enabled: {{ .Values.governance.evolution.enabled }}
+        checkInterval: {{ .Values.governance.evolution.checkInterval }}
+        autoRepair: {{ .Values.governance.evolution.autoRepair }}
+      events:
+        enabled: {{ .Values.governance.events.enabled }}
+        channels:
+          {{- toYaml .Values.governance.events.channels | nindent 10 }}
+      selfHealing:
+        enabled: {{ .Values.governance.selfHealing.enabled }}
+        detectionInterval: {{ .Values.governance.selfHealing.detectionInterval }}
+        maxRetries: {{ .Values.governance.selfHealing.maxRetries }}
+    
+    intelligence:
+      enabled: {{ .Values.intelligence.enabled }}
+      semanticAnalysis: {{ .Values.config.intelligence.semanticAnalysis }}
+      patternRecognition: {{ .Values.config.intelligence.patternRecognition }}
+      semantic:
+        enabled: {{ .Values.intelligence.semantic.enabled }}
+      validatorGenerator:
+        enabled: {{ .Values.intelligence.validatorGenerator.enabled }}
+        autoGenerate: {{ .Values.intelligence.validatorGenerator.autoGenerate }}
+      promptTracker:
+        enabled: {{ .Values.intelligence.promptTracker.enabled }}
+    
+    modules:
+      audit:
+        enabled: {{ .Values.modules.audit.enabled }}
+        retention: {{ .Values.modules.audit.retention }}
+      compliance:
+        enabled: {{ .Values.modules.compliance.enabled }}
+        scanInterval: {{ .Values.modules.compliance.scanInterval }}
+      orchestrator:
+        enabled: {{ .Values.modules.orchestrator.enabled }}
+        conflictDetection: {{ .Values.modules.orchestrator.conflictDetection }}
+        policyOverride: {{ .Values.modules.orchestrator.policyOverride }}
+      supplyChain:
+        enabled: {{ .Values.modules.supplyChain.enabled }}
+        sbom:
+          enabled: {{ .Values.modules.supplyChain.sbom.enabled }}
+          format: {{ .Values.modules.supplyChain.sbom.format }}
+        attestation:
+          enabled: {{ .Values.modules.supplyChain.attestation.enabled }}
+          cosign: {{ .Values.modules.supplyChain.attestation.cosign }}
+          rekor: {{ .Values.modules.supplyChain.attestation.rekor }}
+        vulnerability:
+          enabled: {{ .Values.modules.supplyChain.vulnerability.enabled }}
+          scanner: {{ .Values.modules.supplyChain.vulnerability.scanner }}
+          maxCritical: {{ .Values.modules.supplyChain.vulnerability.maxCritical }}
+          maxHigh: {{ .Values.modules.supplyChain.vulnerability.maxHigh }}
+    
+    observability:
+      enabled: {{ .Values.observability.enabled }}
+      logging:
+        enabled: {{ .Values.observability.logging.enabled }}
+        level: {{ .Values.observability.logging.level }}
+        format: {{ .Values.observability.logging.format }}
+      tracing:
+        enabled: {{ .Values.observability.tracing.enabled }}
+        {{- if .Values.observability.tracing.enabled }}
+        jaeger:
+          endpoint: {{ .Values.observability.tracing.jaeger.endpoint }}
+        {{- end }}
+      metrics:
+        enabled: {{ .Values.observability.metrics.enabled }}
+        {{- if .Values.observability.metrics.serviceMonitor.enabled }}
+        serviceMonitor:
+          enabled: true
+          interval: {{ .Values.observability.metrics.serviceMonitor.interval }}
+        {{- end }}
+    
+    channels:
+      websocket:
+        enabled: {{ .Values.config.channels.websocket.enabled }}
+        port: {{ .Values.config.channels.websocket.port }}
+      sse:
+        enabled: {{ .Values.config.channels.sse.enabled }}
+        port: {{ .Values.config.channels.sse.port }}
+      rest:
+        enabled: {{ .Values.config.channels.rest.enabled }}
+        port: {{ .Values.config.channels.rest.port }}
+{{- end }}

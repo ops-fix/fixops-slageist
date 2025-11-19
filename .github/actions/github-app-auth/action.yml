@@ -1,0 +1,141 @@
+# Reusable Composite Action: GitHub App Authentication
+# Purpose: Generate short-lived tokens from GitHub App credentials for secure automation
+# Enables workflows to use elevated permissions without PATs
+name: 'GitHub App Authentication'
+description: 'Generate installation access tokens from GitHub App credentials for secure, scoped automation'
+author: 'Platform Security'
+branding:
+  color: 'green'
+  icon: 'lock'
+
+inputs:
+  app-id:
+    description: 'GitHub App ID'
+    required: true
+  private-key:
+    description: 'GitHub App private key (PEM format)'
+    required: true
+  installation-id:
+    description: 'GitHub App installation ID (optional, will be auto-detected if not provided)'
+    required: false
+    default: ''
+  repository:
+    description: 'Repository to generate token for (format: owner/repo, defaults to current repository)'
+    required: false
+    default: ''
+
+outputs:
+  token:
+    description: 'Generated GitHub App installation access token'
+    value: ${{ steps.generate-token.outputs.token }}
+  token-expiration:
+    description: 'Token expiration timestamp (ISO 8601)'
+    value: ${{ steps.generate-token.outputs.expiration }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Validate inputs
+      shell: bash
+      run: |
+        if [ -z "${{ inputs.app-id }}" ]; then
+          echo "::error::GitHub App ID is required"
+          exit 1
+        fi
+        if [ -z "${{ inputs.private-key }}" ]; then
+          echo "::error::GitHub App private key is required"
+          exit 1
+        fi
+
+    - name: Setup Node.js for JWT generation
+      uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+      with:
+        node-version: '20'
+
+    - name: Generate JWT and installation token
+      id: generate-token
+      shell: bash
+      env:
+        APP_ID: ${{ inputs.app-id }}
+        PRIVATE_KEY: ${{ inputs.private-key }}
+        INSTALLATION_ID: ${{ inputs.installation-id }}
+        REPOSITORY: ${{ inputs.repository }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+      run: |
+        # Install required dependencies
+        npm install --no-save jsonwebtoken @octokit/rest
+
+        # Create token generation script
+        cat > generate_token.js << 'EOFJS'
+        const jwt = require('jsonwebtoken');
+        const { Octokit } = require('@octokit/rest');
+        const fs = require('fs');
+
+        async function generateToken() {
+          try {
+            const appId = process.env.APP_ID;
+            const privateKey = process.env.PRIVATE_KEY;
+            let installationId = process.env.INSTALLATION_ID;
+            const repository = process.env.REPOSITORY || process.env.GITHUB_REPOSITORY;
+
+            // Generate JWT for GitHub App
+            const now = Math.floor(Date.now() / 1000);
+            const payload = {
+              iat: now - 60, // Issued 60 seconds ago
+              exp: now + (10 * 60), // Expires in 10 minutes
+              iss: appId
+            };
+
+            const token = jwt.sign(payload, privateKey, { algorithm: 'RS256' });
+
+            // Create Octokit instance with JWT
+            const octokit = new Octokit({
+              auth: token
+            });
+
+            // Get installation ID if not provided
+            if (!installationId) {
+              const [owner, repo] = repository.split('/');
+              const { data: installation } = await octokit.apps.getRepoInstallation({
+                owner,
+                repo
+              });
+              installationId = installation.id;
+              console.log(`Auto-detected installation ID: ${installationId}`);
+            }
+
+            // Generate installation access token
+            const { data: installationToken } = await octokit.apps.createInstallationAccessToken({
+              installation_id: installationId
+            });
+
+            // Set outputs
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `token=${installationToken.token}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `expiration=${installationToken.expires_at}\n`);
+            
+            console.log('✅ Successfully generated installation access token');
+            console.log(`Token expires at: ${installationToken.expires_at}`);
+          } catch (error) {
+            console.error('❌ Error generating token:', error.message);
+            if (error.response) {
+              console.error('Response:', error.response.data);
+            }
+            process.exit(1);
+          }
+        }
+
+        generateToken();
+        EOFJS
+
+        # Execute token generation
+        node generate_token.js
+
+        # Clean up
+        rm -f generate_token.js
+        rm -rf node_modules package-lock.json
+
+    - name: Mask token
+      shell: bash
+      run: |
+        # Mask the token in logs for security
+        echo "::add-mask::${{ steps.generate-token.outputs.token }}"
