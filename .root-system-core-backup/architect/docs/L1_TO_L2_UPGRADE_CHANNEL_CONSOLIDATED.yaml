@@ -1,0 +1,1192 @@
+---
+apiVersion: governance.platform/v2
+kind: UpgradeChannel
+metadata:
+  name: l1-to-l2-consolidated-upgrade-channel
+  description: 'Level 1 胚胎期 → Level 2 幼体期完整整合升级通道'
+  version: '2.0.0'
+  consolidated: true # 标记为整合版本
+
+spec:
+  source_level: 'L1-Embryonic-Consolidated'
+  target_level: 'L2-Juvenile-Consolidated'
+  upgrade_type: 'evolutionary-consolidated' # 演化式整合升级
+
+  # 整合说明
+  consolidation_mapping:
+    l1_sources:
+      - 'L1 Constitutional Baseline'
+      - 'Level 1 Embryonic (Original)'
+    l2_sources:
+      - 'L2 Platform Baseline'
+      - 'L3 Application Baseline'
+      - 'L4 Workload Baseline'
+      - 'Level 2 Juvenile (Original)'
+
+  # 升级前提条件（增强版）
+  prerequisites:
+    stability_requirements:
+      min_uptime: '72h'
+      max_restart_count: 5
+      health_score_threshold: 0.95
+
+      # 新增L1整合组件健康检查
+      l1_components:
+        canonical_engine:
+          health_check: 'http://canonical-engine-svc:8081/health'
+          min_availability: 0.99
+        gate_execution_engine:
+          health_check: 'http://gate-execution-engine-svc:8084/health'
+          min_availability: 0.99
+        policy_enforcer:
+          health_check: 'http://policy-enforcer-svc:8083/health'
+          min_availability: 0.99
+        provenance_manager:
+          health_check: 'http://provenance-manager-svc:8085/health'
+          min_availability: 0.95
+
+    performance_requirements:
+      # L1 Embryonic性能要求
+      gate_execution_p99: '< 100ms'
+      api_response_p95: '< 200ms'
+      event_processing_rate: 100 # events/sec
+      policy_evaluation_success_rate: 0.98
+      max_error_rate: 0.01
+
+      # 供应链完整性验证
+      sbom_verification_rate: 1.0
+      signature_verification_rate: 1.0
+      provenance_check_success_rate: 0.99
+
+    functional_requirements:
+      # DNA完整性
+      - name: 'dna_integrity'
+        check: 'dna.integrity_score >= 0.95'
+        critical: true
+        components: ['security_baseline', 'compliance_framework', 'performance_optimization']
+
+      # Gate拓扑完整性
+      - name: 'gate_topology_integrity'
+        check: 'gates.all_operational && gates.dag_valid'
+        critical: true
+        gates: ['security-gate', 'compliance-gate', 'performance-gate', 'supply-chain-gate']
+
+      # 细胞通信
+      - name: 'cell_communication'
+        check: 'cells.communication_success_rate >= 0.99'
+        critical: true
+
+      # Schema验证框架
+      - name: 'schema_validation'
+        check: 'schema.validation_success_rate >= 0.99'
+        critical: true
+
+      # 供应链完整性
+      - name: 'supply_chain_integrity'
+        check: 'supply_chain.attestation_valid && supply_chain.sbom_complete'
+        critical: true
+
+      # Zero-Trust安全
+      - name: 'zero_trust_security'
+        check: 'security.mtls_enabled && security.jwt_validation_active'
+        critical: true
+
+    resource_requirements:
+      # L2需要的额外资源
+      min_cpu_available: '8000m' # 4个细胞的总需求
+      min_memory_available: '20Gi'
+      min_storage_available: '120Gi' # 包括BadgerDB存储
+
+      # NATS JetStream资源
+      jetstream_memory: '10GB'
+      jetstream_storage: '100GB'
+
+  # 升级阶段（增强版）
+  phases:
+    # ============================================================
+    # 阶段 1: 准备阶段（增强）
+    # ============================================================
+    - name: 'preparation'
+      description: '准备升级环境与备份（包含L2/L3/L4组件）'
+      estimated_duration: '45m'
+      rollback_enabled: true
+
+      steps:
+        - name: 'backup_l1_consolidated_state'
+          type: 'backup'
+          config:
+            backup_targets:
+              # 原有L1数据
+              - 'dna_repository'
+              - 'cell_states'
+              - 'event_history'
+              - 'metrics_data'
+
+              # 新增整合组件数据
+              - 'gate_execution_history'
+              - 'policy_decisions'
+              - 'provenance_attestations'
+              - 'sbom_repository'
+              - 'schema_registry'
+              - 'canonical_engine_cache'
+
+            backup_location: 's3://governance-backups/l1-consolidated-to-l2/'
+            encryption: true
+            compression: true
+            retention: '90d'
+
+        - name: 'validate_prerequisites'
+          type: 'validation'
+          config:
+            validators:
+              - 'stability_check'
+              - 'performance_check'
+              - 'resource_check'
+              - 'gate_topology_check'
+              - 'supply_chain_integrity_check'
+              - 'zero_trust_security_check'
+            fail_fast: true
+            parallel_execution: true
+
+        - name: 'prepare_l2_consolidated_components'
+          type: 'preparation'
+          config:
+            # 多细胞组件
+            cell_components:
+              - name: 'sensor_cell'
+                image: 'governance-platform/sensor:l2-consolidated-v2.0'
+                pre_pull: true
+                dependencies: ['nats-jetstream']
+
+              - name: 'reflex_cell'
+                image: 'governance-platform/reflex:l2-consolidated-v2.0'
+                pre_pull: true
+                dependencies: ['nats-jetstream', 'memory-cell']
+
+              - name: 'memory_cell'
+                image: 'governance-platform/memory:l2-consolidated-v2.0'
+                pre_pull: true
+                dependencies: ['badgerdb']
+
+              - name: 'learning_cell'
+                image: 'governance-platform/learning:l2-consolidated-v2.0'
+                pre_pull: true
+                dependencies: ['memory-cell']
+
+            # L2平台组件
+            platform_components:
+              - name: 'istio'
+                version: '1.20+'
+                pre_install_check: true
+
+              - name: 'prometheus'
+                version: 'v2.45+'
+                pre_install_check: true
+
+              - name: 'grafana'
+                version: 'v10.0+'
+                pre_install_check: true
+
+              - name: 'jaeger'
+                version: 'v1.50+'
+                pre_install_check: true
+
+            # NATS JetStream
+            infrastructure_components:
+              - name: 'nats-jetstream'
+                replicas: 3
+                memory_store: '10GB'
+                file_store: '100GB'
+                pre_install: true
+
+        - name: 'create_shadow_environment'
+          type: 'infrastructure'
+          config:
+            shadow_namespace: 'governance-l2-shadow'
+            resources:
+              cpu: '4000m'
+              memory: '10Gi'
+            purpose: '零风险测试L2功能'
+
+    # ============================================================
+    # 阶段 2: DNA演化（增强）
+    # ============================================================
+    - name: 'dna_evolution'
+      description: '演化DNA基因序列以支持L2完整能力'
+      estimated_duration: '20m'
+      rollback_enabled: true
+
+      steps:
+        - name: 'add_l2_consolidated_genes'
+          type: 'gene_injection'
+          config:
+            new_genes:
+              # ========== 多细胞基因 ==========
+              # 感知基因
+              - name: 'multi_source_sensing'
+                sequence: 'R0VORS1NVUxUSS1TRU5TT1I6S3ViZXJuZXRlcytHaXQrQ0lDRCtTZWN1cml0eQ=='
+                priority: 'critical'
+                expression_target: 'sensor_cell'
+                capabilities:
+                  - 'kubernetes_watch_api'
+                  - 'git_webhook_receiver'
+                  - 'cicd_event_integration'
+                  - 'security_scanner_integration'
+
+              # 反射基因
+              - name: 'reflex_arc'
+                sequence: 'R0VORS1SRUZMRVgtQVJDOjUwbXMrQ29uZGl0aW9uK0FjdGlvbg=='
+                priority: 'critical'
+                expression_target: 'reflex_cell'
+                capabilities:
+                  - 'condition_evaluation'
+                  - 'action_execution'
+                  - 'parallel_processing'
+                  - 'circuit_breaker'
+
+              # 记忆基因
+              - name: 'event_memory'
+                sequence: 'R0VORS1FVkVOVC1NRU1PUlk6QmFkZ2VyREIrMzBkYXlzK0luZGV4'
+                priority: 'high'
+                expression_target: 'memory_cell'
+                capabilities:
+                  - 'badgerdb_storage'
+                  - '30day_retention'
+                  - 'indexed_query'
+                  - 'compression'
+
+              # 学习基因
+              - name: 'pattern_learning'
+                sequence: 'R0VORS1QQVRURVJOLUxFQVJOOkFwcmlvcmkrRlBHcm93dGg='
+                priority: 'high'
+                expression_target: 'learning_cell'
+                capabilities:
+                  - 'apriori_algorithm'
+                  - 'fpgrowth_algorithm'
+                  - 'anomaly_detection'
+                  - 'recommendation_generation'
+
+              # ========== L2平台基因 ==========
+              # 服务网格基因
+              - name: 'service_mesh'
+                sequence: 'R0VORS1TRVJWSUNFLUFTTU86SXN0aW8rbVRMUytUcmFmZmljTWdtdA=='
+                priority: 'high'
+                expression_target: 'platform_layer'
+                capabilities:
+                  - 'istio_service_mesh'
+                  - 'mtls_encryption'
+                  - 'traffic_management'
+                  - 'circuit_breaker'
+
+              # 可观测性基因
+              - name: 'observability_platform'
+                sequence: 'R0VORS1PQlNFUlZBQklMSVRZOlByb21ldGhldXMrR3JhZmFuYStKYWVnZXI='
+                priority: 'high'
+                expression_target: 'platform_layer'
+                capabilities:
+                  - 'prometheus_metrics'
+                  - 'grafana_dashboards'
+                  - 'jaeger_tracing'
+                  - 'zipkin_compatible'
+
+              # ========== L3应用基因 ==========
+              # 应用治理基因
+              - name: 'application_governance'
+                sequence: 'R0VORS1BUFAtR09WOk5ldHdvcmtpbmcrT2JzZXJ2YWJpbGl0eStQb2xpY3k='
+                priority: 'medium'
+                expression_target: 'application_layer'
+                capabilities:
+                  - 'app_network_policies'
+                  - 'app_observability'
+                  - 'app_deployment_policies'
+
+              # ========== L4工作负载基因 ==========
+              # 工作负载治理基因
+              - name: 'workload_governance'
+                sequence: 'R0VORS1XT1JLTE9BRC1HT1Y6U2VjdXJpdHkrQXV0b3NjYWxpbmcrTmV0d29ya2luZw=='
+                priority: 'medium'
+                expression_target: 'workload_layer'
+                capabilities:
+                  - 'pod_security_policies'
+                  - 'hpa_vpa_keda'
+                  - 'workload_networking'
+                  - 'workload_observability'
+
+        - name: 'evolve_existing_genes'
+          type: 'gene_mutation'
+          config:
+            mutations:
+              # Canonical Engine增强
+              - gene: 'canonical-transformation'
+                mutation_type: 'enhancement'
+                changes:
+                  - 'add_cloudevents_support'
+                  - 'add_realtime_processing'
+
+              # Schema Framework增强
+              - gene: 'schema-validation'
+                mutation_type: 'enhancement'
+                changes:
+                  - 'add_runtime_validation'
+                  - 'add_performance_optimization'
+
+              # Policy Layer增强
+              - gene: 'policy-execution'
+                mutation_type: 'enhancement'
+                changes:
+                  - 'add_adaptive_thresholds'
+                  - 'add_learning_integration'
+
+              # Supply Chain增强
+              - gene: 'supply-chain-integrity'
+                mutation_type: 'enhancement'
+                changes:
+                  - 'add_continuous_verification'
+                  - 'add_runtime_attestation'
+
+        - name: 'validate_dna_compatibility'
+          type: 'validation'
+          config:
+            checks:
+              - 'gene_expression_test'
+              - 'protein_synthesis_test'
+              - 'cellular_function_test'
+              - 'multi_layer_compatibility_test' # 新增：多层兼容性测试
+
+    # ============================================================
+    # 阶段 3: 细胞分化（大幅增强）
+    # ============================================================
+    - name: 'cell_differentiation'
+      description: '从单细胞分化为多细胞+多层级架构'
+      estimated_duration: '40m'
+      rollback_enabled: true
+
+      steps:
+        # ========== 多细胞分化 ==========
+        - name: 'create_sensor_cell'
+          type: 'cell_division'
+          config:
+            parent_cell: 'core-cell'
+            specialization: 'multi_source_sensor'
+            dna_template: 'multi_source_sensing'
+            initial_replicas: 2
+            resources:
+              requests:
+                cpu: '500m'
+                memory: '1Gi'
+              limits:
+                cpu: '1000m'
+                memory: '2Gi'
+            event_sources:
+              - 'kubernetes'
+              - 'git'
+              - 'cicd'
+              - 'security'
+            output: 'nats://nats-jetstream:4222'
+
+        - name: 'create_reflex_cell'
+          type: 'cell_division'
+          config:
+            parent_cell: 'core-cell'
+            specialization: 'reflex_arc_engine'
+            dna_template: 'reflex_arc'
+            initial_replicas: 3
+            resources:
+              requests:
+                cpu: '2000m'
+                memory: '4Gi'
+              limits:
+                cpu: '4000m'
+                memory: '8Gi'
+            worker_count: 10
+            queue_capacity: 1000
+            p99_latency_target: '50ms'
+
+        - name: 'create_memory_cell'
+          type: 'cell_division'
+          config:
+            parent_cell: 'core-cell'
+            specialization: 'memory_store'
+            dna_template: 'event_memory'
+            initial_replicas: 2
+            resources:
+              requests:
+                cpu: '1000m'
+                memory: '8Gi'
+              limits:
+                cpu: '2000m'
+                memory: '16Gi'
+            persistent_volume:
+              size: '100Gi'
+              storage_class: 'fast-ssd'
+            backend: 'badgerdb'
+            retention:
+              events: '30d'
+              decisions: '90d'
+
+        - name: 'create_learning_cell'
+          type: 'cell_division'
+          config:
+            parent_cell: 'core-cell'
+            specialization: 'learning_engine'
+            dna_template: 'pattern_learning'
+            initial_replicas: 1
+            resources:
+              requests:
+                cpu: '4000m'
+                memory: '16Gi'
+              limits:
+                cpu: '8000m'
+                memory: '32Gi'
+            algorithms:
+              - 'apriori'
+              - 'fpgrowth'
+            learning_rate: 0.01
+            min_confidence: 0.8
+
+        # ========== L2平台组件部署 ==========
+        - name: 'deploy_service_mesh'
+          type: 'platform_deployment'
+          config:
+            component: 'istio'
+            version: '1.20+'
+            features:
+              - 'mtls'
+              - 'traffic_management'
+              - 'circuit_breaker'
+              - 'retries'
+            injection: 'automatic'
+            namespaces: ['governance-l2-juvenile']
+
+        - name: 'deploy_observability_platform'
+          type: 'platform_deployment'
+          config:
+            components:
+              - name: 'prometheus'
+                retention: '30d'
+                scrape_interval: '30s'
+
+              - name: 'grafana'
+                dashboards:
+                  - 'level-2-overview'
+                  - 'platform-services'
+                  - 'application-metrics'
+                  - 'workload-resources'
+
+              - name: 'loki'
+                retention: '7d'
+                chunk_target_size: '1572864'
+
+              - name: 'tempo'
+                retention: '7d'
+                sampling_rate: 0.1
+
+              - name: 'jaeger'
+                sampling_strategy: 'probabilistic'
+                sampling_param: 0.1
+
+        # ========== L3应用层组件 ==========
+        - name: 'deploy_application_governance'
+          type: 'layer_deployment'
+          config:
+            layer: 'L3-Application'
+            components:
+              - name: 'app_network_policies'
+                enforcement: 'strict'
+
+              - name: 'app_observability'
+                instrumentation: 'opentelemetry'
+
+              - name: 'app_deployment_policies'
+                validation: 'pre-deployment'
+
+        # ========== L4工作负载层组件 ==========
+        - name: 'deploy_workload_governance'
+          type: 'layer_deployment'
+          config:
+            layer: 'L4-Workload'
+            components:
+              - name: 'pod_security_policies'
+                level: 'restricted'
+                enforcement: 'enforce'
+
+              - name: 'autoscaling'
+                hpa: true
+                vpa: true
+                keda: true
+
+              - name: 'workload_networking'
+                service_mesh_enabled: true
+
+              - name: 'workload_observability'
+                metrics: true
+                logs: true
+                traces: true
+
+        # ========== 细胞间通信建立 ==========
+        - name: 'establish_cell_communication'
+          type: 'networking'
+          config:
+            communication_protocol: 'grpc'
+            service_mesh: 'istio'
+            mtls: true
+            circuit_breaker: true
+            retry_policy:
+              attempts: 3
+              per_try_timeout: '10s'
+
+    # ============================================================
+    # 阶段 4: 神经网络建立（增强）
+    # ============================================================
+    - name: 'neural_network_establishment'
+      description: '建立完整的事件神经网络（包含所有层级）'
+      estimated_duration: '15m'
+      rollback_enabled: true
+
+      steps:
+        - name: 'deploy_nats_jetstream'
+          type: 'infrastructure'
+          config:
+            component: 'nats-jetstream'
+            cluster:
+              replicas: 3
+              jetstream:
+                max_memory_store: '10GB'
+                max_file_store: '100GB'
+
+            streams:
+              - name: 'governance_events'
+                subjects:
+                  - 'governance.events.policy.*'
+                  - 'governance.events.security.*'
+                  - 'governance.events.deployment.*'
+                  - 'governance.events.performance.*'
+                retention: 'limits'
+                max_age: '30d'
+                max_msgs: 10000000
+                storage: 'file'
+                replicas: 3
+
+              - name: 'governance_decisions'
+                subjects:
+                  - 'governance.decisions.*'
+                retention: 'limits'
+                max_age: '90d'
+                storage: 'file'
+
+              - name: 'governance_recommendations'
+                subjects:
+                  - 'governance.recommendations.*'
+                retention: 'work-queue'
+                max_age: '7d'
+
+        - name: 'wire_sensor_to_bus'
+          type: 'connection'
+          config:
+            source: 'sensor_cell'
+            target: 'nats-jetstream'
+            channel: 'governance.events.*'
+            protocol: 'pub'
+            qos: 'at-least-once'
+
+        - name: 'wire_bus_to_reflex'
+          type: 'connection'
+          config:
+            source: 'nats-jetstream'
+            target: 'reflex_cell'
+            channel: 'governance.events.*'
+            protocol: 'sub'
+            consumer: 'reflex_cell_consumer'
+            qos: 'at-least-once'
+
+        - name: 'wire_reflex_to_memory'
+          type: 'connection'
+          config:
+            source: 'reflex_cell'
+            target: 'memory_cell'
+            protocol: 'grpc'
+            async_write: true
+            buffering: true
+
+        - name: 'wire_memory_to_learning'
+          type: 'connection'
+          config:
+            source: 'memory_cell'
+            target: 'learning_cell'
+            protocol: 'grpc'
+            query_pattern: 'request-response'
+            timeout: '5s'
+
+        - name: 'wire_learning_to_reflex'
+          type: 'connection'
+          config:
+            source: 'learning_cell'
+            target: 'reflex_cell'
+            channel: 'governance.reflexes.optimize'
+            protocol: 'pub-sub'
+            qos: 'exactly-once'
+
+    # ============================================================
+    # 阶段 5: 功能激活（大幅增强）
+    # ============================================================
+    - name: 'function_activation'
+      description: '激活所有L2整合功能（多细胞+平台+应用+工作负载）'
+      estimated_duration: '30m'
+      rollback_enabled: true
+
+      steps:
+        # ========== 多细胞功能激活 ==========
+        - name: 'activate_multi_source_sensing'
+          type: 'activation'
+          config:
+            component: 'multi_source_sensor'
+            features:
+              - 'kubernetes_events'
+              - 'git_webhooks'
+              - 'cicd_integration'
+              - 'security_scanners'
+              - 'metrics_source' # 新增：Prometheus指标源
+            gradual_rollout: true
+            rollout_percentage: [10, 25, 50, 100]
+            rollout_interval: '3m'
+
+        - name: 'activate_reflex_arcs'
+          type: 'activation'
+          config:
+            component: 'reflex_arc_engine'
+            initial_arcs:
+              # 策略反射弧
+              - 'policy_violation_arc'
+              - 'compliance_auto_remediate_arc'
+
+              # 部署反射弧
+              - 'deployment_failed_arc'
+              - 'config_drift_heal_arc'
+
+              # 安全反射弧
+              - 'security_alert_arc'
+              - 'malware_quarantine_arc'
+
+              # 性能反射弧
+              - 'resource_exhaustion_arc'
+              - 'performance_degradation_arc'
+
+            enable_learning: true
+            adaptive_thresholds: true
+
+        - name: 'activate_memory_formation'
+          type: 'activation'
+          config:
+            component: 'memory_store'
+            retention:
+              events: '30d'
+              decisions: '90d'
+              patterns: '365d'
+            indexing: true
+            compression: true
+            backup:
+              enabled: true
+              schedule: '0 3 * * *'
+
+        - name: 'activate_pattern_learning'
+          type: 'activation'
+          config:
+            component: 'learning_engine'
+            learning_targets:
+              - 'event_patterns'
+              - 'anomaly_detection'
+              - 'policy_effectiveness'
+              - 'performance_optimization'
+            learning_rate: 0.01
+            min_confidence: 0.80
+            batch_size: 100
+            update_interval: '1h'
+
+        # ========== L2平台功能激活 ==========
+        - name: 'activate_service_mesh'
+          type: 'activation'
+          config:
+            component: 'istio'
+            features:
+              - name: 'mtls'
+                mode: 'STRICT'
+                min_tls_version: 'TLS1_3'
+
+              - name: 'traffic_management'
+                load_balancer: 'LEAST_CONN'
+                connection_pool: true
+                circuit_breaker:
+                  consecutive_5xx: 5
+                  interval: '30s'
+
+              - name: 'retry_policy'
+                attempts: 3
+                per_try_timeout: '10s'
+                retry_on: '5xx,reset,connect-failure'
+
+        - name: 'activate_observability_platform'
+          type: 'activation'
+          config:
+            components:
+              - component: 'prometheus'
+                scrape_targets:
+                  - 'sensor_cell'
+                  - 'reflex_cell'
+                  - 'memory_cell'
+                  - 'learning_cell'
+                  - 'istio_metrics'
+
+              - component: 'grafana'
+                provision_dashboards: true
+                dashboards:
+                  - 'level-2-overview'
+                  - 'cell-health'
+                  - 'platform-services'
+                  - 'application-metrics'
+                  - 'workload-resources'
+
+              - component: 'jaeger'
+                enable_sampling: true
+                sampling_rate: 0.1
+
+        # ========== L3应用功能激活 ==========
+        - name: 'activate_application_governance'
+          type: 'activation'
+          config:
+            layer: 'L3-Application'
+            features:
+              - name: 'app_network_policies'
+                default_deny: true
+                tier_isolation: true
+
+              - name: 'app_observability'
+                instrumentation: 'opentelemetry'
+                auto_instrument: true
+
+              - name: 'app_deployment_policies'
+                require_health_checks: true
+                require_resource_limits: true
+
+        # ========== L4工作负载功能激活 ==========
+        - name: 'activate_workload_governance'
+          type: 'activation'
+          config:
+            layer: 'L4-Workload'
+            features:
+              - name: 'pod_security'
+                level: 'restricted'
+                enforcement: 'enforce'
+
+              - name: 'autoscaling'
+                hpa:
+                  enabled: true
+                  min_replicas: 2
+                  max_replicas: 10
+                  target_cpu: 70
+                vpa:
+                  enabled: true
+                  update_mode: 'Auto'
+                keda:
+                  enabled: true
+                  scalers: ['prometheus', 'nats']
+
+              - name: 'workload_observability'
+                collect_metrics: true
+                collect_logs: true
+                collect_traces: true
+
+    # ============================================================
+    # 阶段 6: 验证与稳定（大幅增强）
+    # ============================================================
+    - name: 'validation_and_stabilization'
+      description: '全面验证所有层级功能并等待系统稳定'
+      estimated_duration: '45m'
+      rollback_enabled: true
+
+      steps:
+        - name: 'run_consolidated_functional_tests'
+          type: 'testing'
+          config:
+            test_suites:
+              # 多细胞测试
+              - name: 'multi_source_sensing_test'
+                scenarios:
+                  - 'kubernetes_event_ingestion'
+                  - 'git_webhook_processing'
+                  - 'cicd_event_integration'
+                  - 'security_scanner_integration'
+
+              - name: 'reflex_arc_test'
+                scenarios:
+                  - 'policy_violation_response'
+                  - 'deployment_failure_rollback'
+                  - 'security_alert_quarantine'
+                  - 'resource_exhaustion_scale'
+
+              - name: 'memory_storage_test'
+                scenarios:
+                  - 'event_persistence'
+                  - 'query_performance'
+                  - 'retention_policy'
+                  - 'backup_restore'
+
+              - name: 'pattern_learning_test'
+                scenarios:
+                  - 'pattern_discovery'
+                  - 'anomaly_detection'
+                  - 'recommendation_generation'
+
+              # L2平台测试
+              - name: 'service_mesh_test'
+                scenarios:
+                  - 'mtls_encryption'
+                  - 'traffic_management'
+                  - 'circuit_breaker'
+                  - 'retry_policy'
+
+              - name: 'observability_platform_test'
+                scenarios:
+                  - 'metrics_collection'
+                  - 'log_aggregation'
+                  - 'distributed_tracing'
+                  - 'alert_firing'
+
+              # L3应用测试
+              - name: 'application_governance_test'
+                scenarios:
+                  - 'app_network_policy_enforcement'
+                  - 'app_observability_instrumentation'
+                  - 'app_deployment_validation'
+
+              # L4工作负载测试
+              - name: 'workload_governance_test'
+                scenarios:
+                  - 'pod_security_enforcement'
+                  - 'autoscaling_behavior'
+                  - 'workload_networking'
+                  - 'workload_metrics_collection'
+
+            parallel: true
+            timeout: '20m'
+
+        - name: 'run_performance_tests'
+          type: 'testing'
+          config:
+            scenarios:
+              # 细胞性能
+              - name: 'event_throughput'
+                target: 1000 # events/sec
+                duration: '10m'
+                success_criteria: '>= 950 events/sec'
+
+              - name: 'reflex_latency'
+                target: 50 # ms (p99)
+                duration: '10m'
+                success_criteria: 'p99 <= 50ms'
+
+              - name: 'memory_query_latency'
+                target: 10 # ms (p95)
+                duration: '5m'
+                success_criteria: 'p95 <= 10ms'
+
+              - name: 'learning_accuracy'
+                target: 0.85 # precision
+                duration: '10m'
+                success_criteria: '>= 0.80'
+
+              # 平台性能
+              - name: 'api_gateway_latency'
+                target: 200 # ms (p95)
+                duration: '10m'
+                success_criteria: 'p95 <= 200ms'
+
+              - name: 'service_mesh_overhead'
+                target: 5 # ms
+                duration: '5m'
+                success_criteria: '<= 5ms'
+
+              # 应用性能
+              - name: 'application_response_time'
+                target: 500 # ms (p95)
+                duration: '5m'
+                success_criteria: 'p95 <= 500ms'
+
+              # 工作负载性能
+              - name: 'pod_startup_time'
+                target: 30 # seconds (p95)
+                duration: '5m'
+                success_criteria: 'p95 <= 30s'
+
+        - name: 'run_integration_tests'
+          type: 'testing'
+          config:
+            scenarios:
+              - name: 'end_to_end_governance_flow'
+                description: '从事件感知到决策执行的完整流程'
+                steps:
+                  - 'trigger_policy_violation'
+                  - 'sensor_detects_event'
+                  - 'reflex_evaluates_condition'
+                  - 'reflex_executes_action'
+                  - 'memory_stores_decision'
+                  - 'learning_analyzes_pattern'
+                duration: '15m'
+
+              - name: 'multi_layer_integration'
+                description: '验证L2/L3/L4层级协作'
+                steps:
+                  - 'deploy_application'
+                  - 'verify_platform_policies'
+                  - 'verify_app_policies'
+                  - 'verify_workload_policies'
+                  - 'verify_observability'
+                duration: '10m'
+
+        - name: 'monitor_stability'
+          type: 'monitoring'
+          config:
+            duration: '15m'
+            metrics:
+              # 整体健康
+              - name: 'system_health_score'
+                threshold: 0.95
+                window: '5m'
+
+              # 细胞健康
+              - name: 'cell_error_rate'
+                threshold: 0.01
+                window: '5m'
+
+              - name: 'cell_resource_usage'
+                cpu_threshold: 0.80
+                memory_threshold: 0.85
+                window: '5m'
+
+              # 平台健康
+              - name: 'platform_availability'
+                threshold: 0.999
+                window: '5m'
+
+              # 应用健康
+              - name: 'application_error_rate'
+                threshold: 0.01
+                window: '5m'
+
+              # 工作负载健康
+              - name: 'pod_crash_rate'
+                threshold: 0.01
+                window: '5m'
+
+        - name: 'validate_data_integrity'
+          type: 'validation'
+          config:
+            checks:
+              - 'dna_integrity'
+              - 'memory_consistency'
+              - 'event_continuity'
+              - 'reflex_arc_integrity'
+              - 'service_mesh_certificate_validity'
+              - 'observability_data_completeness'
+              - 'supply_chain_attestation_validity'
+
+  # 回滚策略（增强）
+  rollback_strategy:
+    automatic_rollback:
+      enabled: true
+      triggers:
+        - condition: 'health_score < 0.80'
+          grace_period: '5m'
+          scope: ['cells', 'platform', 'application', 'workload']
+
+        - condition: 'error_rate > 0.05'
+          grace_period: '2m'
+          scope: ['cells', 'platform']
+
+        - condition: 'critical_test_failure'
+          grace_period: '0s'
+          scope: ['all']
+
+        - condition: 'data_integrity_violation'
+          grace_period: '0s'
+          scope: ['all']
+
+    manual_rollback:
+      enabled: true
+      requires_approval: true
+      approvers: ['platform-admin', 'governance-lead', 'security-lead']
+
+    rollback_procedure:
+      - name: 'stop_l2_consolidated_components'
+        action: 'scale_to_zero'
+        targets:
+          cells: ['sensor_cell', 'reflex_cell', 'memory_cell', 'learning_cell']
+          platform: ['nats-jetstream']
+          # 保留Istio、Prometheus等长期组件
+
+      - name: 'restore_l1_consolidated_state'
+        action: 'restore_backup'
+        source: 'latest_l1_consolidated_backup'
+        verify_integrity: true
+
+      - name: 'restart_l1_core'
+        action: 'scale_up'
+        target: 'core_cell'
+        replicas: 1
+        wait_for_ready: true
+
+      - name: 'validate_rollback'
+        action: 'health_check'
+        timeout: '10m'
+        required_health_score: 0.90
+
+  # 升级后验证（增强）
+  post_upgrade_validation:
+    duration: '48h' # 延长到48小时以充分验证所有层级
+    checkpoints:
+      - time: '1h'
+        checks:
+          - 'basic_functionality'
+          - 'cell_communication'
+          - 'service_mesh_connectivity'
+
+      - time: '4h'
+        checks:
+          - 'pattern_detection'
+          - 'reflex_accuracy'
+          - 'platform_metrics_collection'
+
+      - time: '12h'
+        checks:
+          - 'memory_integrity'
+          - 'learning_progress'
+          - 'application_governance'
+
+      - time: '24h'
+        checks:
+          - 'full_system_health'
+          - 'resource_efficiency'
+          - 'workload_governance'
+
+      - time: '48h'
+        checks:
+          - 'multi_layer_integration'
+          - 'end_to_end_governance'
+          - 'cost_efficiency'
+
+    success_criteria:
+      # 细胞性能
+      - metric: 'reflex_arc_p99_latency'
+        target: 0.050 # 50ms
+        window: '24h'
+
+      - metric: 'event_processing_rate'
+        target: 1000 # events/sec
+        window: '1h'
+
+      - metric: 'pattern_detection_accuracy'
+        target: 0.85
+        window: '24h'
+
+      # 平台性能
+      - metric: 'platform_availability'
+        target: 0.999
+        window: '48h'
+
+      - metric: 'api_gateway_p95_latency'
+        target: 0.200 # 200ms
+        window: '24h'
+
+      # 应用性能
+      - metric: 'application_error_rate'
+        target: 0.01 # 1%
+        window: '24h'
+
+      # 工作负载性能
+      - metric: 'pod_cpu_utilization'
+        target_range: [0.60, 0.80]
+        window: '24h'
+
+      - metric: 'pod_memory_utilization'
+        target_range: [0.70, 0.85]
+        window: '24h'
+
+      # 整体性能
+      - metric: 'system_availability'
+        target: 0.9999 # 99.99%
+        window: '48h'
+
+      - metric: 'end_to_end_success_rate'
+        target: 0.95
+        window: '24h'
+
+  # 监控与告警（增强）
+  monitoring:
+    dashboards:
+      - name: 'upgrade_progress'
+        url: 'http://grafana/d/l1-to-l2-consolidated-upgrade'
+
+      - name: 'consolidated_system_health'
+        url: 'http://grafana/d/l2-consolidated-health'
+
+      - name: 'cell_performance'
+        url: 'http://grafana/d/cell-performance'
+
+      - name: 'platform_metrics'
+        url: 'http://grafana/d/platform-metrics'
+
+      - name: 'application_metrics'
+        url: 'http://grafana/d/application-metrics'
+
+      - name: 'workload_metrics'
+        url: 'http://grafana/d/workload-metrics'
+
+    alerts:
+      - name: 'upgrade_phase_timeout'
+        condition: 'phase.duration > estimated_duration * 1.5'
+        severity: 'warning'
+        notify: ['slack', 'email']
+
+      - name: 'upgrade_failure'
+        condition: "phase.status == 'failed'"
+        severity: 'critical'
+        notify: ['slack', 'email', 'pagerduty']
+
+      - name: 'rollback_triggered'
+        condition: 'rollback.initiated == true'
+        severity: 'critical'
+        notify: ['slack', 'email', 'pagerduty', 'sms']
+
+      - name: 'cell_unhealthy'
+        condition: 'cell.health_score < 0.90'
+        severity: 'warning'
+        notify: ['slack']
+
+      - name: 'platform_service_down'
+        condition: 'platform_service.available == false'
+        severity: 'critical'
+        notify: ['pagerduty']
+
+  # 文档与报告（增强）
+  documentation:
+    upgrade_log: 's3://governance-logs/upgrades/l1-consolidated-to-l2/'
+    metrics_export: 's3://governance-metrics/upgrades/l1-consolidated-to-l2/'
+    report_template: 'upgrades/l1-consolidated-to-l2-report.md'
+
+    required_artifacts:
+      - 'pre_upgrade_health_report'
+      - 'consolidation_mapping_verification'
+      - 'phase_execution_logs'
+      - 'test_results_all_layers'
+      - 'performance_comparison'
+      - 'cost_analysis'
+      - 'post_upgrade_health_report'
+      - 'lessons_learned'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM-CONSOLIDATED'
+  version: '2.0.0'
+  generated_at: '2025-11-03T00:00:00Z'
+  schema_version: 'v2'
+  consolidated_components:
+    - 'L1 Constitutional + Level 1 Embryonic'
+    - 'L2 Platform + L3 Application + L4 Workload + Level 2 Juvenile'

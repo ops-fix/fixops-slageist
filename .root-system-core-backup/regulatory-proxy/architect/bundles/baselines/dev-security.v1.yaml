@@ -1,0 +1,93 @@
+apiVersion: architect.gov.dev/v1alpha1
+kind: SecurityBaseline
+metadata:
+  name: dev-security-baseline
+  version: v1.0.0
+  environment: development
+spec:
+  description: 'Development Environment Security Baseline (Relaxed)'
+
+  # Policy sets to enforce (audit mode for dev)
+  policySets:
+    - name: baseline-security
+      version: v1.0.0
+      enforce: false
+      audit: true
+      policies:
+        - baseline-security.rego
+        - security_baseline.rego
+
+    - name: cis-k8s
+      version: v1.8.0
+      enforce: false
+      audit: true
+      policies:
+        - cis.rego
+
+  # Security controls (relaxed for development)
+  controls:
+    authentication:
+      mfa: optional
+      sessionTimeout: 60m
+      passwordPolicy:
+        minLength: 8
+        requireComplexity: false
+        rotationDays: 365
+
+    authorization:
+      rbacEnabled: true
+      leastPrivilege: recommended
+      serviceAccountTokens: true
+
+    encryption:
+      atRest: recommended
+      inTransit: recommended
+      minTLSVersion: '1.2'
+
+    networkSecurity:
+      networkPolicies: recommended
+      egressControl: permissive
+      allowedEgress:
+        - '*' # Allow all egress in dev
+
+    containerSecurity:
+      runAsNonRoot: recommended
+      readOnlyRootFilesystem: optional
+      allowPrivilegeEscalation: warn
+      seccompProfile: optional
+
+    imageSecurity:
+      registryWhitelist:
+        - ghcr.io
+        - docker.io
+        - gcr.io
+      digestPinning: recommended
+      vulnerabilityScanning: recommended
+      maxCriticalVulnerabilities: 10
+      maxHighVulnerabilities: 50
+
+    auditLogging:
+      enabled: recommended
+      retention: 7d
+      immutable: false
+
+  # Development-specific features
+  development:
+    allowDebugContainers: true
+    allowHostPath: true
+    allowPrivilegedPods: true
+    allowLoadBalancer: true
+    skipImageVerification: true
+
+  # Monitoring (non-blocking)
+  monitoring:
+    violations:
+      action: log
+      alert: false
+
+    drifts:
+      action: log
+
+    metrics:
+      - policy_evaluations_total
+      - policy_violations_total

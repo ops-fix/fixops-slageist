@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: dialogue
+  tier: L1
+  description: Basic dialogue management with simple request-response patterns
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:dialogue
+    - tier:L1
+spec:
+  moduleId: core.dialogue@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - dialogue-validate
+
+  capabilities:
+    - basic_dialogue_handling
+    - request_response
+    - simple_routing
+
+  dependencies:
+    - core.identity@L1
+    - core.eventing@L1
+
+  provides:
+    api:
+      - dialogue_api
+      - message_endpoint
+
+  deployment:
+    runtime: nodejs
+    port: 3200
+    healthCheck: /health
+    readinessCheck: /ready
