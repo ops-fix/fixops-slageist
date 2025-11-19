@@ -1,0 +1,54 @@
+---
+# 啟用的模組清單與版本
+apiVersion: architect.platform/v1alpha1
+kind: ModuleConfig
+metadata:
+  name: production-modules
+  environment: production
+
+spec:
+  modules:
+    - name: "governance-control-plane"
+      version: "1.0.0"
+      enabled: true
+      replicas: 3
+
+    - name: "opa-policy-engine"
+      version: "0.58.0"
+      enabled: true
+      deployment_mode: "daemonset"
+
+    - name: "gate-execution-engine"
+      version: "1.0.0"
+      enabled: true
+      replicas: 5
+      autoscaling:
+        enabled: true
+        min_replicas: 5
+        max_replicas: 50
+        cpu_threshold: 70
+
+    - name: "provenance-manager"
+      version: "1.0.0"
+      enabled: true
+      replicas: 3
+
+    - name: "self-healing-engine"
+      version: "1.0.0"
+      enabled: true
+      replicas: 3
+
+    - name: "policy-pack-pci-dss"
+      version: "1.0.0"
+      enabled: true
+
+    - name: "policy-pack-cis-k8s"
+      version: "1.0.0"
+      enabled: true
+
+  update_strategy:
+    type: "rolling_update"
+    max_unavailable: 1
+    max_surge: 1
+    auto_upgrade: false
+    require_approval: true
