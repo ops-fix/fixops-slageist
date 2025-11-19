@@ -1,0 +1,115 @@
+name: platform-infrastructure
+version: 1.0.0
+owner: platform-team
+language: go
+type: platform-module
+
+description: |
+  Platform infrastructure including Kubernetes operators, runtime images,
+  and platform APIs for core governance functionality.
+
+components:
+  operators:
+    type: k8s-operators
+    path: operators/
+    enabled: true
+    description: "Kubernetes operators for platform automation"
+    operators:
+      - governance-operator
+      - compliance-operator
+      - remediation-operator
+      - lifecycle-operator
+    
+  runtime-images:
+    type: container-images
+    path: runtime-images/
+    enabled: true
+    description: "Base runtime images for platform services"
+    base_images:
+      - alpine-base
+      - ubuntu-base
+      - distroless-base
+      - ai-runtime-base
+    
+  platform-apis:
+    type: rest-apis
+    path: platform-apis/
+    enabled: true
+    description: "Core platform REST APIs"
+    apis:
+      - governance-api
+      - compliance-api
+      - audit-api
+      - metrics-api
+
+dependencies:
+  - name: "controller-runtime"
+    version: "v0.16.3"
+    ecosystem: go
+  - name: "kubernetes/client-go"
+    version: "v0.28.4"
+    ecosystem: go
+  - name: "operator-framework/operator-sdk"
+    version: "v1.32.0"
+    ecosystem: go
+
+governance-policies:
+  - policy: operator-security
+    enforcement: enforce
+    severity: critical
+  - policy: image-signing
+    enforcement: enforce
+    severity: critical
+  - policy: api-versioning
+    enforcement: enforce
+    severity: high
+
+sbom-enabled: true
+security-level: critical
+
+validation:
+  lint: true
+  build: true
+  unit-tests: true
+  integration-tests: true
+
+build:
+  command: "make build"
+  artifacts:
+    - operators/bin/*
+    - runtime-images/*.tar
+
+testing:
+  unit-tests: operators/test/
+  integration-tests: ../13-testing/e2e/platform/
+  contract-tests: ../13-testing/contract-tests/platform/
+  
+observability:
+  metrics_enabled: true
+  logging_enabled: true
+  tracing_enabled: true
+  operator_metrics: true
+  dashboards:
+    - ../08-observability/grafana/dashboards/platform-operators.json
+
+ci-workflow: ../06-devops/pipelines/platform-ci.yml
+
+migration-source:
+  original_paths:
+    - "platform/"
+    - "operators/"
+    - "infrastructure/operators/"
+  migrated_at: "2025-11-06T18:00:00Z"
+  migration_id: "platform-restructure-001"
+
+metadata:
+  created_at: "2025-11-06T18:00:00Z"
+  updated_at: "2025-11-06T18:00:00Z"
+  maintained_by: platform-team
+  contacts:
+    - platform@ai-architect-platform.com
+  tags:
+    - kubernetes
+    - operators
+    - platform
+    - infrastructure

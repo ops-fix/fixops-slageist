@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: VersionMap
+metadata:
+  domain: 13-testing
+  module: e2e
+  layer: L3
+spec:
+  api_versions:
+    v1:
+      status: draft
+      breaking_changes: false
+  schema_versions:
+    v1:
+      status: draft
+      breaking_changes: false
+  event_versions:
+    v1:
+      status: draft
+      breaking_changes: false
