@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'scenario-playbooks'
+  owner: 'team@example.com'
+  description: 'Scenario-based playbooks'
+  tags: ['domain:examples', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'examples.scenario-playbooks'
+  tiers:
+    - name: L1
+      moduleId: 'examples.scenario-playbooks@L1'
+      path: 'scenario-playbooks-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'examples.scenario-playbooks@L2'
+      path: 'scenario-playbooks-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'examples.scenario-playbooks@L3'
+      path: 'scenario-playbooks-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'examples.scenario-playbooks@L4'
+      path: 'scenario-playbooks-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'examples.scenario-playbooks@L5'
+      path: 'scenario-playbooks-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]

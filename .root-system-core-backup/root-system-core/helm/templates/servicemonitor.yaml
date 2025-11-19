@@ -1,0 +1,19 @@
+{{- if and .Values.governance.enabled .Values.observability.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  namespace: {{ include "governance-core.namespace" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "governance-core.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: governance-engine
+  endpoints:
+  - port: metrics
+    interval: {{ .Values.observability.metrics.serviceMonitor.interval }}
+    path: /metrics
+    scheme: http
+{{- end }}
