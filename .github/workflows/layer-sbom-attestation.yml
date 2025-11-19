@@ -1,0 +1,251 @@
+name: Layer SBOM & Attestation (L4+)
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - '**-L4/**'
+      - '**-L5/**'
+  push:
+    branches: [main, develop]
+    paths:
+      - '**-L4/**'
+      - '**-L5/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+env:
+  SBOM_FORMAT: 'cyclonedx-json'
+  HASH_PRIMARY: 'sha3-512'
+  HASH_SECONDARY: 'blake3'
+
+jobs:
+  generate-layer-sbom:
+    name: Generate Layer SBOMs (L4+)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          echo "Installing SBOM and hashing tools..."
+          
+          # Install syft
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          
+          # Install grype
+          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+          
+          # Install b3sum for BLAKE3
+          wget https://github.com/BLAKE3-team/BLAKE3/releases/download/1.5.0/b3sum_linux_x64_bin -O /tmp/b3sum
+          chmod +x /tmp/b3sum
+          sudo mv /tmp/b3sum /usr/local/bin/b3sum
+
+      - name: Generate SBOMs for L4 layers
+        run: |
+          echo "📦 Generating SBOMs for L4 layers..."
+          
+          mkdir -p artifact/supplychain
+          
+          for layer_dir in $(find . -type d -name "*-L4" -path "*/0[1-9]*" -o -path "*/1[0-3]*"); do
+            layer_name=$(basename "$layer_dir")
+            parent_dir=$(dirname "$layer_dir")
+            module_name=$(basename "$parent_dir")
+            domain_dir=$(dirname "$parent_dir")
+            domain_name=$(basename "$domain_dir")
+            
+            echo "Processing $domain_name/$module_name/$layer_name"
+            
+            sbom_output="artifact/supplychain/${domain_name}.${module_name}@L4"
+            mkdir -p "$sbom_output"
+            
+            # Generate SBOM
+            if [ -d "$layer_dir/src" ]; then
+              syft "$layer_dir/src" \
+                -o ${{ env.SBOM_FORMAT }} \
+                --file "$sbom_output/sbom.json" \
+                || echo "Warning: SBOM generation failed"
+              
+              if [ -f "$sbom_output/sbom.json" ]; then
+                echo "✅ SBOM generated: $sbom_output/sbom.json"
+                
+                # Generate SHA3-512 checksum
+                python3 << EOF
+import hashlib
+with open('$sbom_output/sbom.json', 'rb') as f:
+    hash_sha3 = hashlib.sha3_512(f.read()).hexdigest()
+    with open('$sbom_output/sbom.sha3-512', 'w') as h:
+        h.write(hash_sha3)
+print(f"SHA3-512: {hash_sha3}")
+EOF
+                
+                # Generate BLAKE3 checksum
+                b3sum "$sbom_output/sbom.json" | cut -d' ' -f1 > "$sbom_output/sbom.blake3"
+                echo "✅ Checksums generated"
+              fi
+            fi
+          done
+
+      - name: Generate SBOMs for L5 layers
+        run: |
+          echo "📦 Generating SBOMs for L5 layers..."
+          
+          for layer_dir in $(find . -type d -name "*-L5" -path "*/0[1-9]*" -o -path "*/1[0-3]*"); do
+            layer_name=$(basename "$layer_dir")
+            parent_dir=$(dirname "$layer_dir")
+            module_name=$(basename "$parent_dir")
+            domain_dir=$(dirname "$parent_dir")
+            domain_name=$(basename "$domain_dir")
+            
+            echo "Processing $domain_name/$module_name/$layer_name"
+            
+            sbom_output="artifact/supplychain/${domain_name}.${module_name}@L5"
+            mkdir -p "$sbom_output"
+            
+            # Generate SBOM
+            if [ -d "$layer_dir/src" ]; then
+              syft "$layer_dir/src" \
+                -o ${{ env.SBOM_FORMAT }} \
+                --file "$sbom_output/sbom.json" \
+                || echo "Warning: SBOM generation failed"
+              
+              if [ -f "$sbom_output/sbom.json" ]; then
+                echo "✅ SBOM generated: $sbom_output/sbom.json"
+                
+                # Generate SHA3-512 checksum
+                python3 << EOF
+import hashlib
+with open('$sbom_output/sbom.json', 'rb') as f:
+    hash_sha3 = hashlib.sha3_512(f.read()).hexdigest()
+    with open('$sbom_output/sbom.sha3-512', 'w') as h:
+        h.write(hash_sha3)
+print(f"SHA3-512: {hash_sha3}")
+EOF
+                
+                # Generate BLAKE3 checksum
+                b3sum "$sbom_output/sbom.json" | cut -d' ' -f1 > "$sbom_output/sbom.blake3"
+                echo "✅ Checksums generated"
+                
+                # Generate provenance for L5
+                cat > "$sbom_output/provenance.json" << EOF
+{
+  "_type": "https://in-toto.io/Statement/v0.1",
+  "subject": [{
+    "name": "${domain_name}.${module_name}@L5",
+    "digest": {
+      "sha3-512": "$(cat $sbom_output/sbom.sha3-512)"
+    }
+  }],
+  "predicateType": "https://slsa.dev/provenance/v0.2",
+  "predicate": {
+    "builder": {
+      "id": "https://github.com/${{ github.repository }}/.github/workflows/layer-sbom-attestation.yml"
+    },
+    "buildType": "github-actions",
+    "metadata": {
+      "buildStartedOn": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    }
+  }
+}
+EOF
+                echo "✅ Provenance generated for L5"
+              fi
+            fi
+          done
+
+      - name: Scan for vulnerabilities
+        run: |
+          echo "🔒 Scanning SBOMs for vulnerabilities..."
+          
+          for sbom_file in artifact/supplychain/*/sbom.json; do
+            if [ -f "$sbom_file" ]; then
+              echo "Scanning $sbom_file"
+              
+              output_dir=$(dirname "$sbom_file")
+              
+              grype "sbom:$sbom_file" \
+                --fail-on critical \
+                -o json \
+                --file "$output_dir/vulnerabilities.json" \
+                || echo "⚠️  Vulnerabilities found in $sbom_file"
+            fi
+          done
+
+      - name: Create attestation bundle
+        run: |
+          echo "✍️  Creating attestation bundles..."
+          
+          for sbom_dir in artifact/supplychain/*; do
+            if [ -d "$sbom_dir" ] && [ -f "$sbom_dir/sbom.json" ]; then
+              bundle_name=$(basename "$sbom_dir")
+              
+              # Create attestation metadata
+              cat > "$sbom_dir/attestation.json" << EOF
+{
+  "version": "1.0",
+  "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "bundle": "$bundle_name",
+  "artifacts": {
+    "sbom": {
+      "format": "cyclonedx-json",
+      "file": "sbom.json",
+      "checksums": {
+        "sha3-512": "$(cat $sbom_dir/sbom.sha3-512)",
+        "blake3": "$(cat $sbom_dir/sbom.blake3)"
+      }
+    }
+  },
+  "workflow": {
+    "repository": "${{ github.repository }}",
+    "ref": "${{ github.ref }}",
+    "sha": "${{ github.sha }}",
+    "run_id": "${{ github.run_id }}",
+    "run_number": "${{ github.run_number }}"
+  }
+}
+EOF
+              echo "✅ Attestation created for $bundle_name"
+            fi
+          done
+
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: layer-sbom-artifacts
+          path: artifact/supplychain/
+          retention-days: 90
+
+      - name: Generate summary
+        if: always()
+        run: |
+          echo "# 📦 Layer SBOM & Attestation Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Layers Processed:** L4, L5" >> $GITHUB_STEP_SUMMARY
+          echo "**SBOM Format:** CycloneDX JSON" >> $GITHUB_STEP_SUMMARY
+          echo "**Primary Hash:** SHA3-512" >> $GITHUB_STEP_SUMMARY
+          echo "**Secondary Hash:** BLAKE3" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Count generated SBOMs
+          l4_count=$(find artifact/supplychain -name "*@L4" -type d 2>/dev/null | wc -l)
+          l5_count=$(find artifact/supplychain -name "*@L5" -type d 2>/dev/null | wc -l)
+          
+          echo "## Generated Artifacts" >> $GITHUB_STEP_SUMMARY
+          echo "- **L4 SBOMs:** $l4_count" >> $GITHUB_STEP_SUMMARY
+          echo "- **L5 SBOMs:** $l5_count" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Each Bundle Contains" >> $GITHUB_STEP_SUMMARY
+          echo "- \`sbom.json\` - CycloneDX SBOM" >> $GITHUB_STEP_SUMMARY
+          echo "- \`sbom.sha3-512\` - SHA3-512 checksum" >> $GITHUB_STEP_SUMMARY
+          echo "- \`sbom.blake3\` - BLAKE3 checksum" >> $GITHUB_STEP_SUMMARY
+          echo "- \`vulnerabilities.json\` - Vulnerability scan results" >> $GITHUB_STEP_SUMMARY
+          echo "- \`attestation.json\` - Attestation metadata" >> $GITHUB_STEP_SUMMARY
+          echo "- \`provenance.json\` - SLSA provenance (L5 only)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Artifact Location" >> $GITHUB_STEP_SUMMARY
+          echo "\`artifact/supplychain/<domain>.<module>@Lx/\`" >> $GITHUB_STEP_SUMMARY

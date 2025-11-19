@@ -1,0 +1,241 @@
+name: AI Auto Comment - AI 自動評論系統
+
+# 當 PR 或 Issue 發生變化時自動觸發
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR 編號（可選）'
+        required: false
+      issue_number:
+        description: 'Issue 編號（可選）'
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+env:
+  NODE_VERSION: '18'
+
+jobs:
+  ai-comment:
+    name: 🤖 生成並發布 AI 評論
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📥 Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🔧 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: 📦 安裝依賴
+        run: npm ci
+
+      - name: 🏗️ 編譯 Core 模組
+        run: npm run build:core
+
+      - name: 🤖 生成 AI 評論
+        id: generate_comment
+        run: |
+          node -e "
+          const { aiCommentGenerator } = require('./root-system-core/integrations/github/aiCommentGenerator');
+          
+          async function generateComment() {
+            const eventName = '${{ github.event_name }}';
+            const prNumber = '${{ github.event.pull_request.number || inputs.pr_number }}';
+            const issueNumber = '${{ github.event.issue.number || inputs.issue_number }}';
+            
+            console.log('🤖 AI 評論生成器啟動');
+            console.log('事件類型:', eventName);
+            console.log('PR 編號:', prNumber || '無');
+            console.log('Issue 編號:', issueNumber || '無');
+            
+            // 根據事件類型生成不同的評論
+            if (eventName === 'pull_request' && prNumber) {
+              const prEvent = {
+                payload: {
+                  number: parseInt(prNumber),
+                  pull_request: {
+                    title: '${{ github.event.pull_request.title }}',
+                    body: '${{ github.event.pull_request.body }}',
+                    changed_files: ${{ github.event.pull_request.changed_files || 0 }},
+                    additions: ${{ github.event.pull_request.additions || 0 }},
+                    deletions: ${{ github.event.pull_request.deletions || 0 }},
+                    user: {
+                      login: '${{ github.event.pull_request.user.login }}'
+                    },
+                    head: {
+                      ref: '${{ github.event.pull_request.head.ref }}',
+                      sha: '${{ github.event.pull_request.head.sha }}'
+                    },
+                    base: {
+                      ref: '${{ github.event.pull_request.base.ref }}',
+                      sha: '${{ github.event.pull_request.base.sha }}'
+                    }
+                  }
+                },
+                repository: {
+                  full_name: '${{ github.repository }}',
+                  name: '${{ github.event.repository.name }}',
+                  owner: {
+                    login: '${{ github.repository_owner }}'
+                  }
+                }
+              };
+              
+              const comment = await aiCommentGenerator.generatePRComment(prEvent);
+              console.log('✅ PR 評論已生成');
+              console.log('評論長度:', comment.content.length, '字元');
+              
+              // 輸出評論內容到檔案
+              const fs = require('fs');
+              fs.writeFileSync('ai-comment.md', comment.content);
+              console.log('💾 評論已保存到 ai-comment.md');
+              
+            } else if (eventName === 'issues' && issueNumber) {
+              const issueEvent = {
+                payload: {
+                  issue: {
+                    number: parseInt(issueNumber),
+                    title: '${{ github.event.issue.title }}',
+                    body: '${{ github.event.issue.body }}',
+                    user: {
+                      login: '${{ github.event.issue.user.login }}'
+                    }
+                  }
+                },
+                repository: {
+                  full_name: '${{ github.repository }}',
+                  name: '${{ github.event.repository.name }}',
+                  owner: {
+                    login: '${{ github.repository_owner }}'
+                  }
+                }
+              };
+              
+              const comment = await aiCommentGenerator.generateIssueReply(issueEvent);
+              console.log('✅ Issue 回覆已生成');
+              console.log('回覆長度:', comment.content.length, '字元');
+              
+              // 輸出評論內容到檔案
+              const fs = require('fs');
+              fs.writeFileSync('ai-comment.md', comment.content);
+              console.log('💾 回覆已保存到 ai-comment.md');
+            }
+          }
+          
+          generateComment().catch(err => {
+            console.error('❌ 生成評論失敗:', err.message);
+            process.exit(1);
+          });
+          "
+
+      - name: 📤 發布評論到 PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const comment = fs.readFileSync('ai-comment.md', 'utf8');
+            
+            // 檢查是否已有 AI 評論
+            const comments = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number
+            });
+            
+            const aiComment = comments.data.find(c => 
+              c.body.includes('AI 治理助手自動分析') || 
+              c.body.includes('AI Governance Assistant Auto-Analysis')
+            );
+            
+            if (aiComment) {
+              // 更新現有評論
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: aiComment.id,
+                body: comment
+              });
+              console.log('✅ AI 評論已更新');
+            } else {
+              // 創建新評論
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: comment
+              });
+              console.log('✅ AI 評論已發布');
+            }
+
+      - name: 📤 發布回覆到 Issue
+        if: github.event_name == 'issues'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const comment = fs.readFileSync('ai-comment.md', 'utf8');
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: comment
+            });
+            console.log('✅ AI 回覆已發布');
+
+      - name: 📊 生成統計報告
+        run: |
+          echo "### 🤖 AI 評論系統統計" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| 項目 | 數值 |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|------|" >> $GITHUB_STEP_SUMMARY
+          echo "| 事件類型 | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 觸發時間 | $(date '+%Y-%m-%d %H:%M:%S') |" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            echo "| PR 編號 | #${{ github.event.pull_request.number }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| 變更檔案 | ${{ github.event.pull_request.changed_files }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| 新增行數 | +${{ github.event.pull_request.additions }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| 刪除行數 | -${{ github.event.pull_request.deletions }} |" >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ github.event_name }}" == "issues" ]; then
+            echo "| Issue 編號 | #${{ github.event.issue.number }} |" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ AI 評論已成功生成並發布！" >> $GITHUB_STEP_SUMMARY
+
+      - name: 📁 上傳評論檔案
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-comment-${{ github.event_name }}-${{ github.run_number }}
+          path: ai-comment.md
+          retention-days: 30
+
+  # 可選：發送通知
+  notify:
+    name: 📧 發送通知
+    runs-on: ubuntu-latest
+    needs: ai-comment
+    if: always()
+    steps:
+      - name: 通知結果
+        run: |
+          if [ "${{ needs.ai-comment.result }}" == "success" ]; then
+            echo "✅ AI 評論系統運行成功"
+          else
+            echo "❌ AI 評論系統運行失敗"
+          fi

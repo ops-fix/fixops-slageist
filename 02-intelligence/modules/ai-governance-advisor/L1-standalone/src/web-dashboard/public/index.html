@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Governance Advisor - Dashboard</title>
+    <script src="/config.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f7fa;
+            color: #2d3748;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 600;
+        }
+
+        .header p {
+            opacity: 0.9;
+            margin-top: 0.5rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .metric-card h3 {
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            color: #718096;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .section {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .section h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: #5a67d8;
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+        }
+
+        .btn-secondary:hover {
+            background: #38a169;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: #4a5568;
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        .decisions-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .decisions-table th {
+            text-align: left;
+            padding: 0.75rem;
+            background: #f7fafc;
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: #4a5568;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .decisions-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-low { background: #c6f6d5; color: #22543d; }
+        .badge-medium { background: #feebc8; color: #7c2d12; }
+        .badge-high { background: #fed7d7; color: #742a2a; }
+        .badge-critical { background: #feb2b2; color: #742a2a; }
+
+        .badge-approve { background: #c6f6d5; color: #22543d; }
+        .badge-reject { background: #feb2b2; color: #742a2a; }
+        .badge-approve_with_conditions { background: #bee3f8; color: #2c5282; }
+        .badge-request_review { background: #feebc8; color: #7c2d12; }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #718096;
+        }
+
+        .result-panel {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f7fafc;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .result-panel pre {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 AI Governance Advisor</h1>
+        <p>Enterprise-grade AI-powered governance recommendations</p>
+    </div>
+
+    <div class="container">
+        <!-- Metrics -->
+        <div class="metrics-grid" id="metrics">
+            <div class="metric-card">
+                <h3>Total Decisions</h3>
+                <div class="metric-value" id="totalDecisions">-</div>
+            </div>
+            <div class="metric-card">
+                <h3>Average Confidence</h3>
+                <div class="metric-value" id="avgConfidence">-</div>
+            </div>
+            <div class="metric-card">
+                <h3>High Risk Count</h3>
+                <div class="metric-value" id="highRiskCount">-</div>
+            </div>
+            <div class="metric-card">
+                <h3>Critical Risk Count</h3>
+                <div class="metric-value" id="criticalRiskCount">-</div>
+            </div>
+        </div>
+
+        <!-- Test Recommendation -->
+        <div class="section">
+            <div class="section-header">
+                <h2>Test Recommendation Engine</h2>
+            </div>
+
+            <div class="form-group">
+                <label>Event Type</label>
+                <select id="eventType">
+                    <option value="pull_request">Pull Request</option>
+                    <option value="commit">Commit</option>
+                    <option value="issue">Issue</option>
+                    <option value="deployment">Deployment</option>
+                    <option value="dependency_update">Dependency Update</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Repository</label>
+                <input type="text" id="repository" value="example/repo" placeholder="org/repo">
+            </div>
+
+            <button class="btn btn-secondary" onclick="testRecommendation()">
+                Get AI Recommendation
+            </button>
+
+            <div id="recommendationResult"></div>
+        </div>
+
+        <!-- Recent Decisions -->
+        <div class="section">
+            <div class="section-header">
+                <h2>Recent Decisions</h2>
+                <button class="btn" onclick="loadDecisions()">Refresh</button>
+            </div>
+
+            <div id="decisionsTable">
+                <div class="loading">Loading decisions...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.API_URL || 'http://localhost:8080';
+
+        // Load dashboard on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadMetrics();
+            loadDecisions();
+        });
+
+        async function loadMetrics() {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/metrics/dashboard`);
+                const data = await response.json();
+
+                document.getElementById('totalDecisions').textContent = data.total_decisions || 0;
+                document.getElementById('avgConfidence').textContent =
+                    (data.average_confidence || 0).toFixed(2);
+                document.getElementById('highRiskCount').textContent =
+                    data.decisions_by_risk_level?.high || 0;
+                document.getElementById('criticalRiskCount').textContent =
+                    data.decisions_by_risk_level?.critical || 0;
+            } catch (error) {
+                console.error('Failed to load metrics:', error);
+            }
+        }
+
+        async function loadDecisions() {
+            const container = document.getElementById('decisionsTable');
+            container.innerHTML = '<div class="loading">Loading decisions...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/decisions`);
+                const data = await response.json();
+
+                if (!data.decisions || data.decisions.length === 0) {
+                    container.innerHTML = '<p style="padding: 2rem; text-align: center; color: #718096;">No decisions yet</p>';
+                    return;
+                }
+
+                const table = `
+                    <table class="decisions-table">
+                        <thead>
+                            <tr>
+                                <th>Event Type</th>
+                                <th>Repository</th>
+                                <th>Action</th>
+                                <th>Risk Level</th>
+                                <th>Confidence</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.decisions.map(d => `
+                                <tr>
+                                    <td>${d.event_type}</td>
+                                    <td>${d.repository || '-'}</td>
+                                    <td><span class="badge badge-${d.action}">${d.action}</span></td>
+                                    <td><span class="badge badge-${d.risk_level}">${d.risk_level}</span></td>
+                                    <td>${(d.confidence * 100).toFixed(0)}%</td>
+                                    <td>${new Date(d.created_at).toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+
+                container.innerHTML = table;
+            } catch (error) {
+                container.innerHTML = '<p style="padding: 2rem; text-align: center; color: #e53e3e;">Failed to load decisions</p>';
+                console.error('Failed to load decisions:', error);
+            }
+        }
+
+        async function testRecommendation() {
+            const eventType = document.getElementById('eventType').value;
+            const repository = document.getElementById('repository').value;
+
+            const resultDiv = document.getElementById('recommendationResult');
+            resultDiv.innerHTML = '<div class="loading">Generating recommendation...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/advisor/recommend`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        context: {
+                            event_type: eventType,
+                            repository: repository,
+                            changes: [],
+                            metadata: {}
+                        }
+                    })
+                });
+
+                const data = await response.json();
+
+                resultDiv.innerHTML = `
+                    <div class="result-panel">
+                        <h4>Recommendation Result</h4>
+                        <p><strong>Decision ID:</strong> ${data.decision_id}</p>
+                        <p><strong>Action:</strong> <span class="badge badge-${data.recommendation.action}">${data.recommendation.action}</span></p>
+                        <p><strong>Risk Level:</strong> <span class="badge badge-${data.recommendation.risk_level}">${data.recommendation.risk_level}</span></p>
+                        <p><strong>Confidence:</strong> ${(data.recommendation.confidence * 100).toFixed(0)}%</p>
+                        <p><strong>Reasoning:</strong> ${data.recommendation.reasoning}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+
+                // Refresh metrics and decisions
+                loadMetrics();
+                loadDecisions();
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result-panel" style="border-color: #e53e3e;"><p style="color: #e53e3e;">Error: ${error.message}</p></div>`;
+                console.error('Failed to get recommendation:', error);
+            }
+        }
+    </script>
+</body>
+</html>
