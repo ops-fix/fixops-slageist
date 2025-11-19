@@ -1,0 +1,309 @@
+{
+  "report": {
+    "overall": {
+      "modules": 8,
+      "vectors_total": 13,
+      "vectors_passed": 9,
+      "vectors_failed": 4
+    },
+    "modules": [
+      {
+        "module": "deployment-management",
+        "schema": "governance/modules/deployment-management/schema.json",
+        "vectors": [
+          {
+            "name": "conflicting_strategies",
+            "file": "governance/modules/deployment-management/test-vectors/conflicting_strategies.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+              "<root>: 'ROLLBACK_ENABLED' is a required property",
+              "<root>: 'MIN_REPLICAS' is a required property",
+              "<root>: 'MAX_REPLICAS' is a required property"
+            ]
+          },
+          {
+            "name": "invalid_canary_percentage",
+            "file": "governance/modules/deployment-management/test-vectors/invalid_canary_percentage.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+              "<root>: 'ROLLBACK_ENABLED' is a required property",
+              "<root>: 'MIN_REPLICAS' is a required property",
+              "<root>: 'MAX_REPLICAS' is a required property"
+            ]
+          },
+          {
+            "name": "valid_rolling_deployment",
+            "file": "governance/modules/deployment-management/test-vectors/valid_rolling_deployment.yaml",
+            "expected_valid": true,
+            "actual_valid": false,
+            "passed": false,
+            "errors": [
+              "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+              "<root>: 'ROLLBACK_ENABLED' is a required property",
+              "<root>: 'MIN_REPLICAS' is a required property",
+              "<root>: 'MAX_REPLICAS' is a required property"
+            ]
+          }
+        ],
+        "stats": {
+          "total": 3,
+          "passed": 2,
+          "failed": 1
+        }
+      },
+      {
+        "module": "k8s-resource-naming",
+        "schema": "governance/modules/k8s-resource-naming/schema.json",
+        "vectors": [
+          {
+            "name": "invalid_service_uppercase",
+            "file": "governance/modules/k8s-resource-naming/test-vectors/invalid_uppercase.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "<root>: 'K8S_SERVICE_PATTERN' is a required property",
+              "<root>: 'K8S_CONFIGMAP_PATTERN' is a required property",
+              "<root>: 'K8S_SECRET_PATTERN' is a required property"
+            ]
+          },
+          {
+            "name": "valid_service_name",
+            "file": "governance/modules/k8s-resource-naming/test-vectors/valid_service_name.yaml",
+            "expected_valid": true,
+            "actual_valid": false,
+            "passed": false,
+            "errors": [
+              "<root>: 'K8S_SERVICE_PATTERN' is a required property",
+              "<root>: 'K8S_CONFIGMAP_PATTERN' is a required property",
+              "<root>: 'K8S_SECRET_PATTERN' is a required property"
+            ]
+          }
+        ],
+        "stats": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1
+        }
+      },
+      {
+        "module": "monitoring-alerts",
+        "schema": "governance/modules/monitoring-alerts/schema.json",
+        "vectors": [],
+        "stats": {
+          "total": 0,
+          "passed": 0,
+          "failed": 0
+        }
+      },
+      {
+        "module": "namespace-naming",
+        "schema": "governance/modules/namespace-naming/schema.json",
+        "vectors": [
+          {
+            "name": "invalid_namespace_prefix",
+            "file": "governance/modules/namespace-naming/test-vectors/invalid_prefix.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "<root>: 'NAMESPACE_PATTERN' is a required property",
+              "<root>: 'NAMESPACE_MAX_LENGTH' is a required property"
+            ]
+          },
+          {
+            "name": "valid_team_namespace",
+            "file": "governance/modules/namespace-naming/test-vectors/valid_team_namespace.yaml",
+            "expected_valid": true,
+            "actual_valid": false,
+            "passed": false,
+            "errors": [
+              "<root>: 'NAMESPACE_PATTERN' is a required property",
+              "<root>: 'NAMESPACE_MAX_LENGTH' is a required property"
+            ]
+          }
+        ],
+        "stats": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1
+        }
+      },
+      {
+        "module": "project-config",
+        "schema": "governance/modules/project-config/schema.json",
+        "vectors": [
+          {
+            "name": "invalid_version_format",
+            "file": "governance/modules/project-config/test-vectors/invalid_version.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "<root>: 'PROJECT_NAME' is a required property",
+              "<root>: 'PROJECT_VERSION' is a required property",
+              "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property"
+            ]
+          },
+          {
+            "name": "valid_project_config",
+            "file": "governance/modules/project-config/test-vectors/valid_basic.yaml",
+            "expected_valid": true,
+            "actual_valid": false,
+            "passed": false,
+            "errors": [
+              "<root>: 'PROJECT_NAME' is a required property",
+              "<root>: 'PROJECT_VERSION' is a required property",
+              "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property"
+            ]
+          }
+        ],
+        "stats": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1
+        }
+      },
+      {
+        "module": "promotion-ticket",
+        "schema": "governance/modules/promotion-ticket/schema.json",
+        "vectors": [
+          {
+            "name": "invalid_bad_state",
+            "file": "governance/modules/promotion-ticket/test-vectors/invalid_bad_state.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "approvals/required: 0 is less than the minimum of 1",
+              "lifecycle/allowed_transitions/0/requires/0: 'NOT-ALLOWED' is not one of ['policy-gate-passed', 'sbom-validated', 'exception-approved']"
+            ]
+          },
+          {
+            "name": "valid_minimal_request",
+            "file": "governance/modules/promotion-ticket/test-vectors/valid_minimal.yaml",
+            "expected_valid": true,
+            "actual_valid": true,
+            "passed": true,
+            "errors": []
+          }
+        ],
+        "stats": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0
+        }
+      },
+      {
+        "module": "render-hints",
+        "schema": "governance/modules/render-hints/schema.json",
+        "vectors": [
+          {
+            "name": "invalid_locale",
+            "file": "governance/modules/render-hints/test-vectors/invalid_locale.yaml",
+            "expected_valid": false,
+            "actual_valid": false,
+            "passed": true,
+            "errors": [
+              "i18n/default_locale: 'zh_tw' does not match '^[a-z]{2}(?:-[A-Z]{2})?$'",
+              "i18n/supported_locales/0: 'zh_tw' does not match '^[a-z]{2}(?:-[A-Z]{2})?$'"
+            ]
+          },
+          {
+            "name": "valid_basic",
+            "file": "governance/modules/render-hints/test-vectors/valid_basic.yaml",
+            "expected_valid": true,
+            "actual_valid": true,
+            "passed": true,
+            "errors": []
+          }
+        ],
+        "stats": {
+          "total": 2,
+          "passed": 2,
+          "failed": 0
+        }
+      },
+      {
+        "module": "security-rbac",
+        "schema": "governance/modules/security-rbac/schema.json",
+        "vectors": [],
+        "stats": {
+          "total": 0,
+          "passed": 0,
+          "failed": 0
+        }
+      }
+    ],
+    "configs": {
+      "results": [
+        {
+          "config": "config/deployment-management.yaml",
+          "module": "deployment-management",
+          "valid": false,
+          "errors": [
+            "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+            "<root>: 'ROLLBACK_ENABLED' is a required property",
+            "<root>: 'MIN_REPLICAS' is a required property",
+            "<root>: 'MAX_REPLICAS' is a required property",
+            "<root>: Additional properties are not allowed ('audit_log', 'autoscaling', 'ci_cd', 'created_at', 'deployment', 'fail_action', 'health_checks', 'lifecycle', 'performance_tracking', 'remediation', 'type', 'updated_at', 'version' were unexpected)"
+          ]
+        },
+        {
+          "config": "config/monitoring-alerts.yaml",
+          "module": "monitoring-alerts",
+          "valid": false,
+          "errors": [
+            "<root>: '<The code content has been applied to the code environment>' is not of type 'object'"
+          ]
+        },
+        {
+          "config": "config/project-config.yaml",
+          "module": "project-config",
+          "valid": false,
+          "errors": [
+            "<root>: 'PROJECT_NAME' is a required property",
+            "<root>: 'PROJECT_VERSION' is a required property",
+            "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property",
+            "<root>: Additional properties are not allowed ('audit', 'created_at', 'fail_action', 'k8s_naming', 'lifecycle', 'namespace', 'project', 'remediation', 'type', 'updated_at', 'version' were unexpected)"
+          ]
+        },
+        {
+          "config": "config/promotion-ticket.yaml",
+          "module": "promotion-ticket",
+          "valid": true,
+          "errors": []
+        },
+        {
+          "config": "config/render-hints.yaml",
+          "module": "render-hints",
+          "valid": true,
+          "errors": []
+        },
+        {
+          "config": "config/security-rbac.yaml",
+          "module": "security-rbac",
+          "valid": false,
+          "errors": [
+            "<root>: '<The code content has been applied to the code environment>' is not of type 'object'"
+          ]
+        }
+      ],
+      "stats": {
+        "total": 6,
+        "passed": 2,
+        "failed": 4
+      }
+    }
+  },
+  "evidence": {
+    "sha3_512": "29d4be7f95b5588cff1b21123fdced413e8f3b8fbdd55b375ffcf12fd7f0f7a3a88ce373caffc464e797537b0816eca72bbb0497746fcd217d98d951640143dd",
+    "blake3": "13e2ecd5840772954807553225f29c10b087f08ad7923aa951cdc9adfe003b43"
+  }
+}

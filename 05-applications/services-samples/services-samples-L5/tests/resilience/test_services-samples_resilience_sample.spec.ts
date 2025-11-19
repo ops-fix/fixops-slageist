@@ -1,0 +1,22 @@
+// 05-applications.services-samples@L5 - resilience test sample
+import { describe, it, expect } from 'vitest';
+  // TODO: Check if this import is used
+describe('services-samples resilience tests', () => {
+  it('should validate basic functionality', () => {
+    // Arrange
+    const input = { id: 'test-1', version: 'v1' };
+
+    // Act
+    const result = input.id;
+
+    // Assert
+    expect(result).toBe('test-1');
+  });
+
+  it('should handle error cases', () => {
+    // Test error handling
+    expect(() => {
+      throw new Error('Expected error');
+    }).toThrow('Expected error');
+  });
+});

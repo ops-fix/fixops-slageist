@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: model-registry-l1
+namespace: 02-intelligence-model-registry
+commonLabels:
+  app.kubernetes.io/name: model-registry
+  app.kubernetes.io/part-of: 02-intelligence
+  app.kubernetes.io/layer: L1
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

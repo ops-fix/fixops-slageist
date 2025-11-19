@@ -1,0 +1,187 @@
+# Architect 系統級告警規則
+
+groups:
+  - name: architect_system
+    interval: 30s
+    rules:
+      # 系統整體健康
+      - alert: ArchitectSystemUnhealthy
+        expr: architect_system_health_score < 0.8
+        for: 5m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "Architect 系統健康分數過低"
+          description: "系統健康分數 {{ $value }} 低於 0.8，請立即檢查各組件狀態"
+
+      # 系統級別降級
+      - alert: ArchitectLevelDegradation
+        expr: changes(architect_system_level[10m]) < 0
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "系統級別降級"
+          description: "Architect 系統級別在過去 10 分鐘內降級"
+
+      # 事件處理異常
+      - alert: ArchitectHighEventProcessingFailureRate
+        expr: |
+          (
+            sum(rate(architect_total_events_processed{result="error"}[5m]))
+            /
+            sum(rate(architect_total_events_processed[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "事件處理失敗率過高"
+          description: "事件處理失敗率 {{ $value | humanizePercentage }} 超過 5%"
+
+      # Pod 重啟過於頻繁
+      - alert: ArchitectPodRestartingTooOften
+        expr: |
+          rate(kube_pod_container_status_restarts_total{namespace="architect-system"}[15m]) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          component: pod
+        annotations:
+          summary: "Pod {{ $labels.pod }} 重啟頻繁"
+          description: "Pod 在過去 15 分鐘內重啟次數異常"
+
+      # Pod 未就緒
+      - alert: ArchitectPodNotReady
+        expr: |
+          kube_pod_status_ready{namespace="architect-system",condition="false"} == 1
+        for: 10m
+        labels:
+          severity: critical
+          component: pod
+        annotations:
+          summary: "Pod {{ $labels.pod }} 未就緒"
+          description: "Pod 已超過 10 分鐘未就緒"
+
+      # 記憶體使用過高
+      - alert: ArchitectHighMemoryUsage
+        expr: |
+          (
+            sum(container_memory_working_set_bytes{namespace="architect-system"})
+            /
+            sum(container_spec_memory_limit_bytes{namespace="architect-system"})
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: resources
+        annotations:
+          summary: "Architect 記憶體使用過高"
+          description: "記憶體使用率 {{ $value | humanizePercentage }} 超過 90%"
+
+      # CPU 使用過高
+      - alert: ArchitectHighCPUUsage
+        expr: |
+          (
+            sum(rate(container_cpu_usage_seconds_total{namespace="architect-system"}[5m]))
+            /
+            sum(container_spec_cpu_quota{namespace="architect-system"} / container_spec_cpu_period{namespace="architect-system"})
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: resources
+        annotations:
+          summary: "Architect CPU 使用過高"
+          description: "CPU 使用率 {{ $value | humanizePercentage }} 超過 90%"
+
+      # 磁碟空間不足
+      - alert: ArchitectLowDiskSpace
+        expr: |
+          (
+            sum(kubelet_volume_stats_available_bytes{namespace="architect-system"})
+            /
+            sum(kubelet_volume_stats_capacity_bytes{namespace="architect-system"})
+          ) < 0.2
+        for: 10m
+        labels:
+          severity: warning
+          component: storage
+        annotations:
+          summary: "Architect 磁碟空間不足"
+          description: "可用磁碟空間僅剩 {{ $value | humanizePercentage }}"
+
+      # NATS 事件總線異常
+      - alert: ArchitectNATSDown
+        expr: up{job="architect-nats"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: event-bus
+        annotations:
+          summary: "NATS 事件總線不可用"
+          description: "NATS 已超過 2 分鐘無法訪問，所有組件通信將受影響"
+
+      # BadgerDB 存儲異常
+      - alert: ArchitectStorageUnavailable
+        expr: up{job="architect-badgerdb-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: storage
+        annotations:
+          summary: "BadgerDB 存儲不可用"
+          description: "持久化存儲已超過 2 分鐘無法訪問"
+
+      # 系統運行時間過短（可能剛重啟）
+      - alert: ArchitectSystemRecentlyRestarted
+        expr: architect_uptime_seconds < 600
+        labels:
+          severity: info
+          component: system
+        annotations:
+          summary: "Architect 系統最近重啟"
+          description: "系統運行時間 {{ $value }}秒，可能剛剛重啟"
+
+      # 告警管理器不可用
+      - alert: ArchitectAlertmanagerDown
+        expr: up{job="architect-alertmanager"} == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Alertmanager 不可用"
+          description: "Alertmanager 已超過 5 分鐘無法訪問，告警通知可能無法發送"
+
+      # Prometheus 自監控
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Prometheus 配置重載失敗"
+          description: "Prometheus 配置重載失敗，可能需要手動檢查配置文件"
+
+      - alert: PrometheusTooManyRestarts
+        expr: changes(process_start_time_seconds{job="prometheus"}[15m]) > 2
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Prometheus 重啟過於頻繁"
+          description: "Prometheus 在過去 15 分鐘內重啟超過 2 次"
+
+      - alert: PrometheusTargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: monitoring
+        annotations:
+          summary: "Prometheus 目標 {{ $labels.job }} 不可用"
+          description: "目標 {{ $labels.instance }} 已超過 5 分鐘無法抓取指標"
