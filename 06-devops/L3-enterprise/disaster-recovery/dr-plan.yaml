@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: disaster-recovery-plan
+  namespace: ai-platform-production
+data:
+  rpo: '15min'
+  rto: '2h'
+  backup-schedule: |
+    - Database: Every 15 minutes
+    - Application State: Every hour
+    - Configuration: Every day
+    - Complete System: Every week
+  recovery-procedures: |
+    1. 評估災難範圍和影響
+    2. 啟動災難恢復團隊
+    3. 通知利害關係人
+    4. 執行資料恢復程序
+    5. 重建應用程式環境
+    6. 驗證系統功能
+    7. 切換流量到恢復環境
+    8. 監控系統穩定性
+  contact-list: |
+    - DevOps Lead: +1-xxx-xxx-xxxx
+    - System Admin: +1-xxx-xxx-xxxx
+    - Product Owner: +1-xxx-xxx-xxxx
+    - Management: +1-xxx-xxx-xxxx

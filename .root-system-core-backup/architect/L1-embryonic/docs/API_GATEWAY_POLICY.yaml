@@ -1,0 +1,556 @@
+---
+kind: APIGatewayPolicy
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-api-gateway-policy
+  namespace: architect-system
+  version: '1.0.0'
+  created_at: '2025-11-02T00:00:00Z'
+
+spec:
+  description: '企業級 AI 治理平台 API Gateway 策略 - 路由、認證、授權、速率限制、審計'
+
+  global_settings:
+    api_version: 'v1alpha1'
+    base_path: '/api/v1alpha1'
+    tls:
+      enabled: true
+      min_version: 'TLSv1.3'
+      cipher_suites:
+        - 'TLS_AES_256_GCM_SHA384'
+        - 'TLS_CHACHA20_POLY1305_SHA256'
+      mutual_tls:
+        enabled: true
+        client_ca_bundle: 'architect-ca-bundle'
+        verification_mode: 'require_and_verify'
+    cors:
+      enabled: false # API-only, no browser access
+      allowed_origins: []
+    timeout:
+      idle: '60s'
+      request: '30s'
+      stream_idle: '5m'
+
+  authentication:
+    primary_method: 'jwt'
+    fallback_method: 'mtls_client_cert'
+
+    jwt:
+      issuer: 'https://auth.architect.platform'
+      audience: 'architect-governance-api'
+      jwks_uri: 'https://auth.architect.platform/.well-known/jwks.json'
+      jwks_refresh_interval: '5m'
+      token_location: 'header'
+      token_header_name: 'Authorization'
+      token_header_prefix: 'Bearer'
+      token_ttl: '15m'
+      refresh_token_ttl: '8h'
+      claims_validation:
+        required_claims:
+          - 'sub'
+          - 'tenant_id'
+          - 'scope'
+        custom_claims:
+          - name: 'role'
+            required: true
+            allowed_values: ['architect', 'platform_engineer', 'security_auditor', 'readonly']
+          - name: 'tenant_id'
+            required: true
+            format: 'uuid'
+
+    mtls:
+      enabled: true
+      ca_bundle: 'architect-ca-bundle'
+      client_cert_header: 'X-Client-Cert'
+      subject_dn_extraction: true
+      allowed_organizations:
+        - 'Enterprise Platform Team'
+        - 'Security & Compliance'
+
+  authorization:
+    engine: 'opa'
+    policy_path: 'architect/policies/rego/api-authz.rego'
+    decision_cache_ttl: '30s'
+    default_decision: 'deny'
+
+    rbac_model:
+      roles:
+        - name: 'architect'
+          description: '企業架構師 - 完整配置權限'
+          permissions:
+            - 'governance:*:*'
+            - 'policy:*:*'
+            - 'gate:*:*'
+            - 'provenance:read:*'
+            - 'fitness:read:*'
+
+        - name: 'platform_engineer'
+          description: '平台工程師 - 執行與觀測權限'
+          permissions:
+            - 'gate:execute:*'
+            - 'policy:evaluate:*'
+            - 'provenance:read:*'
+            - 'fitness:read:*'
+            - 'observability:read:*'
+
+        - name: 'security_auditor'
+          description: '安全審計員 - 唯讀審計權限'
+          permissions:
+            - 'provenance:read:*'
+            - 'audit:read:*'
+            - 'policy:read:*'
+            - 'fitness:read:*'
+            - 'compliance:read:*'
+
+        - name: 'readonly'
+          description: '唯讀觀測者'
+          permissions:
+            - '*/read:*'
+
+    abac_attributes:
+      - name: 'tenant_id'
+        source: 'jwt.tenant_id'
+        required: true
+      - name: 'environment'
+        source: 'request.context.environment'
+        required: true
+        allowed_values: ['prod', 'staging', 'dev']
+      - name: 'sensitivity_level'
+        source: 'resource.labels.sensitivity'
+        allowed_values: ['public', 'internal', 'confidential', 'restricted']
+
+  rate_limiting:
+    strategy: 'token_bucket'
+
+    global:
+      enabled: true
+      requests_per_second: 10000
+      burst: 20000
+      response_headers: true
+
+    per_tenant:
+      enabled: true
+      requests_per_second: 1000
+      burst: 2000
+      key: 'jwt.tenant_id'
+
+    per_user:
+      enabled: true
+      requests_per_second: 100
+      burst: 200
+      key: 'jwt.sub'
+
+    per_endpoint:
+      enabled: true
+      overrides:
+        - path: '/api/v1alpha1/gates/execute'
+          requests_per_second: 5000
+          burst: 10000
+        - path: '/api/v1alpha1/policies/evaluate'
+          requests_per_second: 8000
+          burst: 15000
+        - path: '/api/v1alpha1/provenance/query'
+          requests_per_second: 500
+          burst: 1000
+
+    rate_limit_exceeded_response:
+      status_code: 429
+      body:
+        error: 'rate_limit_exceeded'
+        message: 'API rate limit exceeded. Please retry after {retry_after} seconds.'
+      headers:
+        - name: 'X-RateLimit-Limit'
+          value: '{limit}'
+        - name: 'X-RateLimit-Remaining'
+          value: '{remaining}'
+        - name: 'X-RateLimit-Reset'
+          value: '{reset_time}'
+        - name: 'Retry-After'
+          value: '{retry_after}'
+
+  routing:
+    routes:
+      # Gate Execution API
+      - name: 'gate-execute'
+        path: '/api/v1alpha1/gates/execute'
+        methods: ['POST']
+        upstream:
+          service: 'gate-execution-engine'
+          port: 9443
+          protocol: 'grpc'
+          timeout: '5m'
+          retry:
+            attempts: 3
+            timeout: '10s'
+            retry_on: ['5xx', 'timeout', 'reset']
+        authorization:
+          required_permissions: ['gate:execute:*']
+          tenant_isolation: true
+        audit:
+          enabled: true
+          log_request_body: true
+          log_response_body: true
+          sensitivity: 'internal'
+
+      # Policy Evaluation API
+      - name: 'policy-evaluate'
+        path: '/api/v1alpha1/policies/evaluate'
+        methods: ['POST']
+        upstream:
+          service: 'opa-policy-engine'
+          port: 8181
+          protocol: 'http'
+          timeout: '30s'
+        authorization:
+          required_permissions: ['policy:evaluate:*']
+        audit:
+          enabled: true
+          log_request_body: false # May contain sensitive context
+          log_response_body: true
+
+      # Provenance Query API
+      - name: 'provenance-query'
+        path: '/api/v1alpha1/provenance/query'
+        methods: ['GET', 'POST']
+        upstream:
+          service: 'provenance-manager'
+          port: 8443
+          protocol: 'https'
+          timeout: '30s'
+        authorization:
+          required_permissions: ['provenance:read:*']
+        caching:
+          enabled: true
+          ttl: '5m'
+          cache_key: 'query_params'
+        audit:
+          enabled: true
+          sensitivity: 'confidential'
+
+      # Fitness Status API
+      - name: 'fitness-status'
+        path: '/api/v1alpha1/fitness/status'
+        methods: ['GET']
+        upstream:
+          service: 'self-healing-engine'
+          port: 9090
+          protocol: 'http'
+          timeout: '10s'
+        authorization:
+          required_permissions: ['fitness:read:*']
+        caching:
+          enabled: true
+          ttl: '30s'
+
+      # Governance Configuration API
+      - name: 'governance-config'
+        path: '/api/v1alpha1/governance/config'
+        methods: ['GET', 'PUT', 'PATCH']
+        upstream:
+          service: 'governance-control-plane'
+          port: 9443
+          protocol: 'grpc'
+          timeout: '30s'
+        authorization:
+          required_permissions: ['governance:write:*']
+          additional_checks:
+            - 'require_approval_for_prod'
+        audit:
+          enabled: true
+          log_request_body: true
+          log_response_body: true
+          sensitivity: 'restricted'
+
+      # Audit Log Query API
+      - name: 'audit-query'
+        path: '/api/v1alpha1/audit/logs'
+        methods: ['GET', 'POST']
+        upstream:
+          service: 'audit-service'
+          port: 8080
+          protocol: 'http'
+          timeout: '60s'
+        authorization:
+          required_permissions: ['audit:read:*']
+        rate_limiting:
+          requests_per_second: 100 # Lower rate for audit queries
+        audit:
+          enabled: true
+          sensitivity: 'restricted'
+
+      # Compliance Report API
+      - name: 'compliance-report'
+        path: '/api/v1alpha1/compliance/report'
+        methods: ['GET', 'POST']
+        upstream:
+          service: 'compliance-engine'
+          port: 8443
+          protocol: 'https'
+          timeout: '2m'
+        authorization:
+          required_permissions: ['compliance:read:*']
+        caching:
+          enabled: true
+          ttl: '10m'
+        audit:
+          enabled: true
+          sensitivity: 'confidential'
+
+      # Health Check (Public)
+      - name: 'health'
+        path: '/health'
+        methods: ['GET']
+        upstream:
+          service: 'governance-control-plane'
+          port: 8080
+          protocol: 'http'
+          timeout: '5s'
+        authentication:
+          required: false
+        authorization:
+          required: false
+        audit:
+          enabled: false
+
+      # Metrics (Internal)
+      - name: 'metrics'
+        path: '/metrics'
+        methods: ['GET']
+        upstream:
+          service: 'governance-control-plane'
+          port: 9090
+          protocol: 'http'
+          timeout: '10s'
+        authentication:
+          method: 'mtls_only'
+        authorization:
+          required_permissions: ['observability:read:*']
+        audit:
+          enabled: false
+
+  request_transformation:
+    headers:
+      add:
+        - name: 'X-Request-ID'
+          value: '{uuid}'
+        - name: 'X-Trace-ID'
+          value: '{trace_id}'
+        - name: 'X-Forwarded-For'
+          value: '{client_ip}'
+        - name: 'X-Tenant-ID'
+          value: '{jwt.tenant_id}'
+        - name: 'X-User-ID'
+          value: '{jwt.sub}'
+      remove:
+        - 'X-Internal-Token'
+        - 'X-Debug-Mode'
+
+  response_transformation:
+    headers:
+      add:
+        - name: 'X-Content-Type-Options'
+          value: 'nosniff'
+        - name: 'X-Frame-Options'
+          value: 'DENY'
+        - name: 'Strict-Transport-Security'
+          value: 'max-age=31536000; includeSubDomains'
+        - name: 'X-Request-ID'
+          value: '{request_id}'
+      remove:
+        - 'X-Powered-By'
+        - 'Server'
+
+  audit_logging:
+    enabled: true
+    destination: 'audit-log-collector'
+    format: 'json'
+    include_headers: true
+    include_body: true
+    body_size_limit: '10KB'
+
+    log_levels:
+      - level: 'INFO'
+        conditions: ['successful_request']
+      - level: 'WARN'
+        conditions: ['rate_limit_exceeded', 'authentication_failed']
+      - level: 'ERROR'
+        conditions: ['authorization_denied', 'upstream_error']
+      - level: 'CRITICAL'
+        conditions: ['security_violation', 'data_breach_attempt']
+
+    fields:
+      - 'timestamp'
+      - 'request_id'
+      - 'trace_id'
+      - 'tenant_id'
+      - 'user_id'
+      - 'client_ip'
+      - 'method'
+      - 'path'
+      - 'status_code'
+      - 'response_time_ms'
+      - 'user_agent'
+      - 'authorization_decision'
+      - 'rate_limit_status'
+
+    retention:
+      hot_storage: '30d'
+      warm_storage: '90d'
+      cold_storage: '7y' # Compliance requirement
+
+  security_controls:
+    waf:
+      enabled: true
+      mode: 'block'
+      rules:
+        - 'OWASP Core Rule Set 3.3'
+        - 'SQL Injection Protection'
+        - 'XSS Protection'
+        - 'Path Traversal Protection'
+      custom_rules:
+        - name: 'block-suspicious-user-agents'
+          condition: "user_agent matches '(curl|wget|python-requests)'"
+          action: 'deny'
+          status_code: 403
+        - name: 'require-trace-id'
+          condition: "header['X-Trace-ID'] is empty"
+          action: 'deny'
+          status_code: 400
+
+    ddos_protection:
+      enabled: true
+      ip_reputation_check: true
+      connection_limit_per_ip: 100
+      request_size_limit: '1MB'
+      response_size_limit: '10MB'
+
+    input_validation:
+      enabled: true
+      content_type_enforcement: true
+      allowed_content_types:
+        - 'application/json'
+        - 'application/grpc'
+        - 'application/x-protobuf'
+      json_schema_validation: true
+      max_json_depth: 10
+      max_array_length: 1000
+
+  observability:
+    metrics:
+      enabled: true
+      exporter: 'prometheus'
+      namespace: 'architect_gateway'
+      metrics:
+        - name: 'http_requests_total'
+          type: 'counter'
+          labels: ['method', 'path', 'status_code', 'tenant_id']
+        - name: 'http_request_duration_seconds'
+          type: 'histogram'
+          labels: ['method', 'path', 'tenant_id']
+          buckets: [0.01, 0.05, 0.1, 0.5, 1, 5]
+        - name: 'http_request_size_bytes'
+          type: 'histogram'
+          labels: ['method', 'path']
+        - name: 'http_response_size_bytes'
+          type: 'histogram'
+          labels: ['method', 'path']
+        - name: 'rate_limit_exceeded_total'
+          type: 'counter'
+          labels: ['tenant_id', 'limit_type']
+
+    tracing:
+      enabled: true
+      exporter: 'jaeger'
+      sampling_rate: 0.1
+      trace_id_header: 'X-Trace-ID'
+      span_attributes:
+        - 'tenant_id'
+        - 'user_id'
+        - 'authorization_decision'
+
+    logging:
+      enabled: true
+      level: 'INFO'
+      format: 'json'
+      exporter: 'loki'
+
+  error_handling:
+    default_error_response:
+      content_type: 'application/json'
+      include_trace_id: true
+      include_timestamp: true
+
+    error_codes:
+      - code: 400
+        message: 'Bad Request'
+        details: 'The request was malformed or contains invalid parameters.'
+      - code: 401
+        message: 'Unauthorized'
+        details: 'Authentication is required. Please provide a valid JWT token or mTLS certificate.'
+      - code: 403
+        message: 'Forbidden'
+        details: 'You do not have permission to access this resource.'
+      - code: 404
+        message: 'Not Found'
+        details: 'The requested resource was not found.'
+      - code: 429
+        message: 'Too Many Requests'
+        details: 'Rate limit exceeded. Please retry after the specified time.'
+      - code: 500
+        message: 'Internal Server Error'
+        details: 'An unexpected error occurred. Please contact support if the issue persists.'
+      - code: 502
+        message: 'Bad Gateway'
+        details: 'The upstream service returned an invalid response.'
+      - code: 503
+        message: 'Service Unavailable'
+        details: 'The service is temporarily unavailable. Please try again later.'
+      - code: 504
+        message: 'Gateway Timeout'
+        details: 'The upstream service did not respond in time.'
+
+  high_availability:
+    replicas: 3
+    deployment_strategy: 'rolling_update'
+    max_unavailable: 1
+    max_surge: 1
+    health_check:
+      path: '/health'
+      interval: '10s'
+      timeout: '5s'
+      healthy_threshold: 2
+      unhealthy_threshold: 3
+
+  multi_tenancy:
+    enabled: true
+    isolation_level: 'namespace'
+    tenant_identification: 'jwt.tenant_id'
+    tenant_routing:
+      enabled: true
+      strategy: 'header_based'
+      header_name: 'X-Tenant-ID'
+    resource_quotas:
+      enabled: true
+      default_quota:
+        requests_per_second: 1000
+        max_concurrent_requests: 500
+        max_request_size: '1MB'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM'
+  tool_version: '1.0.0'
+  generated_at: '2025-11-02T00:00:00Z'
+  dependencies:
+    - 'RFC-001: Enterprise AI Architecture'
+    - 'ADR-006: Zero Trust & mTLS'
+    - 'RBAC_ROLES.yaml'
+  validation:
+    schema_check: true
+    security_review: 'required'
+    hashes:
+      - algo: 'SHA3-512'
+        value: 'pending-generation'
+  signature:
+    signer: 'architect-system'
+    algorithm: 'Ed25519'
+    value: 'pending-signature'
