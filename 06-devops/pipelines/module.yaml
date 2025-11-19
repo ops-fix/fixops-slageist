@@ -1,0 +1,94 @@
+name: devops-pipelines
+version: 1.0.0
+owner: platform-engineering-team
+language: yaml
+type: ci-cd-module
+
+description: |
+  CI/CD pipelines and DevOps automation workflows for the platform.
+  Includes scan, remediation, SBOM, deployment, and artifact transformation.
+
+dependencies:
+  - name: "actions/checkout"
+    version: "v4.2.2"
+    ecosystem: actions
+  - name: "actions/setup-node"
+    version: "v4.1.0"
+    ecosystem: actions
+  - name: "aquasecurity/trivy-action"
+    version: "0.28.0"
+    ecosystem: actions
+  - name: "anchore/sbom-action"
+    version: "v0.18.2"
+    ecosystem: actions
+
+governance-policies:
+  - policy: workflow-hardening
+    enforcement: enforce
+    severity: high
+  - policy: actions-pinning
+    enforcement: enforce
+    severity: critical
+  - policy: minimal-permissions
+    enforcement: enforce
+    severity: high
+
+sbom-enabled: true
+security-level: high
+
+components:
+  scan-pipeline:
+    type: workflow
+    path: pipelines/scan.yml
+    enabled: true
+    triggers: [push, pull_request, schedule]
+    
+  remediation-pipeline:
+    type: workflow
+    path: pipelines/remediate.yml
+    enabled: true
+    automation_level: B
+    
+  sbom-pipeline:
+    type: workflow
+    path: pipelines/sbom.yml
+    enabled: true
+    signing: cosign
+    
+  deployment-pipeline:
+    type: workflow
+    path: pipelines/deploy.yml
+    enabled: true
+    environments: [development, staging, production]
+    
+  artifactify-pipeline:
+    type: workflow
+    path: pipelines/artifactify.yml
+    enabled: true
+
+migration-source:
+  original_paths:
+    - ".github/workflows/"
+  migrated_at: "2025-11-06T17:35:12Z"
+  migration_id: "ai-governance-restructure-001"
+
+validation:
+  lint: true
+  schema-validation: true
+  action-pinning-check: true
+
+testing:
+  workflow-tests: ../13-testing/e2e/workflows/
+
+observability:
+  metrics_enabled: true
+  logging_enabled: true
+  dashboards:
+    - 08-observability/telemetry/grafana/pipelines-dashboard.json
+
+metadata:
+  created_at: "2025-11-06T17:35:12Z"
+  updated_at: "2025-11-06T17:35:12Z"
+  maintained_by: devops-team
+  contacts:
+    - devops@ai-architect-platform.com
