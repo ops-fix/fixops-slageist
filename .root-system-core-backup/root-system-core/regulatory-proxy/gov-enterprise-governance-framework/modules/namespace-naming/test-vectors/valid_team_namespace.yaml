@@ -1,0 +1,11 @@
+name: valid_team_namespace
+description: "验证有效的团队命名空间"
+data:
+  namespace: "team-platform-dev"
+  pattern: "^(team|tenant|feature)-[a-z0-9-]+$"
+  max_length: 63
+valid: true
+metadata:
+  test_id: "NAMESPACE-001"
+  severity: "critical"
+  tags: ["namespace", "validation"]
