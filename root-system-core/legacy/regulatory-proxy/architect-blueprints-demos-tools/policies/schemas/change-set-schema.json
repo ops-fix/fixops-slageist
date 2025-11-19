@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://architect.gov.dev/schemas/change-set.json",
+  "title": "Change Set Schema",
+  "description": "Schema for change set validation and tracking",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^architect\\.gov\\.dev/v[0-9]+([a-z]+[0-9]+)?$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["ChangeSet"]
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "changeId"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "changeId": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "author": {
+          "type": "string"
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["changes", "impact"],
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["resource", "action", "diff"],
+            "properties": {
+              "resource": {
+                "type": "object",
+                "required": ["kind", "name"],
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "namespace": {
+                    "type": "string"
+                  }
+                }
+              },
+              "action": {
+                "type": "string",
+                "enum": ["create", "update", "delete", "replace"]
+              },
+              "diff": {
+                "type": "object",
+                "properties": {
+                  "before": {
+                    "type": "object"
+                  },
+                  "after": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "impact": {
+          "type": "object",
+          "required": ["riskLevel"],
+          "properties": {
+            "riskLevel": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "critical"]
+            },
+            "affectedServices": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "estimatedDowntime": {
+              "type": "string",
+              "pattern": "^[0-9]+(s|m|h)$"
+            },
+            "rollbackPlan": {
+              "type": "object",
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "automated": {
+                  "type": "boolean"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["approver", "status"],
+            "properties": {
+              "approver": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "approved", "rejected"]
+              },
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "comment": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
