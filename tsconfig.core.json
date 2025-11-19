@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noEmit": false,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "paths": {
+      "@/*": ["./app/*"]
+    }
+  },
+  "include": ["root-system-core/**/*.ts", "root-system-core/**/*.tsx"],
+  "exclude": [
+    "root-system-core/**/*.test.ts",
+    "root-system-core/**/*.test.tsx",
+    "root-system-core/**/*.spec.ts",
+    "root-system-core/**/*.spec.tsx",
+    "root-system-core/dist",
+    "dist",
+    "node_modules"
+  ]
+}

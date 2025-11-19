@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'apps'
+  owner: 'team@example.com'
+  description: 'Application deployments and configurations'
+  tags: ['domain:applications', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'applications.apps'
+  tiers:
+    - name: L1
+      moduleId: 'applications.apps@L1'
+      path: 'apps-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'applications.apps@L2'
+      path: 'apps-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'applications.apps@L3'
+      path: 'apps-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'applications.apps@L4'
+      path: 'apps-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'applications.apps@L5'
+      path: 'apps-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]

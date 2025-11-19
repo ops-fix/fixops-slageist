@@ -1,0 +1,26 @@
+apiVersion: v2
+name: level-1-embryonic
+description: Level 1 Embryonic - Self-Evolving Governance Organism (胚胎期治理生命体)
+type: application
+version: 2.0.0
+appVersion: '2.0.0'
+
+keywords:
+  - governance
+  - constitutional
+  - dna-expression
+  - gate-topology
+  - embryonic
+
+maintainers:
+  - name: Platform Governance Team
+    email: governance@example.com
+
+sources:
+  - https://github.com/root-gov-dev/ArchitectSparkPrototypeDev
+
+annotations:
+  category: Governance
+  level: 'L1'
+  stage: 'Embryonic'
+  consolidated: 'true'

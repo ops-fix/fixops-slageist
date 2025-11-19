@@ -1,0 +1,165 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "namespace_type": "kubernetes",
+    "engine_type": "k8s",
+    "created_at": "2025-01-04T10:00:00Z",
+    "updated_at": "2025-01-04T10:45:00Z",
+    "indexed_at": "2025-01-04T10:45:30Z",
+    "description": "Agency Proxy 生產環境命名空間",
+    "tags": {
+      "environment": "production",
+      "team": "platform",
+      "cost-center": "CC-001",
+      "project": "agency-proxy"
+    },
+    "annotations": {
+      "kubernetes.io/description": "Production namespace for regulatory agency proxy",
+      "monitoring.prometheus.io/scrape": "true",
+      "security.compliance/level": "high"
+    }
+  },
+  "identity": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "agency-proxy",
+    "full_path": "/k8s/agency-proxy",
+    "parent_namespace": null,
+    "namespace_level": 0,
+    "aliases": ["proxy", "regulatory-proxy"]
+  },
+  "statistics": {
+    "size_metrics": {
+      "total_size_bytes": 1073741824,
+      "compressed_size_bytes": 536870912,
+      "allocated_size_bytes": 2147483648,
+      "compression_ratio": 50.0
+    },
+    "count_metrics": {
+      "total_objects": 150,
+      "pods_count": 45,
+      "services_count": 12,
+      "configmaps_count": 8,
+      "secrets_count": 5,
+      "tables_count": 0,
+      "views_count": 0,
+      "functions_count": 0,
+      "indexes_count": 0,
+      "files_count": 0,
+      "directories_count": 0
+    },
+    "performance_metrics": {
+      "access_frequency": 1000,
+      "query_performance_score": 85.5,
+      "index_effectiveness_score": 90.0,
+      "last_access": "2025-01-04T10:45:00Z"
+    },
+    "growth_metrics": {
+      "growth_rate_per_day": 10485760,
+      "projected_size_30d": 1387266048,
+      "historical_sizes": [
+        {
+          "date": "2025-01-01",
+          "size": 1047527424
+        },
+        {
+          "date": "2025-01-02",
+          "size": 1058013184
+        },
+        {
+          "date": "2025-01-03",
+          "size": 1068498944
+        }
+      ]
+    }
+  },
+  "permissions": {
+    "owner": {
+      "user_id": "platform-team",
+      "username": "platform-admin",
+      "group_id": "platform-group",
+      "group_name": "Platform Engineering"
+    },
+    "access_control": {
+      "permissions_octal": "755",
+      "readable": true,
+      "writable": true,
+      "executable": true,
+      "deletable": false
+    },
+    "security_context": {
+      "encryption_level": "enterprise",
+      "security_labels": ["confidential", "production"],
+      "access_policies": [
+        {
+          "policy_id": "policy-001",
+          "policy_name": "Production Access Policy",
+          "effect": "allow",
+          "conditions": {
+            "role": "admin",
+            "mfa_required": true
+          }
+        }
+      ]
+    }
+  },
+  "relationships": {
+    "hierarchy": {
+      "parent_namespaces": [],
+      "child_namespaces": [],
+      "sibling_namespaces": ["agency-proxy-dev", "agency-proxy-staging"]
+    },
+    "dependencies": {
+      "depends_on": [
+        {
+          "namespace": "kube-system",
+          "dependency_type": "service",
+          "strength": "strong",
+          "description": "依賴 kube-system 提供的 DNS 服務"
+        }
+      ],
+      "depended_by": [
+        {
+          "namespace": "monitoring",
+          "dependency_type": "data",
+          "strength": "medium",
+          "description": "監控命名空間收集此命名空間的指標"
+        }
+      ]
+    },
+    "cross_references": [
+      {
+        "target_namespace": "database",
+        "reference_type": "service",
+        "reference_count": 3,
+        "bidirectional": false
+      }
+    ]
+  },
+  "content": {
+    "content_type": "kubernetes",
+    "pods": [
+      "agency-proxy-deployment-abc123-xyz",
+      "agency-proxy-deployment-def456-uvw",
+      "agency-proxy-deployment-ghi789-rst"
+    ],
+    "services": ["agency-proxy-service", "agency-proxy-internal", "agency-proxy-api"],
+    "deployments": ["agency-proxy-deployment", "agency-proxy-worker"],
+    "configmaps": ["agency-proxy-config", "agency-proxy-env", "agency-proxy-scripts"],
+    "secrets": ["agency-proxy-tls", "agency-proxy-api-keys", "agency-proxy-db-credentials"],
+    "network_policies": ["deny-all", "allow-internal"]
+  },
+  "indexing": {
+    "indexer_version": "1.0.0",
+    "indexing_strategy": "incremental",
+    "last_full_index": "2025-01-04T00:00:00Z",
+    "last_incremental_index": "2025-01-04T10:45:30Z",
+    "index_status": "current",
+    "index_checksum": "5d41402abc4b2a76b9719d911017c592"
+  },
+  "validation": {
+    "is_valid": true,
+    "validation_timestamp": "2025-01-04T10:45:30Z",
+    "validation_errors": [],
+    "compliance_score": 95.5
+  }
+}
