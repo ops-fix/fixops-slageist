@@ -1,0 +1,13 @@
+name: invalid_version_format
+description: "验证无效的版本格式"
+data:
+  PROJECT_NAME: "platform-governance-monitoring"
+  PROJECT_VERSION: "1.0"
+  PROJECT_NAMESPACE_PREFIX: "platform-gov"
+valid: false
+expected_errors:
+  - "PROJECT_VERSION must follow semantic versioning format (x.y.z)"
+metadata:
+  test_id: "PROJECT-002" 
+  severity: "high"
+  tags: ["validation", "versioning"]

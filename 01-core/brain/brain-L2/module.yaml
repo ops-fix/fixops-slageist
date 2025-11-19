@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: brain
+  tier: L2
+  description: Kubernetes-native reasoning with machine learning capabilities
+  owner: ai-architecture-team@ops-core.io
+  tags:
+    - domain:core
+    - component:brain
+    - tier:L2
+    - consciousness:reasoning
+    - kubernetes:enabled
+spec:
+  moduleId: core.brain@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - reasoning-validate
+    - ml-model-tests
+  
+  capabilities:
+    - rule_based_reasoning
+    - machine_learning_inference
+    - kubernetes_native_deployment
+    - scalable_decision_making
+  
+  dependencies:
+    - core.identity@L2
+    - core.eventing@L2
+    - intelligence.model-registry@L2
+  
+  provides:
+    api:
+      - reasoning_api
+      - decision_endpoint
+      - ml_inference_api
+    kubernetes:
+      - deployment
+      - service
+      - configmap
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3100
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2

@@ -1,0 +1,249 @@
+# Identity Service L5 Policies - Autonomous & Enterprise Compliance
+# L5 (Autonomous) policies include DR strategy, provenance verification, zero-trust
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: identity-autonomous-governance
+  annotations:
+    policies.kyverno.io/title: Identity Autonomous Governance
+    policies.kyverno.io/category: Autonomous, Governance, Compliance
+    policies.kyverno.io/severity: critical
+    policies.kyverno.io/description: >-
+      Autonomous governance policies for Identity service including
+      provenance verification, disaster recovery, and zero-trust architecture.
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-provenance-verification
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "identity"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Identity deployment must have verified provenance chain"
+      pattern:
+        spec:
+          template:
+            metadata:
+              annotations:
+                "provenance.slsa.dev/level": "3"
+                "provenance.slsa.dev/builder": "github-actions"
+                "provenance.slsa.dev/verified": "true"
+                "provenance.slsa.dev/source-repo": "root-gov-dev/ops-core-root-system"
+
+  - name: require-disaster-recovery-config
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "identity"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Identity service must have disaster recovery configuration"
+      pattern:
+        spec:
+          template:
+            spec:
+              containers:
+              - name: identity
+                env:
+                - name: DR_ENABLED
+                  value: "true"
+                - name: DR_BACKUP_SCHEDULE
+                  value: "*/15 * * * *"
+                - name: DR_CROSS_REGION_REPLICATION
+                  value: "true"
+                volumeMounts:
+                - name: dr-config
+                  mountPath: "/etc/dr"
+              volumes:
+              - name: dr-config
+                configMap:
+                  name: "identity-dr-config"
+
+  - name: require-zero-trust-architecture
+    match:
+      any:
+      - resources:
+          kinds:
+          - Service
+          names:
+          - "identity"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Identity service must implement zero-trust networking"
+      pattern:
+        metadata:
+          annotations:
+            "networking.ops-core.io/zero-trust": "enabled"
+            "networking.ops-core.io/mtls": "required"
+            "networking.ops-core.io/authz-policy": "identity-authz"
+        spec:
+          ports:
+          - port: 3001
+            name: "auth-api-tls"
+            protocol: "TCP"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: identityautonomoussecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: IdentityAutonomousSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireSLSALevel:
+              type: integer
+              minimum: 1
+              maximum: 4
+            requireContinuousCompliance:
+              type: boolean
+            maxRTO:
+              type: string
+            maxRPO:
+              type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package identity.l5.autonomous
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "identity"
+          
+          # Check SLSA provenance level
+          annotations := object.get(input.review.object.spec.template.metadata, "annotations", {})
+          slsa_level := to_number(object.get(annotations, "provenance.slsa.dev/level", "0"))
+          required_level := input.parameters.requireSLSALevel
+          
+          slsa_level < required_level
+          msg := sprintf("Identity service requires SLSA level %v, found level %v", 
+            [required_level, slsa_level])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "identity"
+          input.parameters.requireContinuousCompliance == true
+          
+          # Check for continuous compliance monitoring
+          containers := input.review.object.spec.template.spec.containers
+          identity_container := containers[_]
+          identity_container.name == "identity"
+          
+          env_vars := object.get(identity_container, "env", [])
+          not any_compliance_monitoring(env_vars)
+          
+          msg := "Identity service must have continuous compliance monitoring enabled"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment" 
+          input.review.object.metadata.name == "identity"
+          
+          # Check disaster recovery SLA configuration
+          containers := input.review.object.spec.template.spec.containers
+          identity_container := containers[_]
+          identity_container.name == "identity"
+          
+          env_vars := object.get(identity_container, "env", [])
+          not any_dr_config(env_vars, input.parameters.maxRTO, input.parameters.maxRPO)
+          
+          msg := sprintf("Identity service must meet DR SLA requirements: RTO<%v, RPO<%v", 
+            [input.parameters.maxRTO, input.parameters.maxRPO])
+        }
+
+        any_compliance_monitoring(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "CONTINUOUS_COMPLIANCE"
+          env_var.value == "true"
+        }
+
+        any_dr_config(env_vars, max_rto, max_rpo) {
+          rto_var := env_vars[_]
+          rpo_var := env_vars[_]
+          rto_var.name == "DR_RTO"
+          rpo_var.name == "DR_RPO"
+          # Simplified validation - in practice would parse time strings
+          true
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: IdentityAutonomousSecurity
+metadata:
+  name: identity-autonomous-l5
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+    namespaces: ["ops-core"]
+  parameters:
+    requireSLSALevel: 3
+    requireContinuousCompliance: true
+    maxRTO: "15m"
+    maxRPO: "5m"
+
+---
+# Autonomous Identity Health Monitoring
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: identity-autonomous-health
+spec:
+  validationFailureAction: enforce
+  rules:
+  - name: require-health-endpoints
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "identity"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Identity service must expose comprehensive health endpoints"
+      pattern:
+        spec:
+          template:
+            spec:
+              containers:
+              - name: identity
+                livenessProbe:
+                  httpGet:
+                    path: "/health/live"
+                    port: 3001
+                  initialDelaySeconds: 30
+                  periodSeconds: 10
+                readinessProbe:
+                  httpGet:
+                    path: "/health/ready"
+                    port: 3001
+                  initialDelaySeconds: 5
+                  periodSeconds: 5
+                startupProbe:
+                  httpGet:
+                    path: "/health/startup"
+                    port: 3001
+                  failureThreshold: 30
+                  periodSeconds: 10

@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-naming-alerts
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/component: alerting-rules
+data:
+  naming-governance-rules.yaml: |
+    groups:
+      - name: governance_naming
+        interval: 30s
+        rules:
+          - alert: InvalidNamespaceNaming
+            expr: |
+              governance_namespace_validation_failures_total > 0
+            for: 5m
+            labels:
+              severity: warning
+              category: governance
+              policy: naming
+            annotations:
+              summary: "Namespace naming policy violations detected"
+              description: "{{ $value }} namespace(s) have failed naming validation in the last 5 minutes"
+              
+          - alert: HighPolicyViolationRate
+            expr: |
+              rate(governance_policy_violations_total[5m]) > 10
+            for: 10m
+            labels:
+              severity: critical
+              category: governance
+            annotations:
+              summary: "High rate of policy violations"
+              description: "Policy violation rate is {{ $value }} violations/sec over the last 5 minutes"
+              runbook: "https://docs.ai-architect-platform.com/runbooks/governance/high-violation-rate"
+              
+          - alert: RemediationConfidenceLow
+            expr: |
+              histogram_quantile(0.5, rate(governance_remediation_confidence_bucket[10m])) < 0.5
+            for: 15m
+            labels:
+              severity: warning
+              category: ai-governance
+            annotations:
+              summary: "Low confidence in auto-remediation decisions"
+              description: "Median remediation confidence is {{ $value }}, below 50% threshold"
+              
+          - alert: RemediationFailureRate
+            expr: |
+              rate(governance_remediation_failures_total[10m]) / rate(governance_remediation_attempts_total[10m]) > 0.1
+            for: 10m
+            labels:
+              severity: warning
+              category: automation
+            annotations:
+              summary: "High auto-remediation failure rate"
+              description: "{{ $value | humanizePercentage }} of remediations are failing"
+              
+          - alert: DecisionLogGapDetected
+            expr: |
+              (time() - governance_last_decision_log_timestamp) > 3600
+            for: 5m
+            labels:
+              severity: info
+              category: audit
+            annotations:
+              summary: "No decision logs in the last hour"
+              description: "Last decision log was {{ $value | humanizeDuration }} ago"
+              
+          - alert: SBOMGenerationFailed
+            expr: |
+              increase(sbom_generation_failures_total[1h]) > 0
+            for: 5m
+            labels:
+              severity: critical
+              category: supply-chain
+            annotations:
+              summary: "SBOM generation failures detected"
+              description: "{{ $value }} SBOM generation(s) failed in the last hour"
+              runbook: "https://docs.ai-architect-platform.com/runbooks/sbom/generation-failure"
+              
+          - alert: SecurityScanHighVulnerabilities
+            expr: |
+              security_scan_vulnerabilities_total{severity="critical"} > 0
+            for: 1m
+            labels:
+              severity: critical
+              category: security
+            annotations:
+              summary: "Critical vulnerabilities detected"
+              description: "{{ $value }} critical vulnerabilities found in latest security scan"
+              runbook: "https://docs.ai-architect-platform.com/runbooks/security/critical-vulnerabilities"
+              
+          - alert: PolicyEvaluationSlow
+            expr: |
+              histogram_quantile(0.95, rate(governance_policy_evaluation_duration_seconds_bucket[5m])) > 5
+            for: 10m
+            labels:
+              severity: warning
+              category: performance
+            annotations:
+              summary: "Policy evaluation is slow"
+              description: "95th percentile policy evaluation time is {{ $value }}s"
+              
+          - alert: RAGRetrievalFailure
+            expr: |
+              increase(rag_retrieval_failures_total[10m]) > 5
+            for: 5m
+            labels:
+              severity: warning
+              category: ai-governance
+            annotations:
+              summary: "RAG document retrieval failures"
+              description: "{{ $value }} RAG retrieval failures in the last 10 minutes"
+              
+          - alert: AutoMergeRateAnomalous
+            expr: |
+              rate(governance_auto_merge_total[1h]) > (avg_over_time(rate(governance_auto_merge_total[1h])[7d:1h]) * 2)
+            for: 30m
+            labels:
+              severity: warning
+              category: automation
+            annotations:
+              summary: "Anomalous auto-merge rate detected"
+              description: "Auto-merge rate is {{ $value }}x higher than 7-day average"
+              
+  recording-rules.yaml: |
+    groups:
+      - name: governance_recording_rules
+        interval: 30s
+        rules:
+          - record: governance:policy_violations:rate5m
+            expr: rate(governance_policy_violations_total[5m])
+            
+          - record: governance:remediation_success_rate:5m
+            expr: |
+              rate(governance_remediation_successes_total[5m]) / 
+              rate(governance_remediation_attempts_total[5m])
+              
+          - record: governance:confidence_p95:10m
+            expr: |
+              histogram_quantile(0.95, rate(governance_remediation_confidence_bucket[10m]))
+              
+          - record: governance:confidence_p50:10m
+            expr: |
+              histogram_quantile(0.50, rate(governance_remediation_confidence_bucket[10m]))
+              
+          - record: sbom:generation_success_rate:1h
+            expr: |
+              (rate(sbom_generation_successes_total[1h]) / 
+               rate(sbom_generation_attempts_total[1h])) * 100
+               
+          - record: security:vulnerability_severity_ratio
+            expr: |
+              security_scan_vulnerabilities_total{severity="critical"} / 
+              sum(security_scan_vulnerabilities_total)

@@ -1,0 +1,128 @@
+# Lifecycle Service L3 Policies - Enterprise SLA Governance
+# L3 (Enterprise) policies for cross-module consciousness monitoring
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: lifecycle-enterprise-governance
+  annotations:
+    policies.kyverno.io/title: Lifecycle Enterprise Governance
+    policies.kyverno.io/category: SLA, Governance
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-cross-module-sla-monitoring
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "fixops-slageist"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "FixOps SLAgeist must monitor all core services"
+      pattern:
+        spec:
+          template:
+            spec:
+              containers:
+              - name: fixops-slageist
+                env:
+                - name: MONITORED_SERVICES
+                  value: "identity,eventing,backend,ai-agent,policy-evaluator"
+                - name: SLA_ENFORCEMENT
+                  value: "enterprise"
+                - name: CROSS_MODULE_ALERTS
+                  value: "enabled"
+
+  - name: require-consciousness-thresholds
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "fixops-slageist-config"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "SLAgeist config must define enterprise consciousness thresholds"
+      pattern:
+        data:
+          consciousness_threshold: "0.8"
+          enterprise_sla_level: "99.9"
+          alert_escalation: "true"
+          compliance_reporting: "enabled"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: lifecyclecompliancepolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: LifecycleCompliancePolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredSLALevel:
+              type: number
+              minimum: 0.95
+              maximum: 1.0
+            mandatoryServices:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package lifecycle.l3.compliance
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "fixops-slageist"
+          
+          # Check for enterprise compliance labels
+          labels := object.get(input.review.object.metadata, "labels", {})
+          not labels["compliance.ops-core.io/sla-level"]
+          
+          msg := "FixOps SLAgeist deployment must include SLA level compliance label"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          input.review.object.metadata.name == "fixops-slageist-config"
+          
+          # Validate monitored services coverage
+          data := input.review.object.data
+          monitored := split(object.get(data, "monitored_services", ""), ",")
+          
+          mandatory_service := input.parameters.mandatoryServices[_]
+          not mandatory_service in monitored
+          
+          msg := sprintf("FixOps SLAgeist missing mandatory service monitoring: %v", [mandatory_service])
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: LifecycleCompliancePolicy
+metadata:
+  name: lifecycle-compliance-l3
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredSLALevel: 0.999
+    mandatoryServices: ["identity", "eventing", "backend", "ai-agent", "policy-evaluator"]

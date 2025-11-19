@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: muscle
+  tier: L4
+  description: Multi-cloud execution engine with cross-cloud orchestration
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:muscle
+    - tier:L4
+spec:
+  moduleId: core.muscle@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - task_execution
+        - workflow_management
+        - resource_scheduling
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3011
+    healthCheck: /health
+    readinessCheck: /ready
