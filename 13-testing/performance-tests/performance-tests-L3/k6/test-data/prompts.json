@@ -1,0 +1,14 @@
+[
+  {
+    "name": "analytics-summary",
+    "content": "Summarize the system health metrics for the last 24 hours and highlight anomalies."
+  },
+  {
+    "name": "security-insights",
+    "content": "Produce a security incident overview focusing on authentication anomalies and mitigation steps."
+  },
+  {
+    "name": "compliance-report",
+    "content": "Draft a compliance readiness report referencing the latest governance checkpoints."
+  }
+]

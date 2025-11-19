@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: fixops-slageist
+  tier: L2
+  description: Kubernetes-native SLA monitoring with containerized consciousness tracking
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:lifecycle
+    - subcomponent:fixops-slageist
+    - tier:L2
+    - sla:monitoring
+    - consciousness:tracking
+    - kubernetes:enabled
+spec:
+  moduleId: lifecycle.fixops-slageist@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - contract-validate
+    - contract-tests
+
+  capabilities:
+    - sla_monitoring
+    - advanced_metrics_collection
+    - health_tracking
+    - consciousness_state_tracking
+    - intelligent_alerting
+    - kubernetes_integration
+    - prometheus_metrics
+
+  dependencies:
+    - core.lifecycle@L2
+    - core.eventing@L2
+    - core.identity@L2
+
+  provides:
+    api:
+      - sla_metrics_api
+      - consciousness_endpoint
+      - health_endpoint
+      - prometheus_metrics_endpoint
+    events:
+      - lifecycle.sla.threshold_exceeded
+      - lifecycle.sla.threshold_warning
+      - lifecycle.consciousness.state_changed
+      - lifecycle.consciousness.anomaly_detected
+    metrics:
+      - sla_uptime
+      - sla_response_time
+      - sla_availability
+      - consciousness_level
+      - consciousness_coherence
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3010
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    consciousnessCheck: /consciousness
+    monitoring: enabled
+    logging: structured
