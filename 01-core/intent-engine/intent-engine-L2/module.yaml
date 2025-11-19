@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: intent-engine
+  tier: L2
+  description: Kubernetes-native intent engine with ML-based classification
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:intent-engine
+    - tier:L2
+    - kubernetes:enabled
+spec:
+  moduleId: core.intent-engine@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - intent-validate
+    - container-tests
+  
+  capabilities:
+    - keyword_matching
+    - basic_pattern_recognition
+    - ml_intent_classification
+    - entity_extraction
+    - confidence_scoring
+    - containerized_deployment
+  
+  dependencies:
+    - core.identity@L2
+    - core.eventing@L2
+    - core.lifecycle@L2
+  
+  provides:
+    api:
+      - intent_api
+      - classification_endpoint
+      - entity_api
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3500
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2
+    monitoring: enabled
+    logging: structured

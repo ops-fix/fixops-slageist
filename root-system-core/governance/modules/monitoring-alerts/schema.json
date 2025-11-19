@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platform-governance/schemas/monitoring-alerts/v1.0.0",
+  "title": "监控告警配置验证架构",
+  "description": "验证平台监控与告警配置的完整契约",
+  "type": "object",
+  "properties": {
+    "ALERT_CHANNEL": {
+      "type": "string",
+      "enum": ["email", "slack", "pagerduty", "webhook"],
+      "description": "告警通道类型"
+    },
+    "ALERT_SEVERITY": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"],
+      "description": "告警严重性级别"
+    },
+    "METRICS_RETENTION": {
+      "type": "string",
+      "pattern": "^\\d+[dh]$",
+      "description": "度量数据保留期限，格式: 数字+单位(d/h)"
+    },
+    "SCRAPE_INTERVAL": {
+      "type": "string",
+      "pattern": "^\\d+[sm]$",
+      "description": "指标采集间隔，格式: 数字+单位(s/m)"
+    },
+    "CPU_THRESHOLD_PERCENT": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "CPU使用率告警阈值（百分比）"
+    },
+    "MEMORY_THRESHOLD_PERCENT": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "内存使用率告警阈值（百分比）"
+    },
+    "DISK_THRESHOLD_PERCENT": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "磁盘使用率告警阈值（百分比）"
+    },
+    "LOG_RETENTION_DAYS": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "日志保留天数"
+    },
+    "ALERT_ENABLED": {
+      "type": "boolean",
+      "description": "启用告警功能"
+    },
+    "ALERT_AGGREGATION_WINDOW": {
+      "type": "string",
+      "pattern": "^\\d+[sm]$",
+      "description": "告警聚合时间窗口，格式: 数字+单位(s=秒, m=分钟)，例如: 30s, 5m"
+    },
+    "ALERT_REPEAT_INTERVAL": {
+      "type": "string",
+      "pattern": "^\\d+[smh]$",
+      "description": "告警重复发送间隔，格式: 数字+单位(s=秒, m=分钟, h=小时)，例如: 30s, 5m, 1h"
+    }
+  },
+  "required": [
+    "ALERT_CHANNEL",
+    "ALERT_SEVERITY",
+    "METRICS_RETENTION",
+    "SCRAPE_INTERVAL",
+    "CPU_THRESHOLD_PERCENT",
+    "MEMORY_THRESHOLD_PERCENT"
+  ],
+  "additionalProperties": false
+}

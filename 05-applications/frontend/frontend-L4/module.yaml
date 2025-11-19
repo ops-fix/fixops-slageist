@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: frontend
+  tier: L4
+  description: Multi-cloud frontend with global distribution
+  owner: app-team@ops-core.io
+  tags:
+    - domain:applications
+    - component:frontend
+    - tier:L4
+spec:
+  moduleId: applications.frontend@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - user_interface
+        - web_application
+        - client_rendering
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3052
+    healthCheck: /health
+    readinessCheck: /ready

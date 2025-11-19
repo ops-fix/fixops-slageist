@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: governance-metadata
+  tier: L3
+  description: Enterprise governance metadata with lineage tracking
+  owner: governance-team@ops-core.io
+  tags:
+    - domain:ai-governance
+    - component:governance-metadata
+    - tier:L3
+spec:
+  moduleId: ai-governance.governance-metadata@L3
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - policy-validate
+  
+  capabilities:
+    - metadata_management
+        - tagging_system
+        - lineage_tracking
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3032
+    healthCheck: /health
+    readinessCheck: /ready

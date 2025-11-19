@@ -1,0 +1,60 @@
+{
+  "specVersion": "v1",
+  "metadata": {
+    "name": "ops-core-root-system-governance",
+    "description": "Governance manifest for ops-core-root-system repository",
+    "created": "2025-11-07T07:16:20.088Z",
+    "updated": "2025-11-07T07:16:20.088Z"
+  },
+  "governance": {
+    "modulesIndex": ".governance/index.yaml",
+    "requiredChecks": [
+      "conflict-governance-check",
+      "bootstrap-governance"
+    ],
+    "policies": {
+      "enforcementLevel": "strict",
+      "allowUnknownFields": false
+    },
+    "naming": {
+      "namespace": {
+        "pattern": "^(team|tenant|feature)-[a-z0-9-]+$",
+        "description": "Namespaces must follow team-domain-env pattern"
+      },
+      "labels": {
+        "required": [
+          "namespace.io/lifecycle"
+        ],
+        "lifecycle": {
+          "allowedValues": ["active", "deprecated", "retired"]
+        }
+      }
+    }
+  },
+  "platform": {
+    "kubernetes": {
+      "version": "1.30",
+      "distribution": "generic"
+    },
+    "gitops": {
+      "tools": ["argocd", "flux"],
+      "neutral": true
+    }
+  },
+  "validation": {
+    "schema": {
+      "strict": true,
+      "version": "v1"
+    },
+    "policies": {
+      "conftest": {
+        "enabled": true,
+        "policiesDir": "conftest/policies"
+      },
+      "gatekeeper": {
+        "enabled": true,
+        "templatesDir": "gatekeeper/templates"
+      }
+    }
+  }
+}

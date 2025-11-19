@@ -1,0 +1,51 @@
+{
+  "name": "@ops-core/muscle",
+  "version": "1.0.0",
+  "description": "Core Muscle - Task Execution Engine for 01-core life system",
+  "main": "src/muscle-engine.js",
+  "scripts": {
+    "start": "node src/muscle-engine.js",
+    "dev": "nodemon src/muscle-engine.js",
+    "test": "jest",
+    "lint": "eslint src/",
+    "health": "curl http://localhost:3022/health | jq .",
+    "build": "echo 'Build complete for L1'"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "kafkajs": "^2.2.4",
+    "ioredis": "^5.3.2",
+    "pg": "^8.11.0",
+    "ws": "^8.13.0",
+    "axios": "^1.4.0",
+    "child_process": "^1.0.2",
+    "joi": "^17.9.2",
+    "lodash": "^4.17.21",
+    "uuid": "^9.0.0",
+    "p-queue": "^7.4.1",
+    "p-retry": "^5.1.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1",
+    "jest": "^29.7.0",
+    "eslint": "^8.50.0",
+    "supertest": "^6.3.3"
+  },
+  "keywords": [
+    "execution", "task-runner", "actions", "automation",
+    "ops-core", "muscle", "workflow", "orchestration"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/root-gov-dev/ops-core-root-system.git",
+    "directory": "01-core/muscle"
+  },
+  "license": "Apache-2.0",
+  "author": "Core Life Systems Team",
+  "tier": "L1",
+  "component": "muscle",
+  "moduleId": "core.muscle@L1"
+}

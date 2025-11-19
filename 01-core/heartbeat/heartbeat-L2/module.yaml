@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: heartbeat
+  tier: L2
+  description: Kubernetes-native monitoring with container health tracking
+  owner: monitoring-team@ops-core.io
+  tags:
+    - domain:core
+    - component:heartbeat
+    - tier:L2
+    - vitals:monitoring
+    - kubernetes:enabled
+spec:
+  moduleId: core.heartbeat@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - heartbeat-validate
+    - monitoring-tests
+  
+  capabilities:
+    - kubernetes_native_monitoring
+    - container_health_tracking
+    - pod_status_monitoring
+    - service_mesh_integration
+    - prometheus_metrics
+  
+  dependencies:
+    - core.identity@L2
+    - core.eventing@L2
+  
+  provides:
+    api:
+      - heartbeat_api
+      - health_check_endpoint
+      - monitoring_api
+    metrics:
+      - prometheus_exporters
+      - kubernetes_metrics
+    kubernetes:
+      - deployment
+      - service
+      - servicemonitor
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3020
+    metricsPort: 9091
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2
+    monitoring: prometheus

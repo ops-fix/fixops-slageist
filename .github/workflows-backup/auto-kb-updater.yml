@@ -1,0 +1,302 @@
+name: Auto KB Updater - 自動知識庫更新器
+
+# Purpose: Automatically update KB files when code changes are detected
+# Features:
+#   - Monitors all file changes in subdirectories
+#   - Automatically updates subdirectory KB.md files
+#   - Updates main MAIN_KB.md when any KB changes
+#   - Zero human intervention required
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'copilot/**'
+    paths-ignore:
+      - '**/KB.md'
+      - 'MAIN_KB.md'
+      - '.github/workflows/auto-kb-updater.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+    inputs:
+      force_update:
+        description: 'Force update all KB files'
+        required: false
+        default: 'false'
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: kb-updater-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  detect-changes:
+    name: 🔍 Detect Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      changed-dirs: ${{ steps.detect.outputs.changed-dirs }}
+      has-changes: ${{ steps.detect.outputs.has-changes }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Detect changed directories
+        id: detect
+        run: |
+          set +e  # Don't exit on error
+          
+          echo "🔍 Detecting changed directories..."
+          
+          # Get list of all directories with KB.md
+          DIRS_WITH_KB=$(find . -name "KB.md" -type f -not -path "*/node_modules/*" -not -path "*/.git/*" | xargs dirname | sort -u)
+          
+          # Determine what changed
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ] && [ "${{ github.event.inputs.force_update }}" == "true" ]; then
+            echo "🔄 Force update requested, updating all KB files"
+            CHANGED_DIRS="$DIRS_WITH_KB"
+          elif [ "${{ github.event_name }}" == "pull_request" ]; then
+            # For PRs, check files changed in the PR
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+            
+            if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ]; then
+              CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || echo "")
+            else
+              CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+            fi
+          else
+            # For push events
+            if [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+              CHANGED_FILES=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} 2>/dev/null || echo "")
+            else
+              # First push, use last commit
+              CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || git ls-files)
+            fi
+          fi
+          
+          echo "📝 Changed files:"
+          echo "$CHANGED_FILES" | head -20
+          
+          # Map changed files to their directories
+          CHANGED_DIRS=""
+          if [ -n "$CHANGED_FILES" ]; then
+            for dir in $DIRS_WITH_KB; do
+              # Check if any changed file is in this directory
+              DIR_PATH="${dir#./}"
+              if echo "$CHANGED_FILES" | grep -q "^${DIR_PATH}/"; then
+                CHANGED_DIRS="$CHANGED_DIRS $dir"
+              fi
+            done
+          fi
+          
+          # Remove duplicates and format
+          CHANGED_DIRS=$(echo "$CHANGED_DIRS" | tr ' ' '\n' | sort -u | grep -v '^$' || echo "")
+          
+          if [ -n "$CHANGED_DIRS" ]; then
+            echo "📂 Directories to update:"
+            echo "$CHANGED_DIRS"
+            
+            # Convert to JSON array for output
+            CHANGED_DIRS_JSON=$(echo "$CHANGED_DIRS" | jq -R -s -c 'split("\n") | map(select(length > 0))')
+            echo "changed-dirs=$CHANGED_DIRS_JSON" >> $GITHUB_OUTPUT
+            echo "has-changes=true" >> $GITHUB_OUTPUT
+          else
+            echo "ℹ️ No directories need KB updates"
+            echo "changed-dirs=[]" >> $GITHUB_OUTPUT
+            echo "has-changes=false" >> $GITHUB_OUTPUT
+          fi
+
+  update-subdirectory-kbs:
+    name: 📝 Update Subdirectory KBs
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    if: needs.detect-changes.outputs.has-changes == 'true'
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "kb-updater-bot"
+          git config user.email "bot@github-actions"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Update KB files
+        id: update
+        run: |
+          echo "📝 Updating KB files in changed directories..."
+          
+          CHANGED_DIRS='${{ needs.detect-changes.outputs.changed-dirs }}'
+          echo "Directories to update: $CHANGED_DIRS"
+          
+          # Use standalone Python script
+          chmod +x scripts/kb-automation/update_subdirectory_kb.py
+          python3 scripts/kb-automation/update_subdirectory_kb.py "$CHANGED_DIRS"
+
+      - name: Commit KB updates
+        id: commit
+        run: |
+          if git diff --quiet; then
+            echo "ℹ️ No KB changes to commit"
+            echo "committed=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          git add '**/KB.md'
+          
+          if git diff --cached --quiet; then
+            echo "ℹ️ No staged KB changes"
+            echo "committed=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          git commit -m "📝 Auto-update: Subdirectory KB files
+
+          Updated KB files in changed directories
+          
+          Changes detected by Auto KB Updater
+          Timestamp: $(date -u +"%Y-%m-%d %H:%M:%S") UTC
+          
+          [skip ci]" || {
+            echo "ℹ️ Nothing to commit"
+            echo "committed=false" >> $GITHUB_OUTPUT
+            exit 0
+          }
+          
+          echo "committed=true" >> $GITHUB_OUTPUT
+          echo "✅ KB updates committed"
+
+      - name: Push KB updates
+        if: steps.commit.outputs.committed == 'true'
+        run: |
+          git push origin HEAD:${{ github.ref_name }} || {
+            echo "⚠️ Push failed, changes will be included in PR"
+          }
+
+  update-main-kb:
+    name: 📚 Update Main KB
+    runs-on: ubuntu-latest
+    needs: [detect-changes, update-subdirectory-kbs]
+    if: needs.detect-changes.outputs.has-changes == 'true'
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.ref_name }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "kb-updater-bot"
+          git config user.email "bot@github-actions"
+
+      - name: Pull latest changes
+        run: |
+          git pull origin ${{ github.ref_name }} || echo "No remote changes to pull"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Update MAIN_KB.md
+        run: |
+          echo "📚 Updating MAIN_KB.md..."
+          
+          # Use standalone Python script
+          chmod +x scripts/kb-automation/update_main_kb.py
+          python3 scripts/kb-automation/update_main_kb.py
+
+      - name: Commit MAIN_KB.md update
+        id: commit
+        run: |
+          if git diff --quiet MAIN_KB.md; then
+            echo "ℹ️ No MAIN_KB.md changes to commit"
+            echo "committed=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          git add MAIN_KB.md
+          
+          git commit -m "📚 Auto-update: Main KB index
+
+          Updated MAIN_KB.md with current KB file information
+          
+          Changes detected by Auto KB Updater
+          Timestamp: $(date -u +"%Y-%m-%d %H:%M:%S") UTC
+          
+          [skip ci]" || {
+            echo "ℹ️ Nothing to commit"
+            echo "committed=false" >> $GITHUB_OUTPUT
+            exit 0
+          }
+          
+          echo "committed=true" >> $GITHUB_OUTPUT
+          echo "✅ MAIN_KB.md update committed"
+
+      - name: Push MAIN_KB.md update
+        if: steps.commit.outputs.committed == 'true'
+        run: |
+          # Push with exponential backoff retry
+          MAX_RETRIES=3
+          RETRY=0
+          while [ $RETRY -lt $MAX_RETRIES ]; do
+            if git push origin HEAD:${{ github.ref_name }}; then
+              echo "✅ Push successful"
+              exit 0
+            fi
+            
+            RETRY=$((RETRY + 1))
+            if [ $RETRY -lt $MAX_RETRIES ]; then
+              WAIT_TIME=$((2 ** RETRY))
+              echo "⚠️ Push failed, retrying in ${WAIT_TIME}s (attempt $RETRY/$MAX_RETRIES)"
+              sleep $WAIT_TIME
+              git pull --rebase origin ${{ github.ref_name }}
+            fi
+          done
+          
+          echo "❌ Push failed after $MAX_RETRIES attempts"
+          exit 1
+
+  summary:
+    name: 📊 Update Summary
+    runs-on: ubuntu-latest
+    needs: [detect-changes, update-subdirectory-kbs, update-main-kb]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Generate summary
+        run: |
+          echo "## 🎯 KB Auto-Update - Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Status" >> $GITHUB_STEP_SUMMARY
+          echo "- Detection: ✅ Complete" >> $GITHUB_STEP_SUMMARY
+          echo "- Subdirectory KBs: ${{ needs.update-subdirectory-kbs.result == 'success' && '✅' || needs.update-subdirectory-kbs.result == 'skipped' && '⏭️' || '❌' }} ${{ needs.update-subdirectory-kbs.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Main KB: ${{ needs.update-main-kb.result == 'success' && '✅' || needs.update-main-kb.result == 'skipped' && '⏭️' || '❌' }} ${{ needs.update-main-kb.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📚 KB Maintenance" >> $GITHUB_STEP_SUMMARY
+          echo "All KB files are automatically maintained and updated when code changes." >> $GITHUB_STEP_SUMMARY

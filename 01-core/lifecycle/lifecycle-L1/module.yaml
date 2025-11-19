@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: lifecycle
+  tier: L1
+  description: Basic module lifecycle management with simple deployment and versioning
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:lifecycle
+    - tier:L1
+spec:
+  moduleId: core.lifecycle@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - lifecycle-validate
+  
+  capabilities:
+    - module_deployment
+    - version_tracking
+    - basic_rollback
+    - health_monitoring
+  
+  dependencies:
+    - core.eventing@L1
+  
+  provides:
+    api:
+      - lifecycle_api
+      - deploy_endpoint
+      - version_endpoint
+      - health_endpoint
+    events:
+      - system.lifecycle.deployed
+      - system.lifecycle.started
+      - system.lifecycle.stopped
+    
+  deployment:
+    runtime: nodejs
+    port: 3006
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready
