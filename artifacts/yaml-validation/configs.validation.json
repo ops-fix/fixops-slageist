@@ -1,0 +1,60 @@
+{
+  "results": [
+    {
+      "config": "config/deployment-management.yaml",
+      "module": "deployment-management",
+      "valid": false,
+      "errors": [
+        "<root>: 'DEPLOYMENT_STRATEGY' is a required property",
+        "<root>: 'ROLLBACK_ENABLED' is a required property",
+        "<root>: 'MIN_REPLICAS' is a required property",
+        "<root>: 'MAX_REPLICAS' is a required property",
+        "<root>: Additional properties are not allowed ('audit_log', 'autoscaling', 'ci_cd', 'created_at', 'deployment', 'fail_action', 'health_checks', 'lifecycle', 'performance_tracking', 'remediation', 'type', 'updated_at', 'version' were unexpected)"
+      ]
+    },
+    {
+      "config": "config/monitoring-alerts.yaml",
+      "module": "monitoring-alerts",
+      "valid": false,
+      "errors": [
+        "<root>: '<The code content has been applied to the code environment>' is not of type 'object'"
+      ]
+    },
+    {
+      "config": "config/project-config.yaml",
+      "module": "project-config",
+      "valid": false,
+      "errors": [
+        "<root>: 'PROJECT_NAME' is a required property",
+        "<root>: 'PROJECT_VERSION' is a required property",
+        "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property",
+        "<root>: Additional properties are not allowed ('audit', 'created_at', 'fail_action', 'k8s_naming', 'lifecycle', 'namespace', 'project', 'remediation', 'type', 'updated_at', 'version' were unexpected)"
+      ]
+    },
+    {
+      "config": "config/promotion-ticket.yaml",
+      "module": "promotion-ticket",
+      "valid": true,
+      "errors": []
+    },
+    {
+      "config": "config/render-hints.yaml",
+      "module": "render-hints",
+      "valid": true,
+      "errors": []
+    },
+    {
+      "config": "config/security-rbac.yaml",
+      "module": "security-rbac",
+      "valid": false,
+      "errors": [
+        "<root>: '<The code content has been applied to the code environment>' is not of type 'object'"
+      ]
+    }
+  ],
+  "stats": {
+    "total": 6,
+    "passed": 2,
+    "failed": 4
+  }
+}
