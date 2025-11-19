@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: monitoring
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+      slack_api_url: '${SLACK_WEBHOOK_URL}'
+
+    route:
+      group_by: ['alertname', 'cluster', 'service']
+      group_wait: 10s
+      group_interval: 10s
+      repeat_interval: 12h
+      receiver: 'default'
+      routes:
+        # P1 Critical alerts
+        - match:
+            severity: P1
+          receiver: 'critical'
+          continue: false
+
+        # P2 High priority alerts
+        - match:
+            severity: P2
+          receiver: 'high-priority'
+          continue: true
+
+        # P3 Medium priority alerts
+        - match:
+            severity: P3
+          receiver: 'medium-priority'
+          continue: true
+
+        # Governance-specific alerts
+        - match:
+            category: governance
+          receiver: 'governance-team'
+          continue: true
+
+    receivers:
+      - name: 'default'
+        slack_configs:
+          - channel: '#ops-alerts'
+            title: '{{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+
+      - name: 'critical'
+        slack_configs:
+          - channel: '#ops-critical'
+            title: '[CRITICAL] {{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+            send_resolved: true
+        pagerduty_configs:
+          - service_key: '${PAGERDUTY_SERVICE_KEY}'
+
+      - name: 'high-priority'
+        slack_configs:
+          - channel: '#ops-high-priority'
+            title: '[HIGH] {{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+
+      - name: 'medium-priority'
+        slack_configs:
+          - channel: '#ops-medium-priority'
+            title: '[MEDIUM] {{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+
+      - name: 'governance-team'
+        slack_configs:
+          - channel: '#governance-alerts'
+            title: '[GOVERNANCE] {{ .GroupLabels.alertname }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ end }}'
+
+    inhibit_rules:
+      # Inhibit medium/low alerts if critical alert is firing for same service
+      - source_match:
+          severity: 'P1'
+        target_match_re:
+          severity: 'P[23]'
+        equal: ['alertname', 'cluster', 'service']

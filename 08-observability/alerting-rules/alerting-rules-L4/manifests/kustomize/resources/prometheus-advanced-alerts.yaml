@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ai-platform-advanced-alerts
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: ai-platform-advanced-alerts
+    app.kubernetes.io/part-of: observability.alerting-rules
+spec:
+  groups:
+    - name: ai-platform.advanced
+      rules:
+        - alert: ModelInferenceLatencyHigh
+          expr: histogram_quantile(0.95, ai_model_inference_duration_seconds) > 2.0
+          for: 5m
+          labels:
+            severity: warning
+            component: ai-model
+          annotations:
+            summary: 'AI model inference latency is high'
+            description: '95th percentile latency is {{ $value }}s'
+        - alert: GPUMemoryUsageHigh
+          expr: nvidia_ml_py_memory_used_bytes / nvidia_ml_py_memory_total_bytes > 0.9
+          for: 10m
+          labels:
+            severity: critical
+            component: gpu
+          annotations:
+            summary: 'GPU memory usage is critically high'
+            description: 'GPU memory usage: {{ $value }}%'
+        - alert: DatabaseConnectionPoolExhausted
+          expr: pg_stat_database_numbackends / pg_settings_max_connections > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            component: database
+          annotations:
+            summary: 'Database connection pool nearly exhausted'
+            description: 'Connection usage: {{ $value }}%'
+        - alert: APIRateLimitHit
+          expr: rate(http_requests_total{code="429"}[5m]) > 0.1
+          for: 2m
+          labels:
+            severity: warning
+            component: api
+          annotations:
+            summary: 'API rate limit being hit frequently'
+            description: 'Rate limit hits: {{ $value }} per second'
