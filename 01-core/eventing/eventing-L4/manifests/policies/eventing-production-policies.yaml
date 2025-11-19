@@ -1,0 +1,149 @@
+# Eventing Service L4 Policies - Production Event Management
+# L4 (Production) policies for HA Redis clusters and event reliability
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: eventing-production-reliability
+  annotations:
+    policies.kyverno.io/title: Eventing Production Reliability
+    policies.kyverno.io/category: Reliability, Production
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: require-redis-cluster-mode
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'eventing'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Eventing Redis must be configured in cluster mode for L4'
+        pattern:
+          spec:
+            replicas: '>=3'
+            template:
+              spec:
+                containers:
+                  - name: redis
+                    env:
+                      - name: REDIS_CLUSTER_ENABLED
+                        value: 'yes'
+                      - name: REDIS_CLUSTER_REPLICAS
+                        value: '1'
+
+    - name: require-persistence-ha
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'eventing'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Redis must have high-availability persistence configuration'
+        pattern:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: redis
+                    env:
+                      - name: REDIS_SAVE_ENABLED
+                        value: 'true'
+                      - name: REDIS_AOF_ENABLED
+                        value: 'true'
+                    volumeMounts:
+                      - name: redis-data
+                        mountPath: '/data'
+                volumes:
+                  - name: redis-data
+                    persistentVolumeClaim:
+                      claimName: 'redis-data-pvc'
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: eventingproductionsecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: EventingProductionSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireTLS:
+              type: boolean
+            maxMemoryGB:
+              type: integer
+            requireMonitoring:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package eventing.l4.production
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          input.parameters.requireTLS == true
+          
+          container := input.review.object.spec.template.spec.containers[_]
+          container.name == "redis"
+          
+          # Check for TLS configuration
+          env_vars := object.get(container, "env", [])
+          not any_tls_env(env_vars)
+          
+          msg := "Redis must have TLS enabled for production deployment"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          
+          # Check memory limits
+          container := input.review.object.spec.template.spec.containers[_]
+          container.name == "redis"
+          
+          resources := object.get(container, "resources", {})
+          limits := object.get(resources, "limits", {})
+          memory_limit := object.get(limits, "memory", "0Gi")
+          
+          # Extract numeric value (simplified)
+          not contains(memory_limit, "Gi")
+          msg := "Redis must have memory limits specified in Gi"
+        }
+
+        any_tls_env(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "REDIS_TLS_ENABLED"
+          env_var.value == "true"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: EventingProductionSecurity
+metadata:
+  name: eventing-production-l4
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment']
+    namespaces: ['ops-core']
+  parameters:
+    requireTLS: true
+    maxMemoryGB: 8
+    requireMonitoring: true
