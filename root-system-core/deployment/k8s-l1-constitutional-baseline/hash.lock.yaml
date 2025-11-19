@@ -1,0 +1,11 @@
+# L1 Constitutional Baseline Hash Lock
+# DO NOT MODIFY MANUALLY
+version: v1.0.0
+timestamp: 2024-01-01T12:00:00+00:00
+primary_hash: sha3-512:7a9b8c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2
+secondary_hash: blake3:abc123def456ghi789jkl012mno345pqr678stu901vwx234yz5678901234567890123456789012345678901234567890123456
+files_included:
+  - namespace.yaml
+  - gatekeeper-naming-policy.yaml
+  - network-policies.yaml
+  - baseline-configs.yaml

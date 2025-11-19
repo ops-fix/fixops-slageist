@@ -1,0 +1,236 @@
+groups:
+  - name: naming_governance_alerts
+    interval: 30s
+    rules:
+      - alert: NamingViolationDetected
+        expr: |
+          rate(governance_naming_violations_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+          category: governance
+          component: naming
+        annotations:
+          summary: 'Naming convention violations detected'
+          description: '{{ $value }} naming violations detected in the last 5 minutes'
+          runbook_url: 'https://docs.example.com/runbooks/naming-violations'
+
+      - alert: HighNamingViolationRate
+        expr: |
+          rate(governance_naming_violations_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: critical
+          category: governance
+          component: naming
+        annotations:
+          summary: 'High rate of naming violations'
+          description: 'More than 5 naming violations per minute detected'
+          action: 'Review namespace naming policies and auto-remediation settings'
+
+      - alert: NamingRemediationFailed
+        expr: |
+          rate(governance_remediation_failures_total{type="naming"}[10m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: remediation
+          component: auto-fix
+        annotations:
+          summary: 'Naming remediation failures detected'
+          description: 'Auto-remediation for naming violations is failing'
+          action: 'Check remediation engine logs and GitHub API access'
+
+      - alert: NamespacePolicyNotEnforced
+        expr: |
+          governance_policy_enforcement_status{policy="namespace-naming"} == 0
+        for: 10m
+        labels:
+          severity: critical
+          category: governance
+          component: policy-enforcement
+        annotations:
+          summary: 'Namespace naming policy not enforced'
+          description: 'The namespace naming policy is not being enforced'
+          action: 'Verify Kyverno/Gatekeeper policy status and webhook configuration'
+
+  - name: governance_sla_alerts
+    interval: 60s
+    rules:
+      - alert: PolicyEvaluationSLOBreach
+        expr: |
+          (
+            sum(rate(governance_policy_evaluations_success[5m])) /
+            sum(rate(governance_policy_evaluations_total[5m]))
+          ) < 0.99
+        for: 10m
+        labels:
+          severity: warning
+          category: sla
+          slo: policy_evaluation
+        annotations:
+          summary: 'Policy evaluation SLO breached'
+          description: 'Policy evaluation success rate is {{ $value | humanizePercentage }}, below 99% SLO'
+          action: 'Investigate policy evaluator performance and errors'
+
+      - alert: RemediationSLOBreach
+        expr: |
+          (
+            sum(rate(governance_remediation_success[15m])) /
+            sum(rate(governance_remediation_total[15m]))
+          ) < 0.95
+        for: 15m
+        labels:
+          severity: warning
+          category: sla
+          slo: remediation
+        annotations:
+          summary: 'Auto-remediation SLO breached'
+          description: 'Remediation success rate is {{ $value | humanizePercentage }}, below 95% SLO'
+
+      - alert: ComplianceCheckSLOBreach
+        expr: |
+          (
+            sum(rate(governance_compliance_checks_passed[10m])) /
+            sum(rate(governance_compliance_checks_total[10m]))
+          ) < 0.98
+        for: 10m
+        labels:
+          severity: critical
+          category: sla
+          slo: compliance
+        annotations:
+          summary: 'Compliance check SLO breached'
+          description: 'Compliance check pass rate is {{ $value | humanizePercentage }}, below 98% SLO'
+          action: 'Review failed compliance checks and remediate critical violations'
+
+  - name: ai_governance_alerts
+    interval: 60s
+    rules:
+      - alert: RAGConfidenceLow
+        expr: |
+          avg(governance_rag_decision_confidence) < 0.70
+        for: 15m
+        labels:
+          severity: warning
+          category: ai-governance
+          component: rag
+        annotations:
+          summary: 'Low RAG decision confidence'
+          description: 'Average RAG confidence is {{ $value }}, below 0.70 threshold'
+          action: 'Review RAG knowledge base quality and model performance'
+
+      - alert: AIModelInferenceFailure
+        expr: |
+          rate(governance_ai_inference_errors_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          category: ai-governance
+          component: model
+        annotations:
+          summary: 'AI model inference failures'
+          description: 'AI model is experiencing inference errors'
+          action: 'Check model service health and resource availability'
+
+      - alert: DecisionLogMissing
+        expr: |
+          rate(governance_rag_decisions_total[5m]) > 0 unless rate(governance_decision_logs_written[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+          category: ai-governance
+          component: audit
+        annotations:
+          summary: 'Decision logs not being written'
+          description: 'RAG decisions are being made but logs are not being written'
+          action: 'Check decision log storage and write permissions'
+
+  - name: supply_chain_alerts
+    interval: 120s
+    rules:
+      - alert: SBOMGenerationFailed
+        expr: |
+          rate(sbom_generation_failures_total[10m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+          category: supply-chain
+          component: sbom
+        annotations:
+          summary: 'SBOM generation failures'
+          description: 'Software Bill of Materials generation is failing'
+          action: 'Review SBOM generation logs and dependency graph'
+
+      - alert: VulnerabilityThresholdExceeded
+        expr: |
+          sum by (severity) (sbom_vulnerabilities_total{severity=~"critical|high"}) > 10
+        for: 5m
+        labels:
+          severity: critical
+          category: supply-chain
+          component: security
+        annotations:
+          summary: 'High/Critical vulnerability threshold exceeded'
+          description: '{{ $value }} {{ $labels.severity }} vulnerabilities detected'
+          action: 'Initiate auto-remediation or emergency patching'
+
+      - alert: AttestationVerificationFailed
+        expr: |
+          rate(attestation_verification_failures_total[10m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          category: supply-chain
+          component: attestation
+        annotations:
+          summary: 'Attestation verification failures'
+          description: 'Artifact attestation verification is failing'
+          action: 'Verify signing keys and attestation service availability'
+
+  - name: platform_health_alerts
+    interval: 30s
+    rules:
+      - alert: OperatorDown
+        expr: |
+          up{job=~".*-operator"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          category: platform
+          component: operator
+        annotations:
+          summary: 'Operator {{ $labels.job }} is down'
+          description: 'Kubernetes operator is not responding'
+          action: 'Check operator pod status and logs'
+
+      - alert: WorkflowFailureRateHigh
+        expr: |
+          (
+            sum(rate(workflow_runs_failed[15m])) /
+            sum(rate(workflow_runs_total[15m]))
+          ) > 0.20
+        for: 15m
+        labels:
+          severity: warning
+          category: platform
+          component: ci-cd
+        annotations:
+          summary: 'High workflow failure rate'
+          description: '{{ $value | humanizePercentage }} of workflows are failing'
+          action: 'Review recent workflow changes and infrastructure issues'
+
+      - alert: APILatencyHigh
+        expr: |
+          histogram_quantile(0.95, 
+            rate(governance_api_request_duration_seconds_bucket[5m])
+          ) > 2.0
+        for: 10m
+        labels:
+          severity: warning
+          category: platform
+          component: api
+        annotations:
+          summary: 'API latency is high'
+          description: '95th percentile API latency is {{ $value }}s'
+          action: 'Check database performance and API server resource usage'
