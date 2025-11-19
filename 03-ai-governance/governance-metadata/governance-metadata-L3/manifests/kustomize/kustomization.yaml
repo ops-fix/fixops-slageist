@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: governance-metadata-l3
+namespace: 03-ai-governance-governance-metadata
+commonLabels:
+  app.kubernetes.io/name: governance-metadata
+  app.kubernetes.io/part-of: 03-ai-governance
+  app.kubernetes.io/layer: L3
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

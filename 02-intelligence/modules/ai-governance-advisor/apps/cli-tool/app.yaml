@@ -1,0 +1,122 @@
+apiVersion: governance.platform/v1
+kind: Application
+
+metadata:
+  name: "advisor-cli"
+  displayName: "AI Governance Advisor CLI"
+  version: "1.0.0"
+  description: |
+    Command-line interface for AI Governance Advisor.
+    Provides CLI access to all advisor capabilities.
+
+  parent_module: "ai-governance-advisor"
+
+  tags:
+    - "cli"
+    - "tool"
+    - "governance"
+
+  owner:
+    team: "AI Governance Team"
+    contact: "ai-governance@platform.local"
+
+spec:
+  # Application type
+  type: "cli"
+
+  # Runtime
+  runtime:
+    language: "go"
+    version: "1.21"
+
+  # Entry point
+  entrypoint:
+    command: "advisor-cli"
+    args: []
+
+  # Installation
+  installation:
+    methods:
+      - type: "binary"
+        platforms: ["linux/amd64", "darwin/amd64", "darwin/arm64", "windows/amd64"]
+
+      - type: "homebrew"
+        formula: "advisor-cli"
+
+      - type: "go-install"
+        package: "github.com/root-gov-dev/advisor-cli"
+
+  # Capabilities consumed from parent module
+  consumes_capabilities:
+    - name: "intelligent-recommendations"
+      version: "v1"
+      module: "ai-governance-advisor"
+
+    - name: "risk-assessment"
+      version: "v1"
+      module: "ai-governance-advisor"
+
+    - name: "remediation-planning"
+      version: "v1"
+      module: "ai-governance-advisor"
+
+  # Configuration
+  configuration:
+    config_file: "$HOME/.advisor-cli/config.yaml"
+    env_prefix: "ADVISOR_"
+
+    required:
+      - name: "API_URL"
+        description: "API endpoint URL"
+        default: "http://localhost:8080"
+
+    optional:
+      - name: "OUTPUT_FORMAT"
+        description: "Output format (json|yaml|table)"
+        default: "table"
+
+      - name: "LOG_LEVEL"
+        description: "Log level"
+        default: "info"
+
+  # Commands
+  commands:
+    - name: "recommend"
+      description: "Get AI recommendation for an event"
+      usage: "advisor-cli recommend --event-type pull_request --repo myorg/myrepo"
+
+    - name: "assess"
+      description: "Assess risk level"
+      usage: "advisor-cli assess --changes changes.json"
+
+    - name: "remediate"
+      description: "Generate remediation plan"
+      usage: "advisor-cli remediate --issue issue.json"
+
+    - name: "list"
+      description: "List recent decisions"
+      usage: "advisor-cli list [--limit 50]"
+
+    - name: "config"
+      description: "Manage configuration"
+      usage: "advisor-cli config set API_URL http://api:8080"
+
+  # Build
+  build:
+    dockerfile: "Dockerfile"
+    binary_name: "advisor-cli"
+
+  # Distribution
+  distribution:
+    release_strategy: "github-releases"
+    artifacts:
+      - type: "binary"
+        platforms: ["linux/amd64", "darwin/amd64", "darwin/arm64"]
+      - type: "docker-image"
+        registry: "ghcr.io"
+        image: "root-gov-dev/advisor-cli"
+
+status:
+  phase: "Planned"
+  health: "N/A"
+  last_updated: "2025-11-07T11:00:00Z"

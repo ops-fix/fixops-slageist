@@ -1,0 +1,361 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-governance-prometheus-rules
+  namespace: monitoring
+  labels:
+    app: prometheus
+    component: rules
+    governance: ai-driven
+data:
+  ai-governance-rules.yaml: |
+    groups:
+      # ========================================
+      # Security & Vulnerability Alerts
+      # ========================================
+      - name: security_alerts
+        interval: 60s
+        rules:
+          - alert: HighSeverityVulnerabilityDetected
+            expr: |
+              sum(security_scan_vulnerabilities{severity="critical"}) > 0
+              or sum(security_scan_vulnerabilities{severity="high"}) > 5
+            for: 5m
+            labels:
+              severity: critical
+              category: security
+              automation_level: B
+            annotations:
+              summary: "High severity vulnerabilities detected"
+              description: "{{ $value }} critical/high vulnerabilities found in security scan"
+              runbook_url: "https://runbooks.example.com/security/vulnerabilities"
+              remediation: "Auto-remediation triggered if confidence >= 0.85"
+
+          - alert: SecretLeakDetected
+            expr: secret_scan_findings{type="hardcoded_secret"} > 0
+            for: 1m
+            labels:
+              severity: critical
+              category: security
+              automation_level: A
+            annotations:
+              summary: "Hardcoded secrets detected in repository"
+              description: "{{ $value }} hardcoded secrets found"
+              runbook_url: "https://runbooks.example.com/security/secrets"
+              remediation: "Manual review required - create issue for removal"
+
+          - alert: DependencyVulnerabilityExceeded
+            expr: |
+              sum(dependency_vulnerabilities{severity=~"critical|high"}) > 10
+            for: 10m
+            labels:
+              severity: warning
+              category: dependencies
+              automation_level: B
+            annotations:
+              summary: "Too many dependency vulnerabilities"
+              description: "{{ $value }} critical/high dependency vulnerabilities detected"
+              runbook_url: "https://runbooks.example.com/dependencies/vulnerabilities"
+
+      # ========================================
+      # Code Quality Alerts
+      # ========================================
+      - name: code_quality_alerts
+        interval: 60s
+        rules:
+          - alert: CodeQualityDegraded
+            expr: |
+              (
+                sum(code_quality_errors{language="typescript"}) > 100
+                or sum(code_quality_errors{language="python"}) > 50
+                or sum(code_quality_errors{language="go"}) > 50
+              )
+            for: 15m
+            labels:
+              severity: warning
+              category: code_quality
+              automation_level: A
+            annotations:
+              summary: "Code quality has degraded"
+              description: "{{ $value }} code quality errors detected"
+              runbook_url: "https://runbooks.example.com/quality/degradation"
+
+          - alert: TestCoverageBelowThreshold
+            expr: code_coverage_percentage < 80
+            for: 5m
+            labels:
+              severity: warning
+              category: testing
+              automation_level: A
+            annotations:
+              summary: "Test coverage below 80%"
+              description: "Current coverage: {{ $value }}%"
+              runbook_url: "https://runbooks.example.com/testing/coverage"
+
+          - alert: LintErrorsExceeded
+            expr: lint_errors_total > 200
+            for: 10m
+            labels:
+              severity: info
+              category: code_quality
+              automation_level: B
+            annotations:
+              summary: "Lint errors exceeded threshold"
+              description: "{{ $value }} lint errors found"
+              runbook_url: "https://runbooks.example.com/quality/linting"
+              remediation: "Auto-fix enabled for supported rules"
+
+      # ========================================
+      # Hash Integrity Alerts
+      # ========================================
+      - name: hash_integrity_alerts
+        interval: 300s
+        rules:
+          - alert: HashVerificationFailed
+            expr: hash_verification_failures > 0
+            for: 1m
+            labels:
+              severity: critical
+              category: integrity
+              automation_level: A
+            annotations:
+              summary: "File hash verification failed"
+              description: "{{ $value }} files failed hash verification"
+              runbook_url: "https://runbooks.example.com/integrity/hash-mismatch"
+              remediation: "Investigate file tampering - manual review required"
+
+          - alert: DigestIndexOutdated
+            expr: |
+              (time() - digest_index_last_update_timestamp) > 86400
+            for: 1h
+            labels:
+              severity: warning
+              category: integrity
+              automation_level: B
+            annotations:
+              summary: "Digest index not updated in 24 hours"
+              description: "Last update: {{ $value | humanizeDuration }} ago"
+              runbook_url: "https://runbooks.example.com/integrity/digest-update"
+              remediation: "Trigger digest recomputation workflow"
+
+      # ========================================
+      # SBOM & Supply Chain Alerts
+      # ========================================
+      - name: supply_chain_alerts
+        interval: 300s
+        rules:
+          - alert: SBOMGenerationFailed
+            expr: sbom_generation_failures > 0
+            for: 5m
+            labels:
+              severity: warning
+              category: supply_chain
+              automation_level: A
+            annotations:
+              summary: "SBOM generation failed"
+              description: "Failed to generate SBOM for {{ $labels.component }}"
+              runbook_url: "https://runbooks.example.com/supply-chain/sbom"
+
+          - alert: UnverifiedDependencyDetected
+            expr: unverified_dependencies_count > 0
+            for: 10m
+            labels:
+              severity: warning
+              category: supply_chain
+              automation_level: B
+            annotations:
+              summary: "Unverified dependencies detected"
+              description: "{{ $value }} dependencies without verification"
+              runbook_url: "https://runbooks.example.com/supply-chain/verification"
+
+          - alert: LicenseComplianceViolation
+            expr: license_violations{type="blocked"} > 0
+            for: 1m
+            labels:
+              severity: critical
+              category: compliance
+              automation_level: A
+            annotations:
+              summary: "Blocked license detected"
+              description: "{{ $value }} dependencies with blocked licenses (AGPL, GPL-3.0)"
+              runbook_url: "https://runbooks.example.com/compliance/licenses"
+
+      # ========================================
+      # Governance & Policy Alerts
+      # ========================================
+      - name: governance_alerts
+        interval: 60s
+        rules:
+          - alert: PolicyViolationDetected
+            expr: policy_violations{severity=~"critical|high"} > 0
+            for: 5m
+            labels:
+              severity: warning
+              category: governance
+              automation_level: B
+            annotations:
+              summary: "Policy violations detected"
+              description: "{{ $value }} policy violations in {{ $labels.policy }}"
+              runbook_url: "https://runbooks.example.com/governance/violations"
+              remediation: "Auto-remediation enabled for supported policies"
+
+          - alert: NamingConventionViolation
+            expr: naming_violations_count > 0
+            for: 10m
+            labels:
+              severity: info
+              category: governance
+              automation_level: B
+            annotations:
+              summary: "Naming convention violations detected"
+              description: "{{ $value }} resources violate naming conventions"
+              runbook_url: "https://runbooks.example.com/governance/naming"
+              remediation: "RAG-based auto-fix suggestions enabled"
+
+          - alert: ConfigurationDriftDetected
+            expr: configuration_drift_count > 0
+            for: 15m
+            labels:
+              severity: warning
+              category: governance
+              automation_level: B
+            annotations:
+              summary: "Configuration drift detected"
+              description: "{{ $value }} resources have drifted from desired state"
+              runbook_url: "https://runbooks.example.com/governance/drift"
+              remediation: "Drift analysis and auto-correction enabled"
+
+      # ========================================
+      # AI Governance Metrics
+      # ========================================
+      - name: ai_governance_metrics
+        interval: 60s
+        rules:
+          - alert: RAGConfidenceBelowThreshold
+            expr: |
+              rag_decision_confidence < 0.85
+              and rag_decision_confidence > 0
+            for: 5m
+            labels:
+              severity: info
+              category: ai_governance
+              automation_level: A
+            annotations:
+              summary: "RAG decision confidence below threshold"
+              description: "Decision confidence: {{ $value }} (threshold: 0.85)"
+              runbook_url: "https://runbooks.example.com/ai/low-confidence"
+              remediation: "Manual review required - PR created for human approval"
+
+          - alert: AutoRemediationFailureRateHigh
+            expr: |
+              (
+                sum(rate(auto_remediation_failures[5m]))
+                /
+                sum(rate(auto_remediation_attempts[5m]))
+              ) > 0.2
+            for: 10m
+            labels:
+              severity: warning
+              category: ai_governance
+              automation_level: A
+            annotations:
+              summary: "Auto-remediation failure rate above 20%"
+              description: "Failure rate: {{ $value | humanizePercentage }}"
+              runbook_url: "https://runbooks.example.com/ai/remediation-failures"
+
+          - alert: DecisionLogNotUpdated
+            expr: |
+              (time() - decision_log_last_update_timestamp) > 3600
+            for: 30m
+            labels:
+              severity: info
+              category: ai_governance
+              automation_level: A
+            annotations:
+              summary: "Decision log not updated recently"
+              description: "Last update: {{ $value | humanizeDuration }} ago"
+              runbook_url: "https://runbooks.example.com/ai/decision-log"
+
+      # ========================================
+      # Workflow Health Alerts
+      # ========================================
+      - name: workflow_health_alerts
+        interval: 60s
+        rules:
+          - alert: WorkflowFailureRateHigh
+            expr: |
+              (
+                sum(rate(workflow_runs{status="failure"}[15m]))
+                /
+                sum(rate(workflow_runs[15m]))
+              ) > 0.1
+            for: 10m
+            labels:
+              severity: warning
+              category: ci_cd
+              automation_level: A
+            annotations:
+              summary: "Workflow failure rate above 10%"
+              description: "Failure rate: {{ $value | humanizePercentage }}"
+              runbook_url: "https://runbooks.example.com/ci-cd/workflow-failures"
+
+          - alert: ScanWorkflowTimeout
+            expr: workflow_duration_seconds{workflow="security-scan"} > 1800
+            for: 5m
+            labels:
+              severity: warning
+              category: ci_cd
+              automation_level: B
+            annotations:
+              summary: "Security scan workflow taking too long"
+              description: "Duration: {{ $value | humanizeDuration }}"
+              runbook_url: "https://runbooks.example.com/ci-cd/timeouts"
+
+          - alert: ArtifactStorageExceeded
+            expr: artifact_storage_bytes > 10737418240  # 10GB
+            for: 1h
+            labels:
+              severity: info
+              category: ci_cd
+              automation_level: B
+            annotations:
+              summary: "Artifact storage exceeds 10GB"
+              description: "Current usage: {{ $value | humanizeBytes }}"
+              runbook_url: "https://runbooks.example.com/ci-cd/artifact-cleanup"
+              remediation: "Auto-cleanup of old artifacts enabled"
+
+      # ========================================
+      # SLA Monitoring
+      # ========================================
+      - name: sla_monitoring
+        interval: 300s
+        rules:
+          - alert: ScanSLAViolation
+            expr: |
+              histogram_quantile(0.95, 
+                rate(security_scan_duration_seconds_bucket[5m])
+              ) > 600
+            for: 15m
+            labels:
+              severity: warning
+              category: sla
+              automation_level: A
+            annotations:
+              summary: "95th percentile scan duration exceeds 10 minutes"
+              description: "P95 duration: {{ $value | humanizeDuration }}"
+              runbook_url: "https://runbooks.example.com/sla/scan-duration"
+
+          - alert: RemediationSLAViolation
+            expr: |
+              time() - vulnerability_detected_timestamp > 172800
+              and vulnerability_severity =~ "critical|high"
+            for: 1h
+            labels:
+              severity: critical
+              category: sla
+              automation_level: A
+            annotations:
+              summary: "Critical/High vulnerability not remediated within 48h SLA"
+              description: "Vulnerability age: {{ $value | humanizeDuration }}"
+              runbook_url: "https://runbooks.example.com/sla/remediation"
+              remediation: "Escalate to security team"

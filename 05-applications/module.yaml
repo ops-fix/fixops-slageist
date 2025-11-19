@@ -1,0 +1,123 @@
+name: applications
+version: 1.0.0
+owner: application-team
+language: typescript
+type: application-module
+
+description: |
+  Application layer including web applications, frontend, backend services,
+  and service samples for the governance platform.
+
+components:
+  apps:
+    type: web-applications
+    path: apps/
+    enabled: true
+    description: "Full-stack web applications"
+    apps:
+      - governance-dashboard
+      - compliance-portal
+      - audit-viewer
+      - admin-console
+    
+  frontend:
+    type: react-spa
+    path: frontend/
+    enabled: true
+    description: "React-based frontend applications"
+    framework: react
+    version: "18.2.0"
+    
+  backend:
+    type: api-services
+    path: backend/
+    enabled: true
+    description: "Backend API services"
+    framework: express
+    version: "4.18.0"
+    
+  services-samples:
+    type: reference-implementations
+    path: services-samples/
+    enabled: true
+    description: "Sample services and reference implementations"
+
+dependencies:
+  - name: "react"
+    version: "18.2.0"
+    ecosystem: npm
+  - name: "typescript"
+    version: "5.3.0"
+    ecosystem: npm
+  - name: "express"
+    version: "4.18.0"
+    ecosystem: npm
+  - name: "@tanstack/react-query"
+    version: "5.0.0"
+    ecosystem: npm
+  - name: "vite"
+    version: "5.0.0"
+    ecosystem: npm
+
+governance-policies:
+  - policy: code-quality
+    enforcement: audit
+    severity: medium
+  - policy: security-headers
+    enforcement: enforce
+    severity: high
+  - policy: dependency-scan
+    enforcement: enforce
+    severity: high
+
+sbom-enabled: true
+security-level: high
+
+validation:
+  lint: true
+  type-check: true
+  build: true
+  unit-tests: true
+
+build:
+  command: "npm run build"
+  artifacts:
+    - frontend/dist/
+    - backend/dist/
+    - apps/*/dist/
+
+testing:
+  unit-tests: "**/*.test.ts"
+  integration-tests: ../13-testing/e2e/e2e-L2/tests/integration/
+  e2e-tests: ../13-testing/e2e/e2e-L3/tests/e2e/
+  
+observability:
+  metrics_enabled: true
+  logging_enabled: true
+  tracing_enabled: true
+  rum_enabled: true
+  dashboards:
+    - ../08-observability/grafana/dashboards/applications.json
+
+ci-workflow: ../06-devops/pipelines/applications-ci.yml
+
+migration-source:
+  original_paths:
+    - "apps/"
+    - "src/"
+    - "packages/frontend/"
+    - "packages/backend/"
+  migrated_at: "2025-11-06T18:00:00Z"
+  migration_id: "applications-restructure-001"
+
+metadata:
+  created_at: "2025-11-06T18:00:00Z"
+  updated_at: "2025-11-06T18:00:00Z"
+  maintained_by: application-team
+  contacts:
+    - applications@ai-architect-platform.com
+  tags:
+    - web
+    - frontend
+    - backend
+    - typescript

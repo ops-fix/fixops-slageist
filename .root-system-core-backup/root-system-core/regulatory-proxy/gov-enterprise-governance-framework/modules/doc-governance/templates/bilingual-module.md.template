@@ -1,0 +1,139 @@
+# {{title_zh}}
+## {{title_en}}
+
+---
+
+**Document Governance Metadata / 文檔治理元數據**
+```yaml
+doc_id: {{doc_id}}
+version: {{version}}
+category: {{category}}
+status: {{status}}
+responsibility_zh: |
+  {{responsibility_zh}}
+responsibility_en: |
+  {{responsibility_en}}
+```
+
+---
+
+## 📋 概述 / Overview
+
+### 繁體中文
+{{overview_zh}}
+
+### English
+{{overview_en}}
+
+---
+
+## 🎯 核心功能 / Core Features
+
+### 繁體中文
+{{features_zh}}
+
+### English
+{{features_en}}
+
+---
+
+## 🛠 使用方式 / Usage
+
+### 繁體中文
+{{usage_zh}}
+
+### English
+{{usage_en}}
+
+---
+
+## 📑 參數 / Parameters
+
+### 繁體中文
+{{parameters_zh}}
+
+### English
+{{parameters_en}}
+
+---
+
+## 🧪 範例 / Examples
+
+### 繁體中文
+```{{example_lang_zh}}
+{{example_code_zh}}
+```
+
+{{example_description_zh}}
+
+### English
+```{{example_lang_en}}
+{{example_code_en}}
+```
+
+{{example_description_en}}
+
+---
+
+## 📐 架構設計 / Architecture Design
+
+### 繁體中文
+{{architecture_zh}}
+
+### English
+{{architecture_en}}
+
+---
+
+## ⚙️ 配置 / Configuration
+
+### 繁體中文
+{{configuration_zh}}
+
+### English
+{{configuration_en}}
+
+---
+
+## 🔍 最佳實踐 / Best Practices
+
+### 繁體中文
+{{best_practices_zh}}
+
+### English
+{{best_practices_en}}
+
+---
+
+## 🐛 故障排除 / Troubleshooting
+
+### 繁體中文
+{{troubleshooting_zh}}
+
+### English
+{{troubleshooting_en}}
+
+---
+
+## 📚 相關文檔 / Related Documentation
+
+### 繁體中文
+{{related_docs_zh}}
+
+### English
+{{related_docs_en}}
+
+---
+
+## 📞 支持 / Support
+
+- **維護團隊 / Maintainers**: {{authors}}
+- **問題追蹤 / Issue Tracking**: [GitHub Issues]({{issue_tracker_url}})
+- **文檔源 / Documentation Source**: `{{source_file}}`
+
+---
+
+**生成信息 / Generation Info**:
+- 模板 / Template: `{{template_source}}`
+- 生成時間 / Generated: `{{generation_timestamp}}`
+- Checksum: `{{checksum}}`
