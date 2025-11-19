@@ -1,0 +1,28 @@
+{
+  "name": "artifactify",
+  "version": "1.0.0",
+  "description": "Convert documents to governance artifacts (YAML/JSON/Markdown/Python)",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "ncc build cli.js -o dist",
+    "test": "node cli.js --help"
+  },
+  "keywords": [
+    "governance",
+    "artifact",
+    "converter",
+    "document"
+  ],
+  "author": "AI Governance Team",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "commander": "^11.1.0",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@vercel/ncc": "^0.38.1"
+  },
+  "bin": {
+    "artifactify": "./cli.js"
+  }
+}
