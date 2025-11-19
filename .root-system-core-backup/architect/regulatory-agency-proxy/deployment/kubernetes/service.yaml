@@ -1,0 +1,57 @@
+# Regulatory Agency Proxy - Kubernetes Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: regulatory-agency-proxy
+  namespace: governance
+  labels:
+    app: regulatory-agency-proxy
+    component: control-plane
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "tcp"
+spec:
+  type: ClusterIP
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800
+  selector:
+    app: regulatory-agency-proxy
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+    protocol: TCP
+  - name: https
+    port: 443
+    targetPort: https
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: metrics
+    protocol: TCP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: regulatory-agency-proxy-headless
+  namespace: governance
+  labels:
+    app: regulatory-agency-proxy
+    component: control-plane
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app: regulatory-agency-proxy
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+  - name: https
+    port: 8443
+    targetPort: https
+    protocol: TCP

@@ -1,0 +1,163 @@
+apiVersion: architect.gov.dev/v1alpha1
+kind: SecurityBaseline
+metadata:
+  name: prod-security-baseline
+  version: v1.0.0
+  environment: production
+spec:
+  description: "Production Environment Security Baseline"
+  
+  # Policy sets to enforce
+  policySets:
+    - name: baseline-security
+      version: v1.0.0
+      enforce: true
+      policies:
+        - baseline-security.rego
+        - security_baseline.rego
+    
+    - name: cis-k8s
+      version: v1.8.0
+      enforce: true
+      policies:
+        - cis.rego
+    
+    - name: pci-dss
+      version: v4.0.0
+      enforce: true
+      scope:
+        - billing
+        - identity
+      policies:
+        - pci.rego
+    
+    - name: supply-chain
+      version: v1.0.0
+      enforce: true
+      policies:
+        - supply_chain.rego
+  
+  # Security controls
+  controls:
+    authentication:
+      mfa: required
+      sessionTimeout: 15m
+      passwordPolicy:
+        minLength: 16
+        requireComplexity: true
+        rotationDays: 90
+    
+    authorization:
+      rbacEnabled: true
+      leastPrivilege: true
+      serviceAccountTokens: false
+    
+    encryption:
+      atRest: required
+      inTransit: required
+      minTLSVersion: "1.3"
+      algorithms:
+        - AES-256-GCM
+        - ChaCha20-Poly1305
+    
+    networkSecurity:
+      networkPolicies: required
+      egressControl: strict
+      allowedEgress:
+        - dns
+        - ntp
+        - monitoring
+      deniedPorts:
+        - 23  # telnet
+        - 21  # ftp
+        - 22  # ssh (use bastion)
+    
+    containerSecurity:
+      runAsNonRoot: required
+      readOnlyRootFilesystem: required
+      allowPrivilegeEscalation: false
+      dropCapabilities:
+        - ALL
+      seccompProfile: RuntimeDefault
+    
+    imageSecurity:
+      registryWhitelist:
+        - ghcr.io/root-gov-dev
+        - gcr.io/distroless
+      digestPinning: required
+      vulnerabilityScanning: required
+      maxCriticalVulnerabilities: 0
+      maxHighVulnerabilities: 0
+    
+    auditLogging:
+      enabled: required
+      retention: 90d
+      immutable: true
+      destinations:
+        - cloudwatch-logs
+        - s3-archive
+  
+  # Compliance mappings
+  compliance:
+    frameworks:
+      - name: CIS Kubernetes
+        version: v1.8.0
+        controls:
+          - 5.2.1
+          - 5.2.2
+          - 5.2.3
+          - 5.2.4
+          - 5.2.5
+          - 5.7.2
+          - 5.7.3
+      
+      - name: PCI DSS
+        version: v4.0.0
+        controls:
+          - 2.2.4
+          - 3.4.1
+          - 4.2.1
+          - 6.3.2
+          - 8.2.1
+          - 10.2.1
+          - 11.3.1
+      
+      - name: SOC 2 Type II
+        controls:
+          - CC6.1
+          - CC6.6
+          - CC6.7
+  
+  # Exceptions (must be approved)
+  exceptions:
+    - resource: kube-system/kube-proxy
+      reason: "System component requiring host network"
+      approver: platform-team
+      expiresAt: "2025-12-31"
+      controls:
+        - hostNetwork
+    
+    - resource: monitoring/node-exporter
+      reason: "Monitoring requires host access"
+      approver: sre-team
+      expiresAt: "2025-12-31"
+      controls:
+        - hostPath
+  
+  # Monitoring and alerting
+  monitoring:
+    violations:
+      action: block
+      alert: true
+      destinations:
+        - pagerduty://security-team
+    
+    drifts:
+      action: alert
+      destinations:
+        - slack://platform-team
+    
+    metrics:
+      - policy_evaluations_total
+      - policy_violations_total
+      - policy_evaluation_duration_seconds
