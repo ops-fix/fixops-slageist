@@ -1,0 +1,166 @@
+---
+kind: ProvenanceSchema
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: supply-chain-provenance-schema
+  version: "1.0.0"
+  created_at: "2025-11-02T00:00:00Z"
+
+spec:
+  description: "供應鏈證據鏈與審計追蹤 Schema - 不可變證據記錄"
+
+  attestation_format: "in-toto"
+  signature_algorithm: "Ed25519"
+  hash_algorithm: "SHA3-512"
+
+  core_schema:
+    ProvenanceRecord:
+      type: "object"
+      required: ["id", "artifact", "build", "attestations", "signature"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          description: "Unique provenance record ID"
+
+        artifact:
+          type: "object"
+          required: ["uri", "hash", "type"]
+          properties:
+            uri:
+              type: "string"
+              format: "uri"
+              example: "oci://registry.architect.platform/governance/control-plane:v1.0.0"
+            hash:
+              type: "object"
+              properties:
+                algorithm:
+                  type: "enum"
+                  values: ["SHA256", "SHA3-512"]
+                value:
+                  type: "string"
+            type:
+              type: "enum"
+              values: ["container_image", "helm_chart", "policy_bundle", "config_file"]
+            size_bytes:
+              type: "integer"
+            created_at:
+              type: "datetime"
+              format: "RFC3339"
+
+        build:
+          type: "object"
+          required: ["builder", "source", "timestamp"]
+          properties:
+            builder:
+              type: "object"
+              properties:
+                id: {type: "string"}
+                version: {type: "string"}
+                builder_image: {type: "string"}
+            source:
+              type: "object"
+              properties:
+                repository: {type: "string", format: "uri"}
+                commit_sha: {type: "string"}
+                branch: {type: "string"}
+                tag: {type: "string"}
+            timestamp:
+              type: "datetime"
+            parameters:
+              type: "object"
+              description: "Build-time parameters"
+
+        sbom:
+          type: "object"
+          format: "SPDX 2.3 or CycloneDX"
+          required: ["format", "uri", "hash"]
+          properties:
+            format:
+              type: "enum"
+              values: ["SPDX", "CycloneDX"]
+            uri: {type: "string"}
+            hash: {type: "object"}
+            components_count: {type: "integer"}
+            vulnerability_scan:
+              type: "object"
+              properties:
+                scanner: {type: "string"}
+                scan_time: {type: "datetime"}
+                critical: {type: "integer"}
+                high: {type: "integer"}
+                medium: {type: "integer"}
+                low: {type: "integer"}
+
+        attestations:
+          type: "array"
+          items:
+            type: "object"
+            required: ["type", "predicate", "signature"]
+            properties:
+              type:
+                type: "enum"
+                values: ["build", "test", "scan", "review", "deployment"]
+              predicate:
+                type: "object"
+                description: "in-toto predicate"
+              signature:
+                type: "object"
+                properties:
+                  keyid: {type: "string"}
+                  sig: {type: "string"}
+
+        signature:
+          type: "object"
+          required: ["keyid", "algorithm", "value"]
+          properties:
+            keyid: {type: "string", description: "Signing key ID"}
+            algorithm: {type: "enum", values: ["Ed25519", "ECDSA"]}
+            value: {type: "string", description: "Base64 encoded signature"}
+            timestamp: {type: "datetime"}
+
+        metadata:
+          type: "object"
+          properties:
+            tenant_id: {type: "string"}
+            environment: {type: "string"}
+            labels: {type: "object"}
+            annotations: {type: "object"}
+
+  verification_workflow:
+    steps:
+      - step: 1
+        action: "Extract artifact hash"
+        validation: "Compare against recorded hash"
+      - step: 2
+        action: "Verify signature"
+        validation: "Use public key from trust anchor"
+      - step: 3
+        action: "Check SBOM"
+        validation: "Ensure all components are known"
+      - step: 4
+        action: "Scan for vulnerabilities"
+        validation: "No critical/high vulnerabilities"
+      - step: 5
+        action: "Validate attestations"
+        validation: "All required attestations present"
+      - step: 6
+        action: "Check policy compliance"
+        validation: "OPA policy evaluation"
+
+  storage:
+    backend: "Immutable Object Storage"
+    encryption: "AES-256-GCM"
+    replication: 3
+    durability: "99.999999999%"
+    access_control: "IAM + RBAC"
+
+  audit_trail:
+    enabled: true
+    log_all_access: true
+    retention: "7y"
+    tamper_proof: true
+
+provenance:
+  generator: "ARCHITECT-GOVERNANCE-SYSTEM"
+  generated_at: "2025-11-02T00:00:00Z"

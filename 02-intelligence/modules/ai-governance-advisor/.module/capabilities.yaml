@@ -1,0 +1,118 @@
+apiVersion: governance.platform/v1
+kind: CapabilityDeclaration
+
+module:
+  name: "ai-governance-advisor"
+  version: "1.0.0"
+
+# 能力聲明 - 這個模組向平台註冊的能力
+capabilities:
+  - name: "intelligent-recommendations"
+    version: "v1"
+    protocol: "rest"
+    stability: "stable"
+    endpoint: "/api/v1/advisor/recommend"
+    description: "Provides AI-powered governance recommendations based on context"
+
+    input_schema:
+      type: "object"
+      properties:
+        context:
+          type: "object"
+          required:
+            - "event_type"
+          properties:
+            event_type:
+              type: "string"
+              enum: ["pull_request", "commit", "issue", "deployment"]
+            repository:
+              type: "string"
+            changes:
+              type: "array"
+
+    output_schema:
+      type: "object"
+      properties:
+        recommendation:
+          type: "object"
+          properties:
+            action:
+              type: "string"
+            confidence:
+              type: "number"
+            risk_level:
+              type: "string"
+
+    sla:
+      latency_p95: "500ms"
+      availability: "99.9%"
+
+  - name: "risk-assessment"
+    version: "v1"
+    protocol: "rest"
+    stability: "stable"
+    endpoint: "/api/v1/advisor/assess-risk"
+    description: "Analyzes and scores governance risks"
+
+    input_schema:
+      type: "object"
+      properties:
+        changes:
+          type: "array"
+        context:
+          type: "object"
+
+    output_schema:
+      type: "object"
+      properties:
+        risk_score:
+          type: "number"
+        risk_level:
+          type: "string"
+          enum: ["low", "medium", "high", "critical"]
+        factors:
+          type: "array"
+
+  - name: "remediation-planning"
+    version: "v1"
+    protocol: "rest"
+    stability: "stable"
+    endpoint: "/api/v1/advisor/plan-remediation"
+    description: "Generates detailed remediation plans"
+
+  - name: "supply-chain-insights"
+    version: "v1"
+    protocol: "rest"
+    stability: "beta"
+    endpoint: "/api/v1/advisor/supply-chain"
+    description: "Provides supply chain security insights"
+
+  - name: "decision-logging"
+    version: "v1"
+    protocol: "event"
+    stability: "stable"
+    event_type: "advisor.decision.logged"
+    description: "Emits decision logs for audit trail"
+
+# 能力組合 - 預定義的能力組合
+capability_bundles:
+  - name: "full-advisory"
+    description: "Complete AI advisory capabilities"
+    includes:
+      - "intelligent-recommendations"
+      - "risk-assessment"
+      - "remediation-planning"
+      - "supply-chain-insights"
+      - "decision-logging"
+
+  - name: "basic-advisory"
+    description: "Basic recommendation only"
+    includes:
+      - "intelligent-recommendations"
+      - "decision-logging"
+
+  - name: "security-focused"
+    description: "Security and supply chain focus"
+    includes:
+      - "risk-assessment"
+      - "supply-chain-insights"
