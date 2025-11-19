@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: apps
+  tier: L2
+  description: Kubernetes-native applications with microservices
+  owner: app-team@ops-core.io
+  tags:
+    - domain:applications
+    - component:apps
+    - tier:L2
+spec:
+  moduleId: applications.apps@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - application_hosting
+        - service_delivery
+        - user_interface
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3050
+    healthCheck: /health
+    readinessCheck: /ready

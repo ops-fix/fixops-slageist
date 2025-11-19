@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: governance-metadata
+  tier: L5
+  description: Autonomous governance metadata with self-classification
+  owner: governance-team@ops-core.io
+  tags:
+    - domain:ai-governance
+    - component:governance-metadata
+    - tier:L5
+spec:
+  moduleId: ai-governance.governance-metadata@L5
+  version: 1.0.0
+  stability: stable
+  riskLevel: very-high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - policy-validate
+  
+  capabilities:
+    - metadata_management
+        - tagging_system
+        - lineage_tracking
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3032
+    healthCheck: /health
+    readinessCheck: /ready

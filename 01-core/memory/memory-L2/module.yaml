@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: memory
+  tier: L2
+  description: Kubernetes-native distributed state management with Redis-based persistence and caching
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:memory
+    - tier:L2
+spec:
+  moduleId: core.memory@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - memory-validate
+    - contract-tests
+  
+  capabilities:
+    - distributed_cache
+    - redis_persistence
+    - session_management
+    - distributed_state
+    - cache_invalidation
+    - data_replication
+  
+  dependencies:
+    - core.eventing@L2
+    - infrastructure.redis@L2
+  
+  provides:
+    api:
+      - memory_api
+      - cache_endpoint
+      - state_endpoint
+      - storage_endpoint
+      - session_endpoint
+      - invalidation_endpoint
+    events:
+      - system.memory.stored
+      - system.memory.retrieved
+      - system.memory.expired
+      - system.memory.invalidated
+      - system.memory.replicated
+    
+  deployment:
+    runtime: nodejs
+    port: 3012
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

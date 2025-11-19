@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: identity
+  tier: L2
+  description: Kubernetes-native identity with RBAC and containerized auth services
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:identity
+    - tier:L2
+    - kubernetes:enabled
+spec:
+  moduleId: core.identity@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - auth-validate
+    - container-tests
+  
+  capabilities:
+    - jwt_authentication
+    - basic_authorization
+    - user_management
+    - rbac
+    - session_management
+    - containerized_deployment
+  
+  dependencies:
+    - core.eventing@L2
+    - core.lifecycle@L2
+  
+  provides:
+    api:
+      - auth_api
+      - user_endpoint
+      - token_endpoint
+      - rbac_api
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3001
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2
+    monitoring: enabled
+    logging: structured

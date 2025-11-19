@@ -1,0 +1,36 @@
+{
+  "name": "@ai-architect/gh-clone-tool",
+  "version": "1.0.0",
+  "description": "GitHub repository cloning tool",
+  "type": "module",
+  "bin": {
+    "gh-clone": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src --ext .ts",
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": [
+    "github",
+    "clone",
+    "cli",
+    "git"
+  ],
+  "author": "Platform Engineering Team",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@octokit/rest": "^20.0.2",
+    "commander": "^11.1.0",
+    "simple-git": "^3.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0"
+  }
+}
