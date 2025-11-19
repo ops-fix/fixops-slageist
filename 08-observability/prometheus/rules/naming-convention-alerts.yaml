@@ -1,0 +1,72 @@
+groups:
+  - name: naming_convention_compliance
+    interval: 60s
+    rules:
+      # Naming Compliance Rate metric from custom exporter
+      - record: naming_compliance_rate
+        expr: naming_compliance_rate
+
+      # Alert when naming convention violations detected
+      - alert: NamingConventionViolation
+        expr: count(kube_pod_labels{label_naming_compliant!="true"}) > 0
+        for: 5m
+        labels:
+          severity: P2
+          team: platform
+          category: governance
+        annotations:
+          summary: 'Naming convention violations detected'
+          description: '{{ $value }} resources do not comply with naming conventions'
+          runbook_url: 'https://docs.root-system.dev/runbooks/naming-violations'
+
+      # Alert when naming compliance rate drops below threshold
+      - alert: NamingComplianceRateLow
+        expr: naming_compliance_rate < 95
+        for: 15m
+        labels:
+          severity: P3
+          team: platform
+          category: governance
+        annotations:
+          summary: 'Naming compliance rate below threshold'
+          description: 'Naming compliance rate is {{ $value }}%, threshold is 95%'
+          runbook_url: 'https://docs.root-system.dev/runbooks/naming-compliance'
+
+      # Critical alert for very low compliance
+      - alert: NamingViolationCritical
+        expr: naming_compliance_rate < 80
+        for: 10m
+        labels:
+          severity: P1
+          team: platform
+          category: governance
+        annotations:
+          summary: 'CRITICAL: Naming compliance critically low'
+          description: 'Naming compliance rate is {{ $value }}%, immediate action required'
+          runbook_url: 'https://docs.root-system.dev/runbooks/naming-violations'
+
+      # Alert when auto-remediation success rate drops
+      - alert: AutoRemediationFailureRate
+        expr: naming_auto_remediation_success < 90
+        for: 30m
+        labels:
+          severity: P2
+          team: platform
+          category: automation
+        annotations:
+          summary: 'Auto-remediation success rate low'
+          description: 'Auto-remediation success rate is {{ $value }}%, threshold is 90%'
+          runbook_url: 'https://docs.root-system.dev/runbooks/auto-remediation'
+
+      # SLA metrics recording
+      - record: naming_sla:ncr:rate
+        expr: naming_compliance_rate
+
+      - record: naming_sla:vfc:count
+        expr: naming_violation_free_count
+
+      - record: naming_sla:mfr:rate
+        expr: naming_mean_fix_rate
+
+      - record: naming_sla:ars:success_rate
+        expr: naming_auto_remediation_success

@@ -1,0 +1,150 @@
+# Eventing Service L5 Policies - Autonomous Event Governance
+# L5 (Autonomous) policies for self-healing event infrastructure
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: eventing-autonomous-governance
+  annotations:
+    policies.kyverno.io/title: Eventing Autonomous Governance
+    policies.kyverno.io/category: Autonomous, Self-Healing
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: require-autonomous-scaling
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'eventing'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Eventing service must support autonomous scaling'
+        pattern:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  'autonomous.ops-core.io/scaling': 'enabled'
+                  'autonomous.ops-core.io/min-replicas': '3'
+                  'autonomous.ops-core.io/max-replicas': '10'
+              spec:
+                containers:
+                  - name: redis
+                    env:
+                      - name: AUTONOMOUS_SCALING
+                        value: 'true'
+                      - name: CONSCIOUSNESS_INTEGRATION
+                        value: 'true'
+
+    - name: require-self-healing-capabilities
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'eventing'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Eventing must have self-healing capabilities'
+        pattern:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: redis
+                    env:
+                      - name: SELF_HEALING_ENABLED
+                        value: 'true'
+                      - name: AUTO_REPAIR_CORRUPTION
+                        value: 'true'
+                      - name: PREDICTIVE_MAINTENANCE
+                        value: 'true'
+                    livenessProbe:
+                      httpGet:
+                        path: '/health/autonomous'
+                        port: 6379
+                      initialDelaySeconds: 30
+                      periodSeconds: 10
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: eventingautonomoussecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: EventingAutonomousSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireConsciousnessIntegration:
+              type: boolean
+            maxDowntimeMinutes:
+              type: integer
+            requirePredictiveAnalytics:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package eventing.l5.autonomous
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          input.parameters.requireConsciousnessIntegration == true
+          
+          # Check consciousness integration
+          annotations := object.get(input.review.object.spec.template.metadata, "annotations", {})
+          not annotations["consciousness.ops-core.io/monitored"]
+          
+          msg := "Eventing service must be monitored by FixOps SLAgeist consciousness system"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "eventing"
+          input.parameters.requirePredictiveAnalytics == true
+          
+          # Check predictive analytics configuration
+          containers := input.review.object.spec.template.spec.containers
+          redis_container := containers[_]
+          redis_container.name == "redis"
+          
+          env_vars := object.get(redis_container, "env", [])
+          not any_predictive_env(env_vars)
+          
+          msg := "Eventing service must have predictive analytics enabled for L5"
+        }
+
+        any_predictive_env(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "PREDICTIVE_MAINTENANCE"
+          env_var.value == "true"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: EventingAutonomousSecurity
+metadata:
+  name: eventing-autonomous-l5
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment']
+    namespaces: ['ops-core']
+  parameters:
+    requireConsciousnessIntegration: true
+    maxDowntimeMinutes: 5
+    requirePredictiveAnalytics: true
