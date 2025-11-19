@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "gitops-flux"
+  owner: "team@example.com"
+  description: "GitOps with Flux CD configurations"
+  tags: ["domain:devops", "tiered:L1-L5"]
+spec:
+  moduleIdBase: "devops.gitops-flux"
+  tiers:
+    - name: L1
+      moduleId: "devops.gitops-flux@L1"
+      path: "gitops-flux-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "contracts-validate"]
+    - name: L2
+      moduleId: "devops.gitops-flux@L2"
+      path: "gitops-flux-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests"]
+    - name: L3
+      moduleId: "devops.gitops-flux@L3"
+      path: "gitops-flux-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "policy-scan"]
+    - name: L4
+      moduleId: "devops.gitops-flux@L4"
+      path: "gitops-flux-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos"]
+    - name: L5
+      moduleId: "devops.gitops-flux@L5"
+      path: "gitops-flux-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "contracts-validate", "contract-tests", "e2e", "security-scan", "sbom-attest", "chaos", "provenance-verify", "dr-strategy"]

@@ -1,0 +1,50 @@
+# Metadata Schemas Service L1 Policies - Schema Management
+# L1 (Standalone) policies for metadata schema validation
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metadata-schemas-l1-policies
+  namespace: ops-core
+  labels:
+    app: metadata-schemas
+    tier: L1-standalone
+    component: policies
+data:
+  schema-validation.rego: |
+    package metadataschemas.l1
+
+    # JSON Schema validation
+    deny[msg] {
+      input.kind == "ConfigMap"
+      contains(input.metadata.name, "schema")
+      data := input.data
+      schema_content := data[_]
+      not valid_json_schema(schema_content)
+      msg := "Metadata schema must be valid JSON Schema format"
+    }
+
+    # Schema versioning validation
+    deny[msg] {
+      input.kind == "ConfigMap"
+      contains(input.metadata.name, "schema")
+      not input.metadata.labels["schema.ops-core.io/version"]
+      msg := "Schema ConfigMap must include version label"
+    }
+
+    valid_json_schema(content) {
+      json.unmarshal(content, _)
+      contains(content, "$schema")
+    }
+
+  registry-config.yaml: |
+    # L1 Schema registry configuration
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: schema-registry-config
+    data:
+      registry_enabled: "true"
+      schema_validation: "strict"
+      supported_formats: "json-schema,yaml-schema"
+      compatibility_mode: "backward"

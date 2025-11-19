@@ -1,0 +1,17 @@
+packages:
+  # Legacy applications (in root-system-core)
+  - 'root-system-core/apps/frontend'
+  - 'root-system-core/apps/backend'
+  
+  # Shared packages (in root-system-core)
+  - 'root-system-core/packages/*'
+  
+  # Exclude apps that use different package managers
+  - '!root-system-core/apps/cherry-studio-main'
+  - '!root-system-core/apps/MateChat-dev'
+  - '!root-system-core/apps/OJ-agent-main'
+  - '!root-system-core/apps/RuoYi-Vue3-master'
+  - '!root-system-core/apps/app-main'
+  - '!root-system-core/apps/ascend-transformer-boost-master'
+  - '!root-system-core/apps/pytorch-master'
+  - '!root-system-core/apps/ruoyi-ai-main'

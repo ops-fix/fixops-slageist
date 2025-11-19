@@ -1,0 +1,171 @@
+# Governance Logger Configuration
+# Converted from: observability/governanceLogger.ts
+# Purpose: Configuration for governance event logging and monitoring
+
+type: governance-logger-config
+version: 1.0.0
+description: |
+  治理事件日誌記錄與監控配置
+  提供結構化日誌、事件追蹤與審計功能
+
+# Logger Settings
+logger:
+  name: "governance-logger"
+  level: "info"
+  format: "json"
+  
+# Log Levels
+log_levels:
+  debug:
+    enabled: false
+    output: "file"
+  info:
+    enabled: true
+    output: "stdout"
+  warn:
+    enabled: true
+    output: "stdout"
+  error:
+    enabled: true
+    output: ["stdout", "file"]
+  critical:
+    enabled: true
+    output: ["stdout", "file", "alert"]
+
+# Event Categories
+event_categories:
+  governance:
+    enabled: true
+    prefix: "GOV"
+    log_level: "info"
+  compliance:
+    enabled: true
+    prefix: "COMP"
+    log_level: "info"
+  security:
+    enabled: true
+    prefix: "SEC"
+    log_level: "warn"
+  audit:
+    enabled: true
+    prefix: "AUD"
+    log_level: "info"
+  performance:
+    enabled: true
+    prefix: "PERF"
+    log_level: "debug"
+
+# Output Configuration
+outputs:
+  stdout:
+    enabled: true
+    format: "json"
+    color: true
+    
+  file:
+    enabled: true
+    path: "logs/governance.log"
+    rotation:
+      enabled: true
+      max_size_mb: 100
+      max_files: 10
+      compress: true
+      
+  alert:
+    enabled: true
+    channels:
+      - slack
+      - email
+    threshold: "error"
+
+# Structured Logging Fields
+fields:
+  always_include:
+    - timestamp
+    - level
+    - category
+    - message
+    - context
+    
+  optional:
+    - user
+    - repository
+    - pr_number
+    - issue_number
+    - workflow
+    - job
+    - step
+
+# Event Tracking
+event_tracking:
+  enabled: true
+  storage: "file"
+  retention_days: 90
+  
+# Audit Trail
+audit:
+  enabled: true
+  track_changes: true
+  include_diffs: false
+  storage: "governance-artifacts/audit/"
+  
+# Performance Metrics
+metrics:
+  enabled: true
+  collect_interval_seconds: 60
+  export_format: "prometheus"
+  
+# Integration
+integrations:
+  prometheus:
+    enabled: false
+    port: 9090
+    
+  elasticsearch:
+    enabled: false
+    url: ""
+    index: "governance-logs"
+    
+  slack:
+    enabled: false
+    webhook_url: ""
+    channels:
+      error: "#governance-errors"
+      critical: "#governance-critical"
+
+# Filtering
+filters:
+  exclude_patterns:
+    - "DEBUG: cache"
+    - "INFO: sla-check"
+  include_only:
+    - "governance.*"
+    - "compliance.*"
+    - "security.*"
+
+# Privacy & Security
+privacy:
+  mask_sensitive_data: true
+  sensitive_fields:
+    - password
+    - token
+    - secret
+    - api_key
+  hash_user_ids: false
+
+# NOTE: This is a reference-only configuration
+# For active usage, move to an active source location outside root-system-core
+migration_note: |
+  此配置檔案位於 root-system-core（參考專區）
+  如需在工作流中使用，請將此配置移至活躍來源位置
+  建議位置: /config/governance-logger.yaml
+
+# Version and Lifecycle
+version_info:
+  config_version: "1.0.0"
+  created: "2025-11-07"
+  deprecation_timeline:
+    review_date: "2026-02-07"  # 3 months from creation
+    sunset_date: "2026-05-07"  # 6 months from creation
+  migration_status: "pending"
+  migration_required: true

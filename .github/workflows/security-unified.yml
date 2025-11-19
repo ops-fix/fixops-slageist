@@ -1,0 +1,480 @@
+name: 🔐 Security & Supply Chain - Unified Pipeline
+
+# Unified security pipeline based on 01-core architecture
+# Consolidates: security-scan.yml, enhanced-security-scan.yml, supply-chain-security.yml, 
+#               sbom-attest-provenance.yml, sbom-sign-attest.yaml, layer-sbom-attestation.yml
+# Design: L4-multicloud maturity with comprehensive security scanning
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - 'root-system-core/**'
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main, develop]
+    paths-ignore:
+      - 'root-system-core/**'
+      - '**.md'
+  schedule:
+    # Weekly security scan every Monday at 2 AM UTC
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      scan-level:
+        description: 'Security scan level'
+        required: false
+        default: 'standard'
+        type: choice
+        options: ['quick', 'standard', 'comprehensive']
+
+permissions:
+  contents: read
+  security-events: write
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '18'
+  SCAN_LEVEL: ${{ github.event.inputs.scan-level || 'standard' }}
+
+jobs:
+  # ============================================================================
+  # Stage 1: SAST - Static Application Security Testing
+  # ============================================================================
+  sast-scan:
+    name: 🔍 SAST Scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      vulnerabilities-found: ${{ steps.scan.outputs.vulnerabilities }}
+      severity: ${{ steps.scan.outputs.severity }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 8.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --no-audit
+
+      - name: Run Semgrep SAST
+        id: scan
+        continue-on-error: true
+        run: |
+          echo "🔍 Running Semgrep SAST scan..."
+          
+          # Install Semgrep
+          pip3 install semgrep
+          
+          # Run scan with appropriate ruleset
+          if [ "${{ env.SCAN_LEVEL }}" = "comprehensive" ]; then
+            RULESET="p/security-audit"
+          else
+            RULESET="p/ci"
+          fi
+          
+          semgrep scan --config="$RULESET" --json --output=semgrep-results.json . || true
+          
+          # Parse results
+          if [ -f "semgrep-results.json" ]; then
+            VULN_COUNT=$(jq '.results | length' semgrep-results.json || echo "0")
+            HIGH_SEVERITY=$(jq '[.results[] | select(.extra.severity == "ERROR")] | length' semgrep-results.json || echo "0")
+            
+            echo "vulnerabilities=$VULN_COUNT" >> $GITHUB_OUTPUT
+            echo "severity=$HIGH_SEVERITY" >> $GITHUB_OUTPUT
+            
+            echo "📊 SAST Results:"
+            echo "  Total findings: $VULN_COUNT"
+            echo "  High severity: $HIGH_SEVERITY"
+            
+            if [ "$HIGH_SEVERITY" -gt 0 ]; then
+              echo "::warning::Found $HIGH_SEVERITY high severity security issues"
+            fi
+          else
+            echo "vulnerabilities=0" >> $GITHUB_OUTPUT
+            echo "severity=0" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Upload SAST results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sast-results
+          path: semgrep-results.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # ============================================================================
+  # Stage 2: SCA - Software Composition Analysis
+  # ============================================================================
+  sca-scan:
+    name: 📦 Dependency Scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      vulnerabilities-found: ${{ steps.audit.outputs.vulnerabilities }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 8.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Run pnpm audit
+        id: audit
+        continue-on-error: true
+        run: |
+          echo "📦 Running pnpm audit..."
+          
+          # Run audit and capture output
+          pnpm audit --json > pnpm-audit.json || true
+          
+          # Parse results
+          if [ -f "pnpm-audit.json" ]; then
+            CRITICAL=$(jq '[.advisories[] | select(.severity == "critical")] | length' pnpm-audit.json)
+            HIGH=$(jq '[.advisories[] | select(.severity == "high")] | length' pnpm-audit.json)
+            MODERATE=$(jq '[.advisories[] | select(.severity == "moderate")] | length' pnpm-audit.json)
+            TOTAL=$((CRITICAL + HIGH + MODERATE))
+            
+            echo "vulnerabilities=$TOTAL" >> $GITHUB_OUTPUT
+            
+            echo "📊 Dependency Vulnerabilities:"
+            echo "  Critical: $CRITICAL"
+            echo "  High: $HIGH"
+            echo "  Moderate: $MODERATE"
+            echo "  Total: $TOTAL"
+            
+            if [ "$CRITICAL" -gt 0 ]; then
+              echo "::error::Found $CRITICAL critical vulnerabilities in dependencies"
+            elif [ "$HIGH" -gt 0 ]; then
+              echo "::warning::Found $HIGH high severity vulnerabilities in dependencies"
+            fi
+          fi
+
+      - name: Dependency review (PR only)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@b3d6be9d1c68137a90b2fbac0839f2f8bc34210e # v4.5.0
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-3.0, AGPL-3.0
+
+      - name: Upload SCA results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sca-results
+          path: pnpm-audit.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # ============================================================================
+  # Stage 3: Secret Scanning
+  # ============================================================================
+  secret-scan:
+    name: 🔑 Secret Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: TruffleHog secret scan
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: ${{ github.event.repository.default_branch }}
+          head: HEAD
+          extra_args: --debug --only-verified
+
+      - name: Check for common secret patterns
+        run: |
+          echo "🔑 Scanning for common secret patterns..."
+          
+          # Common patterns to check
+          PATTERNS=(
+            "password.*=.*['\"].*['\"]"
+            "api[_-]?key.*=.*['\"].*['\"]"
+            "secret.*=.*['\"].*['\"]"
+            "token.*=.*['\"].*['\"]"
+            "aws[_-]?access"
+            "private[_-]?key"
+          )
+          
+          SECRETS_FOUND=0
+          
+          for pattern in "${PATTERNS[@]}"; do
+            if git grep -i -E "$pattern" -- '*.js' '*.ts' '*.jsx' '*.tsx' '*.json' '*.yaml' '*.yml' | grep -v node_modules | grep -v '.github/workflows-archive' || true; then
+              SECRETS_FOUND=$((SECRETS_FOUND + 1))
+            fi
+          done
+          
+          if [ $SECRETS_FOUND -gt 0 ]; then
+            echo "::warning::Potential secrets detected in code. Please review."
+          else
+            echo "✅ No obvious secrets detected"
+          fi
+
+  # ============================================================================
+  # Stage 4: Container Security (if applicable)
+  # ============================================================================
+  container-scan:
+    name: 🐳 Container Security
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Check for Dockerfile
+        id: check-docker
+        run: |
+          if [ -f "Dockerfile" ]; then
+            echo "has-dockerfile=true" >> $GITHUB_OUTPUT
+            echo "✅ Dockerfile found"
+          else
+            echo "has-dockerfile=false" >> $GITHUB_OUTPUT
+            echo "ℹ️ No Dockerfile found, skipping container scan"
+          fi
+
+      - name: Build container image
+        if: steps.check-docker.outputs.has-dockerfile == 'true'
+        run: |
+          echo "🐳 Building container image..."
+          docker build -t security-scan:${{ github.sha }} .
+
+      - name: Run Trivy vulnerability scanner
+        if: steps.check-docker.outputs.has-dockerfile == 'true'
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: security-scan:${{ github.sha }}
+          format: 'json'
+          output: 'trivy-results.json'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy results
+        if: steps.check-docker.outputs.has-dockerfile == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: container-scan-results
+          path: trivy-results.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # ============================================================================
+  # Stage 5: SBOM Generation
+  # ============================================================================
+  sbom-generation:
+    name: 📋 SBOM Generation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [sast-scan, sca-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 8.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --no-audit
+
+      - name: Generate SBOM with CycloneDX
+        run: |
+          echo "📋 Generating SBOM..."
+          
+          # Generate SBOM using pnpm dlx (runs package directly without global install)
+          pnpm dlx @cyclonedx/cyclonedx-npm --output-file sbom.json --output-format json
+          
+          echo "✅ SBOM generated"
+          
+          # Display summary
+          if [ -f "sbom.json" ]; then
+            COMPONENT_COUNT=$(jq '.components | length' sbom.json || echo "0")
+            echo "📊 SBOM contains $COMPONENT_COUNT components"
+          fi
+
+      - name: Calculate checksums
+        run: |
+          echo "🔐 Calculating checksums..."
+          
+          # Generate checksums for SBOM
+          sha256sum sbom.json > sbom.json.sha256
+          
+          echo "✅ Checksums calculated"
+          cat sbom.json.sha256
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: |
+            sbom.json
+            sbom.json.sha256
+          retention-days: 365
+
+  # ============================================================================
+  # Stage 6: Security Gate & Risk Assessment
+  # ============================================================================
+  security-gate:
+    name: 🚦 Security Gate
+    runs-on: ubuntu-latest
+    needs: [sast-scan, sca-scan, secret-scan]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate security posture
+        id: evaluate
+        run: |
+          echo "🚦 Evaluating security posture..."
+          
+          SAST_VULNS="${{ needs.sast-scan.outputs.vulnerabilities-found || 0 }}"
+          SAST_HIGH="${{ needs.sast-scan.outputs.severity || 0 }}"
+          SCA_VULNS="${{ needs.sca-scan.outputs.vulnerabilities-found || 0 }}"
+          
+          echo "📊 Security Summary:"
+          echo "  SAST vulnerabilities: $SAST_VULNS (High: $SAST_HIGH)"
+          echo "  SCA vulnerabilities: $SCA_VULNS"
+          
+          # Risk calculation
+          RISK_SCORE=0
+          
+          # SAST high severity issues add significant risk
+          RISK_SCORE=$((RISK_SCORE + SAST_HIGH * 10))
+          
+          # All SAST issues add some risk
+          RISK_SCORE=$((RISK_SCORE + SAST_VULNS * 2))
+          
+          # SCA vulnerabilities add risk
+          RISK_SCORE=$((RISK_SCORE + SCA_VULNS * 3))
+          
+          echo "🎯 Risk Score: $RISK_SCORE"
+          
+          # Determine risk level
+          if [ $RISK_SCORE -gt 50 ]; then
+            RISK_LEVEL="HIGH"
+            echo "::error::High security risk detected (score: $RISK_SCORE)"
+            echo "status=failed" >> $GITHUB_OUTPUT
+          elif [ $RISK_SCORE -gt 20 ]; then
+            RISK_LEVEL="MEDIUM"
+            echo "::warning::Medium security risk detected (score: $RISK_SCORE)"
+            echo "status=warning" >> $GITHUB_OUTPUT
+          else
+            RISK_LEVEL="LOW"
+            echo "✅ Low security risk (score: $RISK_SCORE)"
+            echo "status=passed" >> $GITHUB_OUTPUT
+          fi
+          
+          echo "risk-level=$RISK_LEVEL" >> $GITHUB_OUTPUT
+          echo "risk-score=$RISK_SCORE" >> $GITHUB_OUTPUT
+
+      - name: Generate security summary
+        run: |
+          echo "## 🔐 Security & Supply Chain Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Scan Level**: ${{ env.SCAN_LEVEL }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Risk Level**: ${{ steps.evaluate.outputs.risk-level }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Risk Score**: ${{ steps.evaluate.outputs.risk-score }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          echo "### 📊 Scan Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Scan Type | Status | Findings |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----------|--------|----------|" >> $GITHUB_STEP_SUMMARY
+          echo "| SAST | ${{ needs.sast-scan.result == 'success' && '✅' || '⚠️' }} | ${{ needs.sast-scan.outputs.vulnerabilities-found || 0 }} issues |" >> $GITHUB_STEP_SUMMARY
+          echo "| SCA | ${{ needs.sca-scan.result == 'success' && '✅' || '⚠️' }} | ${{ needs.sca-scan.outputs.vulnerabilities-found || 0 }} vulns |" >> $GITHUB_STEP_SUMMARY
+          echo "| Secrets | ${{ needs.secret-scan.result == 'success' && '✅' || '⚠️' }} | Completed |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ steps.evaluate.outputs.status }}" = "failed" ]; then
+            echo "### ❌ **Security Gate: FAILED**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "High security risk detected. Please address critical vulnerabilities before proceeding." >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ steps.evaluate.outputs.status }}" = "warning" ]; then
+            echo "### ⚠️ **Security Gate: WARNING**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Medium security risk detected. Review and address vulnerabilities when possible." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "### ✅ **Security Gate: PASSED**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Security posture is acceptable. Continue monitoring for new threats." >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const riskLevel = '${{ steps.evaluate.outputs.risk-level }}';
+            const riskScore = '${{ steps.evaluate.outputs.risk-score }}';
+            const sastVulns = '${{ needs.sast-scan.outputs.vulnerabilities-found || 0 }}';
+            const scaVulns = '${{ needs.sca-scan.outputs.vulnerabilities-found || 0 }}';
+            
+            let emoji = '✅';
+            if (riskLevel === 'HIGH') emoji = '❌';
+            else if (riskLevel === 'MEDIUM') emoji = '⚠️';
+            
+            const body = `## ${emoji} Security Scan Report
+            
+            **Risk Level**: ${riskLevel}
+            **Risk Score**: ${riskScore}/100
+            
+            ### Findings Summary
+            
+            | Scan Type | Findings |
+            |-----------|----------|
+            | SAST | ${sastVulns} issues |
+            | SCA | ${scaVulns} vulnerabilities |
+            | Secrets | ✅ Scanned |
+            
+            ${riskLevel === 'HIGH' ? '⚠️ **Action Required**: Please address high-severity security issues before merging.' : ''}
+            
+            ---
+            *Security scan powered by AI Architect Platform • [View Details](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})*`;
+            
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
+      - name: Fail on high risk
+        if: steps.evaluate.outputs.status == 'failed'
+        run: |
+          echo "❌ Security gate failed due to high risk"
+          echo "Please address critical security vulnerabilities before proceeding"
+          exit 1
