@@ -1,0 +1,66 @@
+{
+  "name": "pr-automation-system",
+  "version": "1.0.0",
+  "description": "Enterprise-grade PR Automation and Deployment System",
+  "main": "src/controller.js",
+  "scripts": {
+    "start": "node src/controller.js",
+    "start:controller": "node src/controller.js",
+    "start:gate-executor": "node src/gate-executor.js",
+    "start:deployment-engine": "node src/deployment-engine.js",
+    "dev": "nodemon src/controller.js",
+    "test": "jest --coverage",
+    "test:watch": "jest --watch",
+    "lint": "eslint src/**/*.js",
+    "lint:fix": "eslint src/**/*.js --fix",
+    "docker:build": "docker-compose build",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "db:migrate": "node scripts/migrate.js",
+    "db:seed": "node scripts/seed.js"
+  },
+  "keywords": [
+    "automation",
+    "ci/cd",
+    "devops",
+    "kubernetes",
+    "deployment",
+    "pr-automation"
+  ],
+  "author": "DevOps Team",
+  "license": "MIT",
+  "dependencies": {
+    "@kubernetes/client-node": "^0.20.0",
+    "@octokit/rest": "^20.0.2",
+    "axios": "^1.6.2",
+    "express": "^4.18.2",
+    "ioredis": "^5.3.2",
+    "js-yaml": "^4.1.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.11.3",
+    "ws": "^8.14.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/jest": "^29.5.8",
+    "@types/node": "^20.10.0",
+    "eslint": "^8.54.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.2",
+    "prettier": "^3.1.0",
+    "supertest": "^6.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/pr-automation-system.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/pr-automation-system/issues"
+  },
+  "homepage": "https://github.com/your-org/pr-automation-system#readme"
+}

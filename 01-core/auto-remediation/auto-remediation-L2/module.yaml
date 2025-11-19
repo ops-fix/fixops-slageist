@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: auto-remediation
+  tier: L2
+  description: Kubernetes-native automated remediation with containerized fix execution
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:auto-remediation
+    - tier:L2
+    - kubernetes:enabled
+spec:
+  moduleId: core.auto-remediation@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+  
+  requiredChecks:
+    - schema-validate
+    - remediation-validate
+    - container-tests
+  
+  capabilities:
+    - predefined_fix_scripts
+    - basic_alerting
+    - manual_trigger
+    - automated_detection
+    - containerized_execution
+  
+  dependencies:
+    - core.identity@L2
+    - core.eventing@L2
+    - core.lifecycle@L2
+  
+  provides:
+    api:
+      - remediation_api
+      - trigger_endpoint
+      - detection_api
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3300
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 2
+    monitoring: enabled
+    logging: structured

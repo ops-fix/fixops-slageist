@@ -1,0 +1,55 @@
+moduleId: core.observer-system@L1-L5
+name: System Observer Engine
+domain: 01-core
+version: 1.0.0
+tier: L1-L5
+stability: beta
+riskLevel: low
+
+description: |
+  System-wide observation layer for monitoring all modules, aggregating events,
+  and providing unified system health and status visibility.
+
+responsibility: |
+  - Cross-module observation and monitoring
+  - Event aggregation and correlation
+  - System-wide health tracking
+  - Unified status dashboard
+  - Alert and notification management
+
+capabilities:
+  - System-wide health monitoring
+  - Module status aggregation
+  - Event stream observation
+  - Cross-module correlation
+  - Alert management
+  - Dashboard API
+
+ports:
+  L1:
+    - 3032: System Observer API
+    - 3033: Observer dashboard
+
+dependencies:
+  - core.heartbeat@L1
+  - core.eventing@L1
+  - core.observer-self@L1
+
+integration:
+  - Monitors all 01-core modules
+  - Aggregates events from eventing
+  - Correlates cross-module status
+  - Provides unified health view
+  - Manages system alerts
+
+requiredChecks:
+  - schema-validate
+  - contract-tests
+  - integration-tests
+
+tags:
+  - observer
+  - monitoring
+  - health
+  - dashboard
+  - system-wide

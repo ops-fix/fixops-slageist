@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: ci-templates
+  tier: L4
+  description: Multi-cloud CI templates with cross-platform builds
+  owner: devops-team@ops-core.io
+  tags:
+    - domain:devops
+    - component:ci-templates
+    - tier:L4
+spec:
+  moduleId: devops.ci-templates@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+  
+  capabilities:
+    - ci_workflows
+        - build_automation
+        - test_automation
+  
+  dependencies: []
+  
+  provides:
+    api: []
+    
+  deployment:
+    runtime: nodejs
+    port: 3060
+    healthCheck: /health
+    readinessCheck: /ready
