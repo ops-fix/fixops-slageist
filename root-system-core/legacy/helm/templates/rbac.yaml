@@ -1,0 +1,62 @@
+{{- if .Values.rbac.create }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+rules:
+{{- if .Values.rbac.clusterRole.rules }}
+{{- toYaml .Values.rbac.clusterRole.rules | nindent 2 }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "governance-core.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "governance-core.serviceAccountName" . }}
+    namespace: {{ include "governance-core.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  namespace: {{ include "governance-core.namespace" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "governance-core.fullname" . }}
+  namespace: {{ include "governance-core.namespace" . }}
+  labels:
+    {{- include "governance-core.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "governance-core.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "governance-core.serviceAccountName" . }}
+    namespace: {{ include "governance-core.namespace" . }}
+{{- end }}

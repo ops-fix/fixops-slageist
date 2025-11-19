@@ -1,0 +1,110 @@
+# Prometheus Alert Rules for SLO Monitoring
+# Reference: Four Golden Signals
+
+groups:
+  - name: slo-availability
+    interval: 30s
+    rules:
+      # Backend API Availability
+      - alert: BackendAPIHighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{service="backend",status=~"5.."}[5m])) /
+            sum(rate(http_requests_total{service="backend"}[5m]))
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+          slo: availability
+        annotations:
+          summary: "Backend API error rate is {{ $value | humanizePercentage }}"
+          description: "Error rate is above 1% threshold for 5 minutes"
+          runbook: "https://runbooks.example.com/backend-high-errors"
+          dashboard: "https://grafana.example.com/d/backend-slo"
+      
+      # SLO Error Budget Exhaustion Warning
+      - alert: BackendAPIErrorBudgetLow
+        expr: |
+          (
+            1 - (
+              sum(rate(http_requests_total{service="backend",status!~"5.."}[30d])) /
+              sum(rate(http_requests_total{service="backend"}[30d]))
+            )
+          ) > 0.0008  # 80% of error budget used
+        for: 15m
+        labels:
+          severity: warning
+          team: backend
+          slo: error-budget
+        annotations:
+          summary: "Backend API error budget running low"
+          description: "80% of error budget consumed in current 30-day window"
+          action: "Consider freezing non-critical deployments"
+
+  - name: slo-latency
+    interval: 30s
+    rules:
+      # Backend API Latency P95
+      - alert: BackendAPIHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{service="backend"}[5m])) by (le)
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+          slo: latency
+        annotations:
+          summary: "Backend API P95 latency is {{ $value }}s"
+          description: "P95 latency is above 200ms threshold"
+          runbook: "https://runbooks.example.com/backend-high-latency"
+      
+      # Backend API Latency P99
+      - alert: BackendAPIHighLatencyP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{service="backend"}[5m])) by (le)
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+          slo: latency
+        annotations:
+          summary: "Backend API P99 latency is {{ $value }}s"
+          description: "P99 latency is above 500ms threshold"
+          runbook: "https://runbooks.example.com/backend-high-latency"
+
+  - name: slo-saturation
+    interval: 30s
+    rules:
+      # CPU Saturation
+      - alert: BackendAPICPUSaturation
+        expr: |
+          avg(rate(container_cpu_usage_seconds_total{pod=~"backend-.*"}[5m])) > 0.80
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          slo: saturation
+        annotations:
+          summary: "Backend API CPU usage is {{ $value | humanizePercentage }}"
+          description: "CPU usage above 80% for 10 minutes"
+          action: "Consider scaling up replicas"
+      
+      # Memory Saturation
+      - alert: BackendAPIMemorySaturation
+        expr: |
+          avg(container_memory_usage_bytes{pod=~"backend-.*"} / 
+              container_spec_memory_limit_bytes{pod=~"backend-.*"}) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+          slo: saturation
+        annotations:
+          summary: "Backend API memory usage is {{ $value | humanizePercentage }}"
+          description: "Memory usage above 85% for 10 minutes"
+          action: "Check for memory leaks or increase limits"

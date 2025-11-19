@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: identity
+  tier: L3
+  description: Enterprise identity with SSO, MFA, and comprehensive audit logging
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:identity
+    - tier:L3
+    - enterprise:enabled
+spec:
+  moduleId: core.identity@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+  
+  requiredChecks:
+    - schema-validate
+    - auth-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+  
+  capabilities:
+    - jwt_authentication
+    - oauth2_support
+    - saml_sso
+    - multi_factor_authentication
+    - rbac
+    - session_management
+    - audit_logging
+    - enterprise_governance
+  
+  dependencies:
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - ai-governance.policy-evaluation@L3
+  
+  provides:
+    api:
+      - auth_api
+      - user_endpoint
+      - token_endpoint
+      - rbac_api
+      - sso_api
+      - mfa_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+      - audit_trail
+    
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3001
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

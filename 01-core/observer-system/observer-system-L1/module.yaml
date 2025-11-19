@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: observer-system
+  tier: L1
+  description: Basic system-wide observation for module monitoring and event aggregation
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:observer-system
+    - tier:L1
+    - monitoring:system-wide
+spec:
+  moduleId: core.observer-system@L1
+  version: 1.0.0
+  stability: beta
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - integration-tests
+  
+  capabilities:
+    - system_wide_health_monitoring
+    - module_status_aggregation
+    - event_stream_observation
+    - basic_alert_management
+  
+  dependencies:
+    - core.heartbeat@L1
+    - core.eventing@L1
+    - core.observer-self@L1
+  
+  provides:
+    api:
+      - observer_api
+      - health_aggregation_api
+    dashboard:
+      - unified_status_view
+    
+  deployment:
+    runtime: nodejs
+    port: 3032
+    dashboardPort: 3033
+    healthCheck: /health
+    readinessCheck: /ready

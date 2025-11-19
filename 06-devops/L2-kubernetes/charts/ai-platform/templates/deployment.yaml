@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ai-platform.fullname" . }}
+  labels:
+    {{- include "ai-platform.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.app.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "ai-platform.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ai-platform.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ENVIRONMENT
+              value: {{ .Values.app.config.environment | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.app.config.logLevel | quote }}
+            - name: ENABLE_METRICS
+              value: {{ .Values.app.config.enableMetrics | quote }}
+            {{- if hasKey .Values.app.config "rateLimitEnabled" }}
+            - name: RATE_LIMIT_ENABLED
+              value: {{ .Values.app.config.rateLimitEnabled | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}

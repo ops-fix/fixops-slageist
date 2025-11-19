@@ -1,0 +1,215 @@
+# Default values for architect-control-plane
+
+# Architect Operator
+operator:
+  enabled: true
+  image:
+    repository: ghcr.io/root-gov-dev/architect-operator
+    tag: v1.0.0
+    pullPolicy: IfNotPresent
+  
+  replicas: 2
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  
+  serviceAccount:
+    create: true
+    name: architect-operator
+    annotations: {}
+
+# Policy Engine (OPA/Gatekeeper)
+opa:
+  enabled: true
+  replicas: 3
+  
+  audit:
+    enabled: true
+    interval: 60
+  
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+# Gate Policies
+gates:
+  enabled: true
+  
+  # Load gates map
+  gatesMap:
+    configMapName: architect-gates-map
+  
+  # Default enforcement action
+  defaultEnforcement: deny
+  
+  # Policy bundles to load
+  bundles:
+    - name: baseline-security
+      enabled: true
+    - name: cis-k8s
+      enabled: true
+    - name: pci-dss
+      enabled: false
+
+# Fitness Monitoring
+fitness:
+  enabled: true
+  
+  evaluationInterval: 30s
+  
+  collectors:
+    prometheus:
+      enabled: true
+      endpoint: http://prometheus:9090
+    
+    cloudwatch:
+      enabled: false
+  
+  profiles:
+    - name: default
+      healthy: 0.8
+      degraded: 0.6
+      unhealthy: 0.4
+
+# Risk Management
+risk:
+  enabled: true
+  
+  profiles:
+    - name: default
+      levels:
+        low:
+          action: allow
+        medium:
+          action: alert
+        high:
+          action: require-approval
+        critical:
+          action: block
+
+# Supply Chain Security
+supplyChain:
+  enabled: true
+  
+  attestation:
+    enabled: true
+    cosignEnabled: true
+    rekorEnabled: true
+  
+  sbom:
+    enabled: true
+    format: spdx-json
+  
+  vulnerability:
+    enabled: true
+    scanner: grype
+    maxCritical: 0
+    maxHigh: 5
+
+# Monitoring
+monitoring:
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  
+  grafana:
+    enabled: true
+    adminPassword: changeme
+    dashboards:
+      enabled: true
+
+# Observability
+observability:
+  tracing:
+    enabled: true
+    jaeger:
+      endpoint: http://jaeger-collector:14268/api/traces
+  
+  logging:
+    enabled: true
+    level: info
+    format: json
+
+# GitOps Integration
+gitops:
+  enabled: true
+  provider: argocd  # or flux
+  
+  argocd:
+    namespace: argocd
+    applicationSet:
+      enabled: true
+  
+  flux:
+    namespace: flux-system
+
+# Namespace Configuration
+namespaces:
+  # Namespace where architect is deployed
+  system: architect-system
+  
+  # Create monitoring namespace
+  monitoring: architect-monitoring
+
+# RBAC
+rbac:
+  create: true
+  
+  # Cluster-wide permissions
+  clusterRole:
+    create: true
+    rules:
+      - apiGroups: ["*"]
+        resources: ["*"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["architect.gov.dev"]
+        resources: ["*"]
+        verbs: ["*"]
+
+# Service Account
+serviceAccount:
+  create: true
+  name: architect
+  annotations: {}
+
+# Pod Security
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Node Selection
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Ingress
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: architect.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []

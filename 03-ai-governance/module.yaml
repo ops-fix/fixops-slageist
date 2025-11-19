@@ -1,0 +1,91 @@
+name: ai-governance
+version: 1.0.0
+owner: platform-engineering-team
+language: mixed
+type: governance-module
+
+description: |
+  AI-driven governance system with RAG decision support, policy evaluation,
+  and auto-remediation capabilities.
+
+dependencies:
+  - name: "@cyclonedx/cyclonedx-npm"
+    version: "^1.17.0"
+    ecosystem: npm
+  - name: "open-policy-agent/opa"
+    version: "0.58.0"
+    ecosystem: other
+  - name: "kyverno"
+    version: "1.11.0"
+    ecosystem: other
+
+governance-policies:
+  - policy: naming-validation
+    enforcement: audit
+    severity: medium
+  - policy: security-scan
+    enforcement: enforce
+    severity: high
+  - policy: sbom-required
+    enforcement: enforce
+    severity: critical
+
+sbom-enabled: true
+security-level: critical
+
+components:
+  policy-evaluator:
+    type: opa-rego
+    path: policy-evaluator/
+    enabled: true
+    
+  rag-decision-support:
+    type: ai-service
+    path: rag-decision-support/
+    enabled: true
+    confidence_threshold: 0.85
+    
+  auto-remediation:
+    type: automation-engine
+    path: auto-remediation/
+    enabled: true
+    levels: [A, B]  # C requires explicit approval
+    
+  governance-metadata:
+    type: metadata-store
+    path: governance-metadata/
+    enabled: true
+
+migration-source:
+  original_paths:
+    - "governance/"
+    - "policies/"
+    - "archive/src-legacy/ai-architect/governance/"
+  migrated_at: "2025-11-06T17:35:12Z"
+  migration_id: "ai-governance-restructure-001"
+
+validation:
+  lint: true
+  type-check: false  # Mixed languages
+  build: false  # Policy files don't build
+  test: true
+
+testing:
+  unit-tests: conftest/tests/
+  integration-tests: ../13-testing/e2e/e2e-L4/tests/integration/
+  
+observability:
+  metrics_enabled: true
+  logging_enabled: true
+  tracing_enabled: true
+  dashboards:
+    - 08-observability/grafana/dashboards/governance.json
+    
+ci-workflow: 06-devops/pipelines/governance-ci.yml
+
+metadata:
+  created_at: "2025-11-06T17:35:12Z"
+  updated_at: "2025-11-06T17:35:12Z"
+  maintained_by: ai-governance-team
+  contacts:
+    - governance@ai-architect-platform.com

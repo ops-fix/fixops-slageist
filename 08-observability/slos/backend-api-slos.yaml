@@ -1,0 +1,107 @@
+# Backend API Service Level Objectives
+# Based on Google SRE Best Practices
+
+apiVersion: monitoring.ai-architect.io/v1
+kind: ServiceLevelObjective
+metadata:
+  name: backend-api-availability
+  labels:
+    service: backend-api
+    tier: L3
+spec:
+  service: backend-api
+  description: "Backend API availability and performance SLOs"
+  
+  # Availability SLO: 99.9% (Three Nines)
+  availability:
+    target: 99.9  # percentage
+    window: 30d
+    errorBudget:
+      remaining: 43.2m  # 43.2 minutes per 30 days
+      policy:
+        onExhaustion:
+          - freezeDeployments
+          - requirePostmortem
+          - escalateToSRE
+    
+    indicator:
+      type: availability
+      query: |
+        sum(rate(http_requests_total{job="backend",code!~"5.."}[5m])) /
+        sum(rate(http_requests_total{job="backend"}[5m]))
+  
+  # Latency SLO: 95% of requests under 200ms
+  latency:
+    target: 95.0  # percentage
+    threshold: 200ms
+    window: 30d
+    
+    indicators:
+      p50:
+        query: |
+          histogram_quantile(0.50,
+            sum(rate(http_request_duration_seconds_bucket{job="backend"}[5m])) by (le)
+          )
+        target: 100ms
+      
+      p95:
+        query: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket{job="backend"}[5m])) by (le)
+          )
+        target: 200ms
+      
+      p99:
+        query: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket{job="backend"}[5m])) by (le)
+          )
+        target: 500ms
+  
+  # Error Rate SLO: < 1% error rate
+  errorRate:
+    target: 99.0  # 99% success = 1% error
+    window: 30d
+    
+    indicator:
+      type: error-rate
+      query: |
+        sum(rate(http_requests_total{job="backend",code=~"5.."}[5m])) /
+        sum(rate(http_requests_total{job="backend"}[5m])) * 100
+  
+  # Alerting Configuration
+  alerting:
+    # Fast burn rate: 2% of error budget in 1 hour
+    - name: fast-burn-rate
+      severity: critical
+      threshold: 0.02
+      window: 1h
+      channels:
+        - pagerduty
+        - slack-critical
+    
+    # Slow burn rate: 10% of error budget in 6 hours
+    - name: slow-burn-rate
+      severity: warning
+      threshold: 0.10
+      window: 6h
+      channels:
+        - slack-alerts
+        - email
+    
+    # SLO approaching breach
+    - name: slo-near-breach
+      severity: warning
+      condition: errorBudgetRemaining < 20%
+      channels:
+        - slack-alerts
+        - email
+
+  # Report Configuration
+  reporting:
+    frequency: daily
+    recipients:
+      - sre-team@ai-architect-platform.com
+      - engineering@ai-architect-platform.com
+    dashboards:
+      - grafana://backend-slo-dashboard

@@ -1,0 +1,81 @@
+{
+  "dashboard": {
+    "title": "Backend API SLO Dashboard",
+    "tags": ["slo", "backend", "golden-signals"],
+    "timezone": "UTC",
+    "panels": [
+      {
+        "title": "Availability SLO (99.9% target)",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "sum(rate(http_requests_total{service=\"backend\",status!~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"backend\"}[5m])) * 100"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 99,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                {"value": 99, "color": "red"},
+                {"value": 99.5, "color": "yellow"},
+                {"value": 99.9, "color": "green"}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Request Latency (Four Percentiles)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{service=\"backend\"}[5m])) by (le))",
+            "legendFormat": "P50"
+          },
+          {
+            "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=\"backend\"}[5m])) by (le))",
+            "legendFormat": "P95"
+          },
+          {
+            "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{service=\"backend\"}[5m])) by (le))",
+            "legendFormat": "P99"
+          }
+        ]
+      },
+      {
+        "title": "Error Rate (%)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(http_requests_total{service=\"backend\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"backend\"}[5m])) * 100"
+          }
+        ]
+      },
+      {
+        "title": "Error Budget Remaining (30d window)",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "43.2 - (43200 * (1 - (sum(rate(http_requests_total{service=\"backend\",status!~\"5..\"}[30d])) / sum(rate(http_requests_total{service=\"backend\"}[30d])))))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "m",
+            "min": 0,
+            "max": 43.2,
+            "thresholds": {
+              "steps": [
+                {"value": 0, "color": "red"},
+                {"value": 8.64, "color": "yellow"},
+                {"value": 21.6, "color": "green"}
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: heart
+  tier: L1
+  description: Basic core vital functions coordination with simple heartbeat aggregation
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:heart
+    - tier:L1
+spec:
+  moduleId: core.heart@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+  
+  requiredChecks:
+    - schema-validate
+    - heartbeat-validate
+  
+  capabilities:
+    - vital_functions_coordination
+    - heartbeat_aggregation
+    - basic_health_check
+    - simple_pulse_monitoring
+  
+  dependencies:
+    - core.eventing@L1
+    - core.heartbeat@L1
+  
+  provides:
+    api:
+      - heart_api
+      - pulse_endpoint
+      - health_endpoint
+      - vitals_endpoint
+    events:
+      - system.heart.pulse
+      - system.heart.healthy
+      - system.heart.unhealthy
+    
+  deployment:
+    runtime: nodejs
+    port: 3011
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready

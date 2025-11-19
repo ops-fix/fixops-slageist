@@ -1,0 +1,142 @@
+# Contracts Service L5 Policies - Autonomous Contract Management
+# L5 (Autonomous) policies for self-evolving API governance
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: contracts-autonomous-governance
+  annotations:
+    policies.kyverno.io/title: Contracts Autonomous Governance
+    policies.kyverno.io/category: Autonomous, API Evolution
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+  - name: require-autonomous-contract-evolution
+    match:
+      any:
+      - resources:
+          kinds:
+          - Deployment
+          names:
+          - "contracts"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "Contracts service must support autonomous contract evolution"
+      pattern:
+        spec:
+          template:
+            metadata:
+              annotations:
+                "autonomous.ops-core.io/contract-evolution": "enabled"
+                "autonomous.ops-core.io/backward-compatibility": "automated"
+            spec:
+              containers:
+              - name: contracts
+                env:
+                - name: AUTONOMOUS_CONTRACT_VALIDATION
+                  value: "true"
+                - name: AI_POWERED_COMPATIBILITY_CHECKS
+                  value: "true"
+                - name: PREDICTIVE_BREAKING_CHANGE_DETECTION
+                  value: "enabled"
+
+  - name: require-contract-provenance-tracking
+    match:
+      any:
+      - resources:
+          kinds:
+          - ConfigMap
+          names:
+          - "*-contract*"
+          namespaces:
+          - "ops-core"
+    validate:
+      message: "All contracts must have autonomous provenance tracking"
+      pattern:
+        metadata:
+          annotations:
+            "provenance.slsa.dev/contract-evolution": "tracked"
+            "provenance.slsa.dev/ai-validation": "enabled"
+        data:
+          provenance_tracking: "autonomous"
+          evolution_audit: "enabled"
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: contractsautonomoussecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: ContractsAutonomousSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireAIValidation:
+              type: boolean
+            maxEvolutionRate:
+              type: string
+            requireSelfHealing:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package contracts.l5.autonomous
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "contracts"
+          input.parameters.requireAIValidation == true
+          
+          # Check for AI-powered contract validation
+          containers := input.review.object.spec.template.spec.containers
+          contracts_container := containers[_]
+          contracts_container.name == "contracts"
+          
+          env_vars := object.get(contracts_container, "env", [])
+          not any_ai_validation_env(env_vars)
+          
+          msg := "Contracts service must have AI-powered validation for autonomous operation"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "contract")
+          input.parameters.requireSelfHealing == true
+          
+          # Check for self-healing contract capabilities
+          annotations := object.get(input.review.object.metadata, "annotations", {})
+          not annotations["autonomous.ops-core.io/self-healing"]
+          
+          msg := "Contracts must support autonomous self-healing capabilities"
+        }
+
+        any_ai_validation_env(env_vars) {
+          env_var := env_vars[_]
+          env_var.name == "AI_POWERED_COMPATIBILITY_CHECKS"
+          env_var.value == "true"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ContractsAutonomousSecurity
+metadata:
+  name: contracts-autonomous-l5
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+      - apiGroups: [""]
+        kinds: ["ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requireAIValidation: true
+    maxEvolutionRate: "5%/day"
+    requireSelfHealing: true
