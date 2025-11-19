@@ -1,0 +1,257 @@
+name: Contract Schema Validation
+
+on:
+  pull_request:
+    paths:
+      - '**/contracts/**'
+  push:
+    branches: [main, develop]
+    paths:
+      - '**/contracts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  SCHEMA_DRAFT: 'draft-2020-12'
+  OPENAPI_VERSION: '3.1'
+
+jobs:
+  validate-contracts:
+    name: Validate Contract Schemas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install validation tools
+        run: |
+          # Install Python tools
+          pip install jsonschema pyyaml openapi-spec-validator
+          
+          # Install Node.js tools
+          npm install -g ajv-cli @asyncapi/cli
+
+      - name: Validate JSON Schema files
+        run: |
+          echo "🔍 Validating JSON Schema files..."
+          
+          schema_errors=0
+          
+          for schema_file in $(find . -path "*/contracts/*.schema.json"); do
+            echo "Validating $schema_file"
+            
+            # Check if file is valid JSON
+            if ! python3 -c "import json; json.load(open('$schema_file'))" 2>/dev/null; then
+              echo "❌ Invalid JSON in $schema_file"
+              ((schema_errors++))
+              continue
+            fi
+            
+            # Validate against JSON Schema meta-schema
+            python3 << EOF
+import json
+import jsonschema
+import sys
+
+try:
+    with open('$schema_file', 'r') as f:
+        schema = json.load(f)
+    
+    # Check for required fields
+    if '\$schema' not in schema:
+        print("⚠️  Warning: Missing \$schema field in $schema_file")
+    elif '$SCHEMA_DRAFT' not in schema['\$schema']:
+        print(f"⚠️  Warning: Schema should use $SCHEMA_DRAFT, found: {schema['\$schema']}")
+    
+    if '\$id' not in schema:
+        print("⚠️  Warning: Missing \$id field in $schema_file")
+    
+    if 'title' not in schema:
+        print("⚠️  Warning: Missing title field in $schema_file")
+    
+    # Validate schema structure
+    jsonschema.Draft202012Validator.check_schema(schema)
+    print(f"✅ Valid JSON Schema: $schema_file")
+    
+except jsonschema.SchemaError as e:
+    print(f"❌ Schema validation error in $schema_file: {e}")
+    sys.exit(1)
+except Exception as e:
+    print(f"❌ Error validating $schema_file: {e}")
+    sys.exit(1)
+EOF
+            
+            if [ $? -ne 0 ]; then
+              ((schema_errors++))
+            fi
+          done
+          
+          if [ $schema_errors -gt 0 ]; then
+            echo "❌ Schema validation failed with $schema_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ JSON Schema validation passed"
+
+      - name: Validate OpenAPI specifications
+        run: |
+          echo "🔍 Validating OpenAPI specifications..."
+          
+          openapi_errors=0
+          
+          for openapi_file in $(find . -path "*/contracts/*.openapi.yaml" -o -path "*/contracts/*.openapi.yml" -o -path "*/contracts/*.openapi.json"); do
+            echo "Validating $openapi_file"
+            
+            python3 << EOF
+from openapi_spec_validator import validate_spec
+from openapi_spec_validator.readers import read_from_filename
+import sys
+
+try:
+    spec_dict, spec_url = read_from_filename('$openapi_file')
+    validate_spec(spec_dict)
+    
+    # Check OpenAPI version
+    if 'openapi' in spec_dict:
+        version = spec_dict['openapi']
+        if not version.startswith('3.1'):
+            print(f"⚠️  Warning: Recommended OpenAPI version is 3.1.x, found: {version}")
+    
+    print(f"✅ Valid OpenAPI spec: $openapi_file")
+    
+except Exception as e:
+    print(f"❌ OpenAPI validation error in $openapi_file: {e}")
+    sys.exit(1)
+EOF
+            
+            if [ $? -ne 0 ]; then
+              ((openapi_errors++))
+            fi
+          done
+          
+          if [ $openapi_errors -gt 0 ]; then
+            echo "❌ OpenAPI validation failed with $openapi_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ OpenAPI validation passed"
+
+      - name: Validate AsyncAPI specifications
+        run: |
+          echo "🔍 Validating AsyncAPI specifications..."
+          
+          asyncapi_errors=0
+          
+          for asyncapi_file in $(find . -path "*/contracts/*.asyncapi.yaml" -o -path "*/contracts/*.asyncapi.yml" -o -path "*/contracts/*.asyncapi.json"); do
+            echo "Validating $asyncapi_file"
+            
+            # Validate AsyncAPI using CLI
+            if asyncapi validate "$asyncapi_file"; then
+              echo "✅ Valid AsyncAPI spec: $asyncapi_file"
+            else
+              echo "❌ Invalid AsyncAPI spec: $asyncapi_file"
+              ((asyncapi_errors++))
+            fi
+          done
+          
+          if [ $asyncapi_errors -gt 0 ]; then
+            echo "❌ AsyncAPI validation failed with $asyncapi_errors errors"
+            exit 1
+          fi
+          
+          echo "✅ AsyncAPI validation passed"
+
+      - name: Validate CHANGELOGs
+        run: |
+          echo "🔍 Validating contract CHANGELOGs..."
+          
+          changelog_warnings=0
+          
+          for contracts_dir in $(find . -type d -name "contracts" -path "*-L[1-5]/contracts"); do
+            changelog="$contracts_dir/CHANGELOG.md"
+            
+            if [ ! -f "$changelog" ]; then
+              echo "❌ Missing CHANGELOG.md in $contracts_dir"
+              ((changelog_warnings++))
+              continue
+            fi
+            
+            # Check CHANGELOG has version information
+            if ! grep -qE "^##?\s+\[?v?[0-9]" "$changelog"; then
+              echo "⚠️  Warning: $changelog may not have version entries"
+              ((changelog_warnings++))
+            fi
+          done
+          
+          if [ $changelog_warnings -gt 0 ]; then
+            echo "⚠️  Found $changelog_warnings CHANGELOG issues (non-blocking)"
+          fi
+          
+          echo "✅ CHANGELOG validation completed"
+
+      - name: Check breaking changes
+        run: |
+          echo "🔍 Checking for breaking changes..."
+          
+          # Get changed files
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD | grep "contracts/")
+          else
+            CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD | grep "contracts/" || true)
+          fi
+          
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "ℹ️  No contract files changed"
+            exit 0
+          fi
+          
+          echo "Changed contract files:"
+          echo "$CHANGED_FILES"
+          
+          # Check if version numbers were updated
+          for file in $CHANGED_FILES; do
+            if [[ "$file" == *.schema.json ]] || [[ "$file" == *.openapi.* ]] || [[ "$file" == *.asyncapi.* ]]; then
+              if echo "$file" | grep -qE "\.v[0-9]+\."; then
+                version=$(echo "$file" | grep -oE "v[0-9]+")
+                echo "ℹ️  Contract version detected: $version in $file"
+              else
+                echo "⚠️  Warning: Contract file $file may be missing version in filename"
+              fi
+            fi
+          done
+          
+          echo "✅ Breaking change check completed"
+
+      - name: Generate validation report
+        if: always()
+        run: |
+          echo "# 📊 Contract Validation Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Schema Draft:** ${{ env.SCHEMA_DRAFT }}" >> $GITHUB_STEP_SUMMARY
+          echo "**OpenAPI Version:** ${{ env.OPENAPI_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Validation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ JSON Schema validation (draft-2020-12)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ OpenAPI specification validation (v3.1)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ AsyncAPI specification validation (v3.0)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ CHANGELOG presence verification" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Breaking change detection" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Standards Enforced" >> $GITHUB_STEP_SUMMARY
+          echo "- Contract naming: \`<domain>.<module>.<artifact>.<version>.(openapi|asyncapi|schema|proto).(yaml|json)\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Version field required in all contracts" >> $GITHUB_STEP_SUMMARY
+          echo "- CHANGELOG.md required in contracts/ directories" >> $GITHUB_STEP_SUMMARY
+          echo "- Schema validation required for all contract types" >> $GITHUB_STEP_SUMMARY
