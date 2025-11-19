@@ -1,0 +1,7 @@
+packages:
+  # Legacy applications (in root-system-core)
+  - 'root-system-core/apps/frontend'
+  - 'root-system-core/apps/backend'
+  
+  # Shared packages (in root-system-core)
+  - 'root-system-core/packages/*'

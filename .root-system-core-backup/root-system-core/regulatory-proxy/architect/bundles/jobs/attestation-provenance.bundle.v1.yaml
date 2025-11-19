@@ -1,0 +1,96 @@
+apiVersion: architect.gov.dev/v1alpha1
+kind: AttestationBundle
+metadata:
+  name: attestation-provenance-v1
+  version: v1.0.0
+spec:
+  description: "SLSA Provenance Attestation Bundle for Supply Chain Security"
+  
+  # SLSA Provenance v1.0
+  predicateType: https://slsa.dev/provenance/v1.0
+  
+  # Attestation steps
+  steps:
+    - name: build-metadata
+      type: metadata-collection
+      inputs:
+        - repository
+        - commit_sha
+        - branch
+        - build_timestamp
+        - builder_id
+      outputs:
+        - build_metadata.json
+    
+    - name: generate-sbom
+      type: sbom-generation
+      tool: syft
+      format: spdx-json
+      inputs:
+        - source_code
+        - dependencies
+      outputs:
+        - sbom.spdx.json
+    
+    - name: scan-vulnerabilities
+      type: vulnerability-scan
+      tool: grype
+      inputs:
+        - sbom.spdx.json
+      outputs:
+        - vulnerability-report.json
+    
+    - name: sign-artifacts
+      type: signing
+      tool: cosign
+      keyProvider: kms
+      inputs:
+        - artifacts
+        - build_metadata.json
+        - sbom.spdx.json
+      outputs:
+        - signatures
+    
+    - name: create-provenance
+      type: provenance-creation
+      format: slsa-v1
+      inputs:
+        - build_metadata.json
+        - sbom.spdx.json
+        - vulnerability-report.json
+        - signatures
+      outputs:
+        - provenance.json
+    
+    - name: attest-provenance
+      type: attestation
+      tool: cosign
+      inputs:
+        - provenance.json
+      outputs:
+        - attestation.json
+  
+  # Storage configuration
+  storage:
+    type: oci-registry
+    registry: ghcr.io
+    repository: root-gov-dev/attestations
+    retention: 90d
+  
+  # Verification requirements
+  verification:
+    requireSignature: true
+    requireSBOM: true
+    requireVulnerabilityScan: true
+    maxCriticalVulnerabilities: 0
+    maxHighVulnerabilities: 5
+  
+  # Publishing
+  publish:
+    destinations:
+      - type: oci-registry
+        registry: ghcr.io
+      - type: transparency-log
+        url: https://rekor.sigstore.dev
+      - type: artifact-store
+        path: /artifacts/attestations

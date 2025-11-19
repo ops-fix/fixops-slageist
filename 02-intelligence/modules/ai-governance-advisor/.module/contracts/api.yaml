@@ -1,0 +1,255 @@
+openapi: 3.1.0
+
+info:
+  title: AI Governance Advisor API
+  version: 1.0.0
+  description: |
+    Enterprise-grade AI-powered governance advisory API.
+    Provides intelligent recommendations, risk assessments, and
+    remediation planning.
+
+  contact:
+    name: AI Governance Team
+    email: ai-governance@platform.local
+
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: http://ai-advisor-api:8080
+    description: Kubernetes internal
+  - url: https://ai-advisor.governance.local
+    description: Production
+
+tags:
+  - name: recommendations
+    description: AI-powered recommendations
+  - name: risk
+    description: Risk assessment
+  - name: remediation
+    description: Remediation planning
+  - name: health
+    description: Health checks
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags: [health]
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [healthy, degraded, unhealthy]
+                  version:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/v1/advisor/recommend:
+    post:
+      summary: Get AI recommendation
+      tags: [recommendations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationRequest'
+
+      responses:
+        '200':
+          description: Recommendation generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationResponse'
+
+        '400':
+          description: Invalid request
+
+        '429':
+          description: Rate limit exceeded
+
+        '503':
+          description: Service unavailable
+
+  /api/v1/advisor/assess-risk:
+    post:
+      summary: Assess risk level
+      tags: [risk]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskAssessmentRequest'
+
+      responses:
+        '200':
+          description: Risk assessed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskAssessmentResponse'
+
+  /api/v1/advisor/plan-remediation:
+    post:
+      summary: Generate remediation plan
+      tags: [remediation]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemediationRequest'
+
+      responses:
+        '200':
+          description: Remediation plan generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemediationResponse'
+
+components:
+  schemas:
+    RecommendationRequest:
+      type: object
+      required:
+        - context
+      properties:
+        context:
+          type: object
+          required:
+            - event_type
+          properties:
+            event_type:
+              type: string
+              enum: [pull_request, commit, issue, deployment, dependency_update]
+            repository:
+              type: string
+            pull_request_number:
+              type: integer
+            changes:
+              type: array
+              items:
+                type: object
+            metadata:
+              type: object
+              additionalProperties: true
+
+    RecommendationResponse:
+      type: object
+      properties:
+        recommendation:
+          type: object
+          properties:
+            action:
+              type: string
+              enum: [approve, reject, approve_with_conditions, request_review]
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+            risk_level:
+              type: string
+              enum: [low, medium, high, critical]
+            reasoning:
+              type: string
+            evidence:
+              type: array
+              items:
+                type: object
+            alternatives:
+              type: array
+              items:
+                type: object
+
+        decision_id:
+          type: string
+          format: uuid
+
+        timestamp:
+          type: string
+          format: date-time
+
+    RiskAssessmentRequest:
+      type: object
+      properties:
+        changes:
+          type: array
+        context:
+          type: object
+        scope:
+          type: string
+          enum: [full, security_only, compliance_only]
+
+    RiskAssessmentResponse:
+      type: object
+      properties:
+        risk_score:
+          type: number
+          minimum: 0
+          maximum: 1
+        risk_level:
+          type: string
+          enum: [low, medium, high, critical]
+        factors:
+          type: array
+          items:
+            type: object
+            properties:
+              factor:
+                type: string
+              score:
+                type: number
+              weight:
+                type: number
+              details:
+                type: string
+
+    RemediationRequest:
+      type: object
+      properties:
+        issue:
+          type: object
+        context:
+          type: object
+        constraints:
+          type: object
+
+    RemediationResponse:
+      type: object
+      properties:
+        plan:
+          type: object
+          properties:
+            steps:
+              type: array
+              items:
+                type: object
+            estimated_time:
+              type: string
+            confidence:
+              type: number
+            auto_executable:
+              type: boolean
+        plan_id:
+          type: string
+          format: uuid
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
