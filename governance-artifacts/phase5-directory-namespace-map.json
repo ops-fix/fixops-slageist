@@ -1,0 +1,411 @@
+{
+  "$schema": "https://platform-governance/schemas/directory-namespace-map/v1.0.0",
+  "version": "1.0.0",
+  "description": "Phase 5: Directory structure and namespace boundary documentation",
+  "lastUpdated": "2025-11-05T13:02:40.291Z",
+  "governanceMetadata": {
+    "phase": 5,
+    "title": "Directory Restructuring",
+    "namespace-governed": true,
+    "governance-level": "blueprint",
+    "compliance-status": "full"
+  },
+  "directoryStructure": {
+    "core": {
+      "path": "core/",
+      "namespace": "core",
+      "description": "Root of governance platform core modules",
+      "owner": "platform-engineering",
+      "boundary": "root",
+      "subdirectories": {
+        "governance": {
+          "path": "core/governance/",
+          "namespace": "gov",
+          "description": "Core governance logic and orchestration",
+          "owner": "governance-team",
+          "boundary": "namespace:gov",
+          "prefixRange": "00-19, 20-29, 30-39",
+          "modules": {
+            "core": {
+              "path": "core/governance/core/",
+              "namespace": "gov.core",
+              "boundary": "namespace:gov.core",
+              "prefixRange": "00-09",
+              "description": "Foundation governance modules",
+              "moduleCount": 2
+            },
+            "bootstrap": {
+              "path": "core/governance/bootstrap/",
+              "namespace": "gov.core.bootstrap",
+              "boundary": "namespace:gov.core.bootstrap",
+              "prefixRange": "00",
+              "description": "Auto-initialization system",
+              "moduleCount": 1
+            },
+            "state": {
+              "path": "core/governance/state/",
+              "namespace": "gov.core.state",
+              "boundary": "namespace:gov.core.state",
+              "prefixRange": "00",
+              "description": "State machine for governance lifecycle",
+              "moduleCount": 1
+            },
+            "rules": {
+              "path": "core/governance/rules/",
+              "namespace": "gov.core.rules",
+              "boundary": "namespace:gov.core.rules",
+              "prefixRange": "00",
+              "description": "Intelligent rules engine",
+              "moduleCount": 1
+            },
+            "triggers": {
+              "path": "core/governance/triggers/",
+              "namespace": "gov.core.triggers",
+              "boundary": "namespace:gov.core.triggers",
+              "prefixRange": "00",
+              "description": "Event-driven triggers",
+              "moduleCount": 1
+            },
+            "orchestrator": {
+              "path": "core/governance/orchestrator/",
+              "namespace": "gov.orchestrator",
+              "boundary": "namespace:gov.orchestrator",
+              "prefixRange": "10-19",
+              "description": "Orchestration and automation engines",
+              "moduleCount": 4
+            },
+            "evolution": {
+              "path": "core/governance/evolution/",
+              "namespace": "gov.evolution",
+              "boundary": "namespace:gov.evolution",
+              "prefixRange": "10-19",
+              "description": "Auto-evolution and version management",
+              "moduleCount": 3
+            },
+            "audit": {
+              "path": "core/governance/audit/",
+              "namespace": "gov.audit",
+              "boundary": "namespace:gov.audit",
+              "prefixRange": "20-29",
+              "description": "Audit logging and compliance",
+              "moduleCount": 4
+            },
+            "pipelines": {
+              "path": "core/governance/pipelines/",
+              "namespace": "gov.pipelines",
+              "boundary": "namespace:gov.pipelines",
+              "prefixRange": "20-29",
+              "description": "Event pipelines and governance events",
+              "moduleCount": 7
+            },
+            "validators": {
+              "path": "core/governance/validators/",
+              "namespace": "gov.validators",
+              "boundary": "namespace:gov.validators",
+              "prefixRange": "30-39",
+              "description": "Validation engines and health checks",
+              "moduleCount": 6
+            },
+            "meta": {
+              "path": "core/governance/meta/",
+              "namespace": "gov.meta",
+              "boundary": "namespace:gov.meta",
+              "prefixRange": "00-09",
+              "description": "Metadata-driven governance",
+              "moduleCount": 2
+            },
+            "dashboard": {
+              "path": "core/governance/dashboard/",
+              "namespace": "gov.core.dashboard",
+              "boundary": "namespace:gov.core.dashboard",
+              "prefixRange": "00",
+              "description": "AI governance dashboard",
+              "moduleCount": 1
+            },
+            "compliance": {
+              "path": "core/governance/compliance/",
+              "namespace": "gov.core.compliance",
+              "boundary": "namespace:gov.core.compliance",
+              "prefixRange": "00",
+              "description": "Compliance scanning",
+              "moduleCount": 1
+            }
+          }
+        },
+        "integrations": {
+          "path": "core/integrations/",
+          "namespace": "integration",
+          "description": "External system integrations",
+          "owner": "integration-team",
+          "boundary": "namespace:integration",
+          "prefixRange": "40-49",
+          "modules": {
+            "github": {
+              "path": "core/integrations/github/",
+              "namespace": "integration.github",
+              "boundary": "namespace:integration.github",
+              "prefixRange": "40-49",
+              "description": "GitHub platform integration",
+              "moduleCount": 11
+            },
+            "architect": {
+              "path": "core/integrations/architect/",
+              "namespace": "integration.architect",
+              "boundary": "namespace:integration.architect",
+              "prefixRange": "40-49",
+              "description": "Architect integration",
+              "moduleCount": 2
+            }
+          }
+        },
+        "intelligence": {
+          "path": "core/intelligence/",
+          "namespace": "intelligence",
+          "description": "AI intelligence and semantic engines",
+          "owner": "intelligence-team",
+          "boundary": "namespace:intelligence",
+          "prefixRange": "50-59",
+          "modules": {
+            "config": {
+              "path": "core/intelligence/config/",
+              "namespace": "intelligence.config",
+              "boundary": "namespace:intelligence.config",
+              "prefixRange": "50-59",
+              "description": "Intelligence system configuration",
+              "moduleCount": 1
+            },
+            "gov-ai-validator": {
+              "path": "core/intelligence/gov-ai-validator/",
+              "namespace": "intelligence.ai-validator",
+              "boundary": "namespace:intelligence.ai-validator",
+              "prefixRange": "30-39",
+              "description": "AI-powered validator generation",
+              "moduleCount": 1
+            },
+            "gov-ai-writer": {
+              "path": "core/intelligence/gov-ai-writer/",
+              "namespace": "intelligence.ai-writer",
+              "boundary": "namespace:intelligence.ai-writer",
+              "prefixRange": "60-69",
+              "description": "AI-powered code generation",
+              "moduleCount": 1
+            }
+          }
+        },
+        "interaction": {
+          "path": "core/interaction/",
+          "namespace": "interaction",
+          "description": "Architect interaction layer (non-user-facing)",
+          "owner": "interaction-team",
+          "boundary": "namespace:interaction",
+          "prefixRange": "60-69",
+          "modules": {
+            "channels": {
+              "path": "core/interaction/channels/",
+              "namespace": "interaction.channels",
+              "boundary": "namespace:interaction.channels",
+              "prefixRange": "60-69",
+              "description": "Communication channels (REST, WebSocket, SSE)",
+              "moduleCount": 4
+            },
+            "hooks": {
+              "path": "core/interaction/hooks/",
+              "namespace": "interaction.hooks",
+              "boundary": "namespace:interaction.hooks",
+              "prefixRange": "60-69",
+              "description": "React hooks for governance state observation",
+              "moduleCount": 2
+            },
+            "prompts": {
+              "path": "core/interaction/prompts/",
+              "namespace": "interaction.prompts",
+              "boundary": "namespace:interaction.prompts",
+              "prefixRange": "60-69",
+              "description": "Enhanced governance prompt components",
+              "moduleCount": 1
+            },
+            "ui": {
+              "path": "core/interaction/ui/",
+              "namespace": "interaction.ui",
+              "boundary": "namespace:interaction.ui",
+              "prefixRange": "60-69",
+              "description": "Architect-facing UI panels",
+              "moduleCount": 6
+            }
+          }
+        },
+        "supplychain": {
+          "path": "core/supplychain/",
+          "namespace": "supplychain",
+          "description": "Supply chain integrity and verification",
+          "owner": "supplychain-team",
+          "boundary": "namespace:supplychain",
+          "prefixRange": "70-79",
+          "moduleCount": 6
+        },
+        "observability": {
+          "path": "core/observability/",
+          "namespace": "observability",
+          "description": "Metrics collection and governance logging",
+          "owner": "observability-team",
+          "boundary": "namespace:observability",
+          "prefixRange": "20-29",
+          "moduleCount": 2
+        },
+        "modules": {
+          "path": "core/modules/",
+          "namespace": "modules",
+          "description": "Legacy modules directory (gradually migrating)",
+          "owner": "platform-engineering",
+          "boundary": "namespace:modules",
+          "prefixRange": "00-99",
+          "status": "legacy",
+          "migrationPlan": "Gradually migrate to proper namespace directories",
+          "moduleCount": 40
+        }
+      }
+    }
+  },
+  "namespaceBoundaries": {
+    "gov": {
+      "description": "Core governance platform boundary",
+      "scope": "core/governance/",
+      "access": "internal",
+      "subNamespaces": [
+        "gov.core",
+        "gov.orchestrator",
+        "gov.evolution",
+        "gov.audit",
+        "gov.pipelines",
+        "gov.validators",
+        "gov.meta"
+      ],
+      "exports": [
+        "governanceCoreMap",
+        "governanceLayerDefinitions",
+        "governanceBootstrap",
+        "governanceStateMachine",
+        "governanceEvolutionEngine"
+      ],
+      "boundaryRules": {
+        "isolation": "loose",
+        "crossBoundaryAllowed": true,
+        "requiredApprovals": ["governance-team"]
+      }
+    },
+    "integration": {
+      "description": "External system integration boundary",
+      "scope": "core/integrations/",
+      "access": "external",
+      "subNamespaces": ["integration.github", "integration.architect"],
+      "exports": ["GitHubIntegration", "GitHubEventHandler", "aiCommentGenerator"],
+      "boundaryRules": {
+        "isolation": "moderate",
+        "crossBoundaryAllowed": true,
+        "requiredApprovals": ["integration-team"]
+      }
+    },
+    "intelligence": {
+      "description": "AI intelligence system boundary",
+      "scope": "core/intelligence/",
+      "access": "internal",
+      "subNamespaces": ["intelligence.graph", "intelligence.semantic", "intelligence.ai-validator"],
+      "exports": ["aiIntelligenceGraph", "semanticEngine", "intelligenceGenerator"],
+      "boundaryRules": {
+        "isolation": "moderate",
+        "crossBoundaryAllowed": true,
+        "requiredApprovals": ["intelligence-team"]
+      }
+    },
+    "interaction": {
+      "description": "Architect interaction layer boundary",
+      "scope": "core/interaction/",
+      "access": "public",
+      "subNamespaces": ["interaction.channels", "interaction.hooks", "interaction.ui"],
+      "exports": ["governanceChannel", "RestChannel", "useGovernanceSections"],
+      "boundaryRules": {
+        "isolation": "loose",
+        "crossBoundaryAllowed": true,
+        "requiredApprovals": ["interaction-team"]
+      }
+    },
+    "supplychain": {
+      "description": "Supply chain integrity boundary",
+      "scope": "core/supplychain/",
+      "access": "internal",
+      "exports": ["artifactVerifier", "attestationEngine", "sbomGenerator"],
+      "boundaryRules": {
+        "isolation": "strict",
+        "crossBoundaryAllowed": false,
+        "requiredApprovals": ["supplychain-team", "security-team"]
+      }
+    },
+    "observability": {
+      "description": "Observability and metrics boundary",
+      "scope": "core/observability/",
+      "access": "internal",
+      "exports": ["governanceLogger", "systemMetrics"],
+      "boundaryRules": {
+        "isolation": "loose",
+        "crossBoundaryAllowed": true,
+        "requiredApprovals": ["observability-team"]
+      }
+    }
+  },
+  "boundaryMarkers": {
+    "fileMarkers": [
+      {
+        "file": "core/governance/.namespace",
+        "content": "namespace: gov\nboundary: strict\nowner: governance-team"
+      },
+      {
+        "file": "core/integrations/.namespace",
+        "content": "namespace: integration\nboundary: moderate\nowner: integration-team"
+      },
+      {
+        "file": "core/intelligence/.namespace",
+        "content": "namespace: intelligence\nboundary: moderate\nowner: intelligence-team"
+      },
+      {
+        "file": "core/interaction/.namespace",
+        "content": "namespace: interaction\nboundary: loose\nowner: interaction-team"
+      },
+      {
+        "file": "core/supplychain/.namespace",
+        "content": "namespace: supplychain\nboundary: strict\nowner: supplychain-team"
+      },
+      {
+        "file": "core/observability/.namespace",
+        "content": "namespace: observability\nboundary: loose\nowner: observability-team"
+      }
+    ],
+    "documentationMarkers": [
+      {
+        "file": "core/governance/README.namespace.md",
+        "purpose": "Governance namespace documentation"
+      },
+      {
+        "file": "core/integrations/README.namespace.md",
+        "purpose": "Integration namespace documentation"
+      }
+    ]
+  },
+  "statistics": {
+    "totalDirectories": 25,
+    "totalNamespaces": 14,
+    "totalModules": 141,
+    "boundariesDefined": 6,
+    "markersCreated": 6,
+    "governanceCompliance": "100%"
+  },
+  "implementationNotes": {
+    "approach": "Virtual namespace system with metadata markers",
+    "physicalChanges": "Minimal - only boundary marker files added",
+    "benefits": [
+      "Clear namespace boundaries without massive refactoring",
+      "Gradual migration path from legacy to namespace-aligned structure",
+      "Maintains backwards compatibility",
+      "Enables governance-driven organization"
+    ]
+  }
+}

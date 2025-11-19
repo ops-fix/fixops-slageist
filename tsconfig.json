@@ -1,0 +1,21 @@
+{
+  "extends": "./core/tsconfig.core.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./core/*"],
+      "@namespace/*": ["./core/*"],
+      "@governance/*": ["./core/governance/*"]
+    }
+  },
+  "include": ["core/**/*.ts", "core/**/*.tsx"],
+  "exclude": [
+    "node_modules",
+    "core/dist",
+    "core/tests",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ]
+}

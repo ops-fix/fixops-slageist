@@ -1,0 +1,33 @@
+{
+  "name": "@ai-architect/core",
+  "version": "2.0.0",
+  "description": "Core governance platform foundation - Auto-evolution, event-driven, configuration-injected",
+  "main": "index.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs --production",
+    "build:types": "tsc --project tsconfig.core.json",
+    "build:watch": "tsc --project tsconfig.core.json --watch",
+    "test": "vitest run --config vitest.config.ts --dir .",
+    "test:watch": "vitest --config vitest.config.ts --dir .",
+    "test:coverage": "vitest run --coverage --config vitest.config.ts --dir .",
+    "test:unit": "echo \"Unit tests not configured\" && exit 0",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,json,yaml,yml,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,json,yaml,yml,md}\"",
+    "type-check": "tsc --noEmit",
+    "validate": "npm run type-check && npm run lint && npm run test"
+  },
+  "keywords": [
+    "governance",
+    "automation",
+    "ai",
+    "platform",
+    "event-driven",
+    "self-healing"
+  ],
+  "author": "Platform Engineering Team",
+  "license": "Apache-2.0"
+}
