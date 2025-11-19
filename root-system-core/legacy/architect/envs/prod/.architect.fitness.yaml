@@ -1,0 +1,54 @@
+---
+# Fitness 指標、權重與閾值
+apiVersion: architect.platform/v1alpha1
+kind: FitnessConfig
+metadata:
+  name: production-fitness
+  environment: production
+
+spec:
+  enabled: true
+  check_interval: "10s"
+
+  metrics:
+    - name: "availability"
+      weight: 0.30
+      threshold: 0.999  # 99.9%
+      source: "prometheus"
+      query: "avg(up{job='control-plane'})"
+
+    - name: "latency"
+      weight: 0.25
+      threshold: 0.95  # p99 < 100ms
+      source: "prometheus"
+      query: "histogram_quantile(0.99, gate_execution_duration_seconds)"
+
+    - name: "error_rate"
+      weight: 0.25
+      threshold: 0.001  # < 0.1%
+      source: "prometheus"
+      query: "rate(http_requests_total{status=~'5..'}[5m])"
+
+    - name: "policy_compliance"
+      weight: 0.15
+      threshold: 0.99  # 99%
+      source: "policy_engine"
+
+    - name: "resource_efficiency"
+      weight: 0.05
+      threshold: 0.80  # 80%
+      source: "prometheus"
+
+  overall_fitness:
+    calculation: "weighted_average"
+    healthy_threshold: 0.95
+    warning_threshold: 0.90
+    critical_threshold: 0.85
+
+  actions:
+    - condition: "fitness < 0.90"
+      action: "trigger_self_healing"
+    - condition: "fitness < 0.85"
+      action: "alert_oncall"
+    - condition: "fitness < 0.80"
+      action: "initiate_rollback"

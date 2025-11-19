@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.app.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.app.name }}
+    version: {{ .Values.app.version }}
+spec:
+  replicas: {{ .Values.app.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.app.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.app.name }}
+        version: {{ .Values.app.version }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      imagePullSecrets:
+        {{- range .Values.global.imagePullSecrets }}
+        - name: {{ .name }}
+        {{- end }}
+      
+      containers:
+      - name: {{ .Values.app.name }}
+        image: "{{ .Values.global.imageRegistry }}/{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}"
+        imagePullPolicy: {{ .Values.app.image.pullPolicy }}
+        
+        ports:
+        - name: http
+          containerPort: {{ .Values.app.service.targetPort }}
+          protocol: TCP
+        
+        env:
+        {{- range .Values.app.env }}
+        - name: {{ .name }}
+{{- if .value }}
+{{- if kindIs "string" .value }}
+          value: {{ tpl .value $ | quote }}
+{{- else }}
+          value: {{ .value | quote }}
+{{- end }}
+{{- else if .valueFrom }}
+          valueFrom:
+{{ tpl (toYaml .valueFrom) $ | nindent 12 }}
+{{- end }}
+        {{- end }}
+        
+        livenessProbe:
+          {{- toYaml .Values.app.livenessProbe | nindent 10 }}
+        
+        readinessProbe:
+          {{- toYaml .Values.app.readinessProbe | nindent 10 }}
+        
+        resources:
+          {{- toYaml .Values.app.resources | nindent 10 }}
+        
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        - name: secrets
+          mountPath: /app/secrets
+          readOnly: true
+      
+      volumes:
+      - name: config
+        configMap:
+          name: {{ .Values.app.name }}-config
+      - name: secrets
+        secret:
+          secretName: {{ .Values.app.name }}-secret
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - {{ .Values.app.name }}
+              topologyKey: kubernetes.io/hostname

@@ -1,0 +1,64 @@
+# Replit Configuration for GitHub Governance Platform
+# 治理平台 Replit 配置
+
+run = "npm run server"
+entrypoint = "server/index.js"
+hidden = [".config", "package-lock.json", "tsconfig.tsbuildinfo", "node_modules"]
+
+[nix]
+channel = "stable-23_11"
+
+[deployment]
+run = ["npm", "run", "server"]
+deploymentTarget = "cloudrun"
+
+[env]
+# Environment variables will be configured in Replit Secrets
+NODE_ENV = "production"
+PORT = "3000"
+
+[packager]
+language = "nodejs"
+
+[packager.features]
+packageSearch = true
+guessImports = true
+enabledForHosting = false
+
+[languages.javascript]
+pattern = "**/{*.js,*.jsx,*.ts,*.tsx,*.json}"
+syntax = "javascript"
+
+[languages.javascript.languageServer]
+start = "typescript-language-server --stdio"
+
+[debugger]
+support = true
+
+[debugger.interactive]
+transport = "localhost:0"
+startCommand = ["dap-node"]
+
+[debugger.interactive.initializeMessage]
+command = "initialize"
+type = "request"
+
+[debugger.interactive.launchMessage]
+command = "launch"
+type = "request"
+
+[debugger.interactive.launchMessage.arguments]
+args = []
+console = "externalTerminal"
+cwd = "."
+environment = []
+pauseForSourceMap = false
+program = "./server/index.js"
+request = "launch"
+sourceMaps = true
+stopOnEntry = false
+type = "pwa-node"
+
+[[ports]]
+localPort = 3000
+externalPort = 80

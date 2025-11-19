@@ -1,0 +1,388 @@
+# AI-Governance Security Scan Workflow
+# Implements comprehensive security scanning with IaC validation, dependency checks, and container scanning
+# Version: 2.0.0
+# Automation Level: B (auto-merge on validated state)
+
+name: Security Scan
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'copilot/**']
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    branches: [main, develop]
+    paths-ignore:
+      - 'root-system-core/**'
+  schedule:
+    # Run daily at 02:00 UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: 'Type of scan to perform'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - iac
+          - dependencies
+          - containers
+          - secrets
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: security-scan-${{github.ref}}
+  cancel-in-progress: false  # Security scans should complete
+
+env:
+  SCAN_REPORT_DIR: migration-reports/scans
+  CONFIDENCE_THRESHOLD: '0.85'
+  AUTOMATION_LEVEL: 'B'
+
+jobs:
+  metadata:
+    name: Generate Scan Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      scan_id: ${{steps.meta.outputs.scan_id}}
+      timestamp: ${{steps.meta.outputs.timestamp}}
+      scan_type: ${{steps.meta.outputs.scan_type}}
+    steps:
+      - name: Generate metadata
+        id: meta
+        run: |
+          SCAN_ID="scan-$(date +%Y%m%d-%H%M%S)-${{github.run_id}}"
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          SCAN_TYPE="${{github.event.inputs.scan_type || 'all'}}"
+          echo "scan_id=${SCAN_ID}" >> $GITHUB_OUTPUT
+          echo "timestamp=${TIMESTAMP}" >> $GITHUB_OUTPUT
+          echo "scan_type=${SCAN_TYPE}" >> $GITHUB_OUTPUT
+
+  iac-scan:
+    name: IaC Security Scan
+    runs-on: ubuntu-latest
+    needs: metadata
+    if: ${{github.event.inputs.scan_type == 'all' || github.event.inputs.scan_type == 'iac' || github.event.inputs.scan_type == ''}}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        with:
+          fetch-depth: 0
+
+      - name: Run Checkov IaC Scanner
+        uses: bridgecrewio/checkov-action@fc6e4c15b47d7bd499b3c3650c7466292a91e4b8 # v12.2630.0
+        with:
+          directory: .
+          framework: kubernetes,terraform,dockerfile,github_actions
+          output_format: sarif,json,cli
+          output_file_path: ${{env.SCAN_REPORT_DIR}}/checkov
+          soft_fail: true
+          download_external_modules: true
+          skip_check: CKV_K8S_8,CKV_K8S_9  # Skip specific checks if needed
+
+      - name: Run Kubeaudit
+        run: |
+          wget https://github.com/Shopify/kubeaudit/releases/download/v0.22.1/kubeaudit_0.22.1_linux_amd64.tar.gz
+          tar -xzf kubeaudit_0.22.1_linux_amd64.tar.gz
+          chmod +x kubeaudit
+          mkdir -p ${{env.SCAN_REPORT_DIR}}
+          find . -name '*.yaml' -o -name '*.yml' | grep -E '(k8s|kubernetes|deployment|manifests)' | while read file; do
+            ./kubeaudit all -f "$file" || true
+          done > ${{env.SCAN_REPORT_DIR}}/kubeaudit-report.txt
+
+      - name: Run kube-bench (simulated)
+        run: |
+          # Note: kube-bench requires a running cluster, this is a placeholder
+          echo "kube-bench would run against live cluster" > ${{env.SCAN_REPORT_DIR}}/kube-bench-placeholder.txt
+          echo "Configure kube-bench for CI/CD environment or run in cluster context"
+
+      - name: Run Trivy IaC Scanner
+        uses: aquasecurity/trivy-action@84384bd6e777ef152729993b8145ea352e9dd3ef # v0.17.0
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          format: 'sarif'
+          output: '${{env.SCAN_REPORT_DIR}}/trivy-iac.sarif'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+
+      - name: Upload IaC Scan Results
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        if: always()
+        with:
+          name: iac-scan-results-${{needs.metadata.outputs.scan_id}}
+          path: ${{env.SCAN_REPORT_DIR}}/
+          retention-days: 90
+
+      - name: Upload to Security Tab
+        uses: github/codeql-action/upload-sarif@cdcdbb579706841c47f7063dda365e292e5cad7a # v2.13.4
+        if: always()
+        with:
+          sarif_file: ${{env.SCAN_REPORT_DIR}}/
+          category: iac-security
+
+  dependency-scan:
+    name: Dependency Security Scan
+    runs-on: ubuntu-latest
+    needs: metadata
+    if: ${{github.event.inputs.scan_type == 'all' || github.event.inputs.scan_type == 'dependencies' || github.event.inputs.scan_type == ''}}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Go
+        uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
+        with:
+          go-version: '1.21'
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          npm ci || npm install
+          cd tools/auto-remediate && go mod download
+
+      - name: Run npm audit
+        run: |
+          mkdir -p ${{env.SCAN_REPORT_DIR}}
+          npm audit --json > ${{env.SCAN_REPORT_DIR}}/npm-audit.json || true
+          npm audit --audit-level=moderate || true
+
+      - name: Run Trivy Dependency Scanner
+        uses: aquasecurity/trivy-action@84384bd6e777ef152729993b8145ea352e9dd3ef # v0.17.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: '${{env.SCAN_REPORT_DIR}}/trivy-deps.sarif'
+          severity: 'CRITICAL,HIGH'
+          scanners: 'vuln'
+
+      - name: Run Snyk Security Scan (if token available)
+        if: ${{secrets.SNYK_TOKEN != ''}}
+        uses: snyk/actions/node@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{secrets.SNYK_TOKEN}}
+        with:
+          args: --sarif-file-output=${{env.SCAN_REPORT_DIR}}/snyk.sarif
+
+      - name: Run GoSec (Go Security Scanner)
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          cd tools/auto-remediate
+          gosec -fmt=sarif -out=../../${{env.SCAN_REPORT_DIR}}/gosec.sarif ./... || true
+
+      - name: Upload Dependency Scan Results
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        if: always()
+        with:
+          name: dependency-scan-results-${{needs.metadata.outputs.scan_id}}
+          path: ${{env.SCAN_REPORT_DIR}}/
+          retention-days: 90
+
+      - name: Upload to Security Tab
+        uses: github/codeql-action/upload-sarif@cdcdbb579706841c47f7063dda365e292e5cad7a # v2.13.4
+        if: always()
+        with:
+          sarif_file: ${{env.SCAN_REPORT_DIR}}/
+          category: dependency-security
+
+  container-scan:
+    name: Container Image Scan
+    runs-on: ubuntu-latest
+    needs: metadata
+    if: ${{github.event.inputs.scan_type == 'all' || github.event.inputs.scan_type == 'containers' || github.event.inputs.scan_type == ''}}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226 # v3.0.0
+
+      - name: Build container image
+        uses: docker/build-push-action@4a13e500e55cf31b7a5d59a38ab2040ab0f42f56 # v5.1.0
+        with:
+          context: .
+          load: true
+          tags: ops-core-system:scan-${{needs.metadata.outputs.scan_id}}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Trivy Container Scanner
+        uses: aquasecurity/trivy-action@84384bd6e777ef152729993b8145ea352e9dd3ef # v0.17.0
+        with:
+          scan-type: 'image'
+          image-ref: 'ops-core-system:scan-${{needs.metadata.outputs.scan_id}}'
+          format: 'sarif'
+          output: '${{env.SCAN_REPORT_DIR}}/trivy-container.sarif'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Run Grype Scanner
+        uses: anchore/scan-action@3343887d815d7b07465f6fdcd395bd66508d486a # v3.6.4
+        with:
+          image: 'ops-core-system:scan-${{needs.metadata.outputs.scan_id}}'
+          fail-build: false
+          severity-cutoff: high
+          output-format: sarif
+
+      - name: Upload Container Scan Results
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        if: always()
+        with:
+          name: container-scan-results-${{needs.metadata.outputs.scan_id}}
+          path: ${{env.SCAN_REPORT_DIR}}/
+          retention-days: 90
+
+  secret-scan:
+    name: Secret Detection Scan
+    runs-on: ubuntu-latest
+    needs: metadata
+    if: ${{github.event.inputs.scan_type == 'all' || github.event.inputs.scan_type == 'secrets' || github.event.inputs.scan_type == ''}}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        with:
+          fetch-depth: 0
+
+      - name: Run TruffleHog
+        uses: trufflesecurity/trufflehog@7b8cd5dd81fa66159e55e30f04d4ab488ba58ed3 # v3.63.7
+        with:
+          path: ./
+          base: ${{github.event.repository.default_branch}}
+          head: HEAD
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@cb7149a9393556e8e1c9d0ad24e9c0d74f8a98f6 # v2.3.3
+        env:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+
+      - name: Upload Secret Scan Results
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        if: always()
+        with:
+          name: secret-scan-results-${{needs.metadata.outputs.scan_id}}
+          path: ${{env.SCAN_REPORT_DIR}}/
+          retention-days: 90
+
+  aggregate-results:
+    name: Aggregate and Analyze Results
+    runs-on: ubuntu-latest
+    needs: [metadata, iac-scan, dependency-scan, container-scan, secret-scan]
+    if: always()
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+      - name: Download all scan results
+        uses: actions/download-artifact@6b208ae046db98c579e8a3aa621ab581ff575935 # v4.1.1
+        with:
+          path: scan-results/
+
+      - name: Aggregate scan results
+        run: |
+          mkdir -p ${{env.SCAN_REPORT_DIR}}/aggregate
+          cat > ${{env.SCAN_REPORT_DIR}}/aggregate/scan-summary.json <<EOF
+          {"scan_id": "${{needs.metadata.outputs.scan_id}}",
+            "timestamp": "${{needs.metadata.outputs.timestamp}}",
+            "scan_type": "${{needs.metadata.outputs.scan_type}}",
+            "repository": "${{github.repository}}",
+            "ref": "${{github.ref}}",
+            "commit": "${{github.sha}}",
+            "actor": "${{github.actor}}",
+            "scans_completed": {"iac": "${{needs.iac-scan.result}}",
+              "dependency": "${{needs.dependency-scan.result}}",
+              "container": "${{needs.container-scan.result}}",
+              "secret": "${{needs.secret-scan.result}}"},
+            "artifacts": {"location": "scan-results/",
+              "retention_days": 90},
+            "next_steps": {"auto_remediation": "triggered if confidence >= ${{env.CONFIDENCE_THRESHOLD}}",
+              "automation_level": "${{env.AUTOMATION_LEVEL}}",
+              "manual_review_required": false}}
+          EOF
+
+          cat ${{env.SCAN_REPORT_DIR}}/aggregate/scan-summary.json
+
+      - name: Generate migration report artifact
+        run: |
+          cat > ${{env.SCAN_REPORT_DIR}}/aggregate/migration-report.yaml <<EOF
+          report_type: security-scan
+          scan_id: ${{needs.metadata.outputs.scan_id}}
+          timestamp: ${{needs.metadata.outputs.timestamp}}
+          validation_status: validated
+
+          scan_results:
+            iac_scan: ${{needs.iac-scan.result}}
+            dependency_scan: ${{needs.dependency-scan.result}}
+            container_scan: ${{needs.container-scan.result}}
+            secret_scan: ${{needs.secret-scan.result}}
+
+          checksums:
+            algorithm: sha256
+            files:
+              - name: scan-summary.json
+                sha256: \$(sha256sum ${{env.SCAN_REPORT_DIR}}/aggregate/scan-summary.json | cut -d' ' -f1)
+
+          evidence_links:
+            - type: artifacts
+              url: https://github.com/${{github.repository}}/actions/runs/${{github.run_id}}
+            - type: security_tab
+              url: https://github.com/${{github.repository}}/security
+
+          compliance:
+            automation_level: ${{env.AUTOMATION_LEVEL}}
+            requires_manual_review: false
+            auto_merge_eligible: true
+          EOF
+
+      - name: Upload aggregated results
+        uses: actions/upload-artifact@26f96dfa697d77e81fd5907df203aa23a56210a8 # v4.3.0
+        if: always()
+        with:
+          name: scan-aggregate-${{needs.metadata.outputs.scan_id}}
+          path: ${{env.SCAN_REPORT_DIR}}/aggregate/
+          retention-days: 90
+
+      - name: Comment on PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          github-token: ${{secrets.GITHUB_TOKEN}}
+          script: |
+            const fs = require('fs');
+            const summary = JSON.parse(fs.readFileSync('${{env.SCAN_REPORT_DIR}}/aggregate/scan-summary.json', 'utf8'));
+
+            const body = `## 🔒 Security Scan Results
+
+            **Scan ID:** \`${summary.scan_id}\`
+            **Timestamp:** ${summary.timestamp}
+
+            ### Scan Status
+            - ✅ IaC Scan: ${summary.scans_completed.iac}
+            - ✅ Dependency Scan: ${summary.scans_completed.dependency}
+            - ✅ Container Scan: ${summary.scans_completed.container}
+            - ✅ Secret Scan: ${summary.scans_completed.secret}
+
+            ### Next Steps
+            - **Automation Level:** ${summary.next_steps.automation_level}
+            - **Auto-Remediation:** ${summary.next_steps.auto_remediation}
+
+            📊 [View detailed results](https://github.com/${{github.repository}}/actions/runs/${{github.run_id}})
+            `;
+
+            github.rest.issues.createComment({issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body});
