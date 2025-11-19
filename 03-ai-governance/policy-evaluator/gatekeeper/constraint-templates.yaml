@@ -1,0 +1,369 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequiredlabels
+  annotations:
+    description: Requires resources to contain specified labels with values matching provided regular expressions.
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequiredLabels
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            labels:
+              type: array
+              description: List of labels and their allowed values
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                    description: Label key
+                  allowedRegex:
+                    type: string
+                    description: Regex for allowed values
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequiredlabels
+        
+        violation[{"msg": msg, "details": {"missing_labels": missing}}] {
+          provided := {label | input.review.object.metadata.labels[label]}
+          required := {label | label := input.parameters.labels[_].key}
+          missing := required - provided
+          count(missing) > 0
+          msg := sprintf("Missing required labels: %v", [missing])
+        }
+        
+        violation[{"msg": msg}] {
+          label := input.parameters.labels[_]
+          value := input.review.object.metadata.labels[label.key]
+          not regex.match(label.allowedRegex, value)
+          msg := sprintf("Label '%v' has invalid value '%v'. Must match: %v", [label.key, value, label.allowedRegex])
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sdisallowprivileged
+  annotations:
+    description: Disallows privileged containers
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sDisallowPrivileged
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sdisallowprivileged
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          container.securityContext.privileged
+          msg := sprintf("Privileged container '%v' is not allowed", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.initContainers[_]
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.ephemeralContainers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequirenonroot
+  annotations:
+    description: Requires containers to run as non-root user
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequireNonRoot
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequirenonroot
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not container.securityContext.runAsNonRoot
+          msg := sprintf("Container '%v' must set runAsNonRoot to true", [container.name])
+        }
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          container.securityContext.runAsUser == 0
+          msg := sprintf("Container '%v' must not run as UID 0", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.initContainers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sreadonlyrootfs
+  annotations:
+    description: Requires containers to run with read-only root filesystem
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sReadOnlyRootFS
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sreadonlyrootfs
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not container.securityContext.readOnlyRootFilesystem
+          msg := sprintf("Container '%v' must set readOnlyRootFilesystem to true", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.initContainers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sdisallowlatesttag
+  annotations:
+    description: Disallows container images with the :latest tag
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sDisallowLatestTag
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sdisallowlatesttag
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          endswith(container.image, ":latest")
+          msg := sprintf("Container '%v' uses :latest tag which is not allowed", [container.name])
+        }
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not contains(container.image, ":")
+          msg := sprintf("Container '%v' has no tag (defaults to :latest) which is not allowed", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.initContainers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequireresourcelimits
+  annotations:
+    description: Requires containers to have CPU and memory limits
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequireResourceLimits
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequireresourcelimits
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not container.resources.limits.cpu
+          msg := sprintf("Container '%v' must define CPU limits", [container.name])
+        }
+        
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not container.resources.limits.memory
+          msg := sprintf("Container '%v' must define memory limits", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequireprobes
+  annotations:
+    description: Requires containers to have liveness and readiness probes
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequireProbes
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requireLiveness:
+              type: boolean
+              description: Require liveness probe
+            requireReadiness:
+              type: boolean
+              description: Require readiness probe
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequireprobes
+        
+        violation[{"msg": msg}] {
+          input.parameters.requireLiveness
+          container := input_containers[_]
+          not container.livenessProbe
+          msg := sprintf("Container '%v' must have livenessProbe", [container.name])
+        }
+        
+        violation[{"msg": msg}] {
+          input.parameters.requireReadiness
+          container := input_containers[_]
+          not container.readinessProbe
+          msg := sprintf("Container '%v' must have readinessProbe", [container.name])
+        }
+        
+        input_containers[c] {
+          c := input.review.object.spec.containers[_]
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8snamespacenamingconvention
+  annotations:
+    description: Enforces namespace naming conventions
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sNamespaceNamingConvention
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            pattern:
+              type: string
+              description: Regex pattern for valid namespace names
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8snamespacenamingconvention
+        
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          name := input.review.object.metadata.name
+          not regex.match(input.parameters.pattern, name)
+          msg := sprintf("Namespace name '%v' does not match required pattern: %v", [name, input.parameters.pattern])
+        }
+        
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          name := input.review.object.metadata.name
+          count(name) < 3
+          msg := sprintf("Namespace name '%v' is too short (minimum 3 characters)", [name])
+        }
+        
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Namespace"
+          name := input.review.object.metadata.name
+          count(name) > 63
+          msg := sprintf("Namespace name '%v' is too long (maximum 63 characters)", [name])
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sdisallowhostnetwork
+  annotations:
+    description: Disallows host network usage
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sDisallowHostNetwork
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sdisallowhostnetwork
+        
+        violation[{"msg": msg}] {
+          input.review.object.spec.hostNetwork
+          msg := "Host network usage is not allowed"
+        }
+
+---
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sdisallowhostpath
+  annotations:
+    description: Disallows hostPath volumes
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sDisallowHostPath
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            allowedPaths:
+              type: array
+              description: List of allowed hostPath paths
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8sdisallowhostpath
+        
+        violation[{"msg": msg}] {
+          volume := input.review.object.spec.volumes[_]
+          volume.hostPath
+          not is_allowed_path(volume.hostPath.path)
+          msg := sprintf("HostPath volume with path '%v' is not allowed", [volume.hostPath.path])
+        }
+        
+        is_allowed_path(path) {
+          allowed := input.parameters.allowedPaths[_]
+          path == allowed
+        }

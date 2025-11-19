@@ -1,0 +1,49 @@
+{
+  "type": "bilingual-doc-governance",
+  "doc_id": "services",
+  "title_zh": "Services 模組",
+  "title_en": "Services Module",
+  "responsibility_zh": "services 模組的功能邏輯",
+  "responsibility_en": "Functional logic for services module",
+  "category": "module",
+  "version": "1.0.0",
+  "content": {
+    "overview_zh": "Services 模組提供的核心功能與治理邏輯。",
+    "overview_en": "Core features and governance logic provided by the Services module.",
+    "features_zh": "- 功能待補充\n- 請根據實際代碼分析補充",
+    "features_en": "- Features to be added\n- Please supplement based on actual code analysis"
+  },
+  "relationships": {
+    "depends_on": [],
+    "conflicts_with": [],
+    "extends": [],
+    "supersedes": []
+  },
+  "sbom": {
+    "authors": [
+      "architecture-team"
+    ],
+    "last_modified": "2025-11-01",
+    "source_file": "src/services/README.md",
+    "template_source": "governance/modules/doc-governance/templates/bilingual-module.md.template",
+    "generated": true,
+    "checksum": "f92e3d253ad5d2564e43cac3b6951c1f6153f6cd3e7ac41748c724901b99f56a"
+  },
+  "validation": {
+    "max_length": 10000,
+    "required_sections": [
+      "概述 / Overview",
+      "核心功能 / Core Features"
+    ],
+    "forbidden_patterns": [
+      "TODO(?!:)",
+      "FIXME",
+      "XXX"
+    ]
+  },
+  "tags": [
+    "module",
+    "unknown"
+  ],
+  "status": "draft"
+}
