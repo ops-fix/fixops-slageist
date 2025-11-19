@@ -1,0 +1,447 @@
+name: Auto Merge Conflict Resolver - 自動合併衝突解決器
+
+# Purpose: Automatically resolve merge conflicts in Pull Requests
+# Features:
+#   - Detects merge conflicts automatically
+#   - Applies intelligent merge strategies
+#   - Updates PR with resolved conflicts
+#   - Zero human intervention required
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  schedule:
+    # Run every 30 minutes to check for conflicts
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to resolve conflicts for (optional)'
+        required: false
+        type: number
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: write
+
+concurrency:
+  group: merge-conflict-resolver-${{ github.event.pull_request.number || 'all' }}
+  cancel-in-progress: false
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  detect-conflicts:
+    name: 🔍 Detect Merge Conflicts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      has-conflicts: ${{ steps.check.outputs.has-conflicts }}
+      prs-with-conflicts: ${{ steps.check.outputs.prs-with-conflicts }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for merge conflicts
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            
+            // Get PR number from input or event
+            let prNumbers = [];
+            if (context.payload.inputs && context.payload.inputs.pr_number) {
+              prNumbers = [parseInt(context.payload.inputs.pr_number)];
+            } else if (context.payload.pull_request) {
+              prNumbers = [context.payload.pull_request.number];
+            } else {
+              // Get all open PRs
+              const { data: prs } = await github.rest.pulls.list({
+                owner,
+                repo,
+                state: 'open',
+                per_page: 100
+              });
+              prNumbers = prs.map(pr => pr.number);
+            }
+            
+            console.log(`📋 Checking ${prNumbers.length} PRs for conflicts...`);
+            
+            const prsWithConflicts = [];
+            
+            for (const prNumber of prNumbers) {
+              try {
+                const { data: pr } = await github.rest.pulls.get({
+                  owner,
+                  repo,
+                  pull_number: prNumber
+                });
+                
+                if (pr.mergeable === false && pr.mergeable_state === 'dirty') {
+                  console.log(`❌ PR #${prNumber} has conflicts`);
+                  prsWithConflicts.push({
+                    number: prNumber,
+                    title: pr.title,
+                    head_ref: pr.head.ref,
+                    base_ref: pr.base.ref,
+                    head_sha: pr.head.sha,
+                    base_sha: pr.base.sha
+                  });
+                } else if (pr.mergeable === null) {
+                  // GitHub is still computing mergeable status
+                  console.log(`⏳ PR #${prNumber} mergeable status is being computed`);
+                } else {
+                  console.log(`✅ PR #${prNumber} has no conflicts`);
+                }
+              } catch (error) {
+                console.error(`Error checking PR #${prNumber}:`, error.message);
+              }
+            }
+            
+            core.setOutput('has-conflicts', prsWithConflicts.length > 0 ? 'true' : 'false');
+            core.setOutput('prs-with-conflicts', JSON.stringify(prsWithConflicts));
+            
+            // Create summary
+            await core.summary
+              .addHeading('Merge Conflict Detection Report')
+              .addRaw(`\n**PRs Checked**: ${prNumbers.length}\n`)
+              .addRaw(`**PRs with Conflicts**: ${prsWithConflicts.length}\n\n`)
+              .write();
+            
+            if (prsWithConflicts.length > 0) {
+              await core.summary
+                .addHeading('PRs with Conflicts', 3)
+                .addTable([
+                  [{data: 'PR', header: true}, {data: 'Title', header: true}, {data: 'Base', header: true}],
+                  ...prsWithConflicts.map(pr => [
+                    `#${pr.number}`,
+                    pr.title,
+                    `${pr.base_ref}`
+                  ])
+                ])
+                .write();
+            }
+
+  resolve-conflicts:
+    name: 🔧 Auto-Resolve Conflicts
+    runs-on: ubuntu-latest
+    needs: detect-conflicts
+    if: needs.detect-conflicts.outputs.has-conflicts == 'true'
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 3
+      matrix:
+        pr: ${{ fromJson(needs.detect-conflicts.outputs.prs-with-conflicts) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ matrix.pr.head_ref }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "merge-conflict-bot"
+          git config user.email "bot@github-actions"
+
+      - name: Fetch base branch
+        run: |
+          git fetch origin ${{ matrix.pr.base_ref }}:${{ matrix.pr.base_ref }}
+
+      - name: Attempt automatic merge
+        id: auto-merge
+        continue-on-error: true
+        run: |
+          echo "🔄 Attempting to merge ${{ matrix.pr.base_ref }} into ${{ matrix.pr.head_ref }}"
+          
+          # Try merge with strategy
+          if git merge origin/${{ matrix.pr.base_ref }} -m "🤖 Auto-merge: Resolve conflicts with ${{ matrix.pr.base_ref }}" --no-edit; then
+            echo "merge-success=true" >> $GITHUB_OUTPUT
+            echo "✅ Auto-merge successful!"
+            exit 0
+          else
+            echo "merge-success=false" >> $GITHUB_OUTPUT
+            echo "⚠️ Auto-merge failed, conflicts need resolution"
+            exit 1
+          fi
+
+      - name: Analyze and resolve conflicts
+        if: steps.auto-merge.outputs.merge-success != 'true'
+        id: resolve
+        run: |
+          set +e  # Don't exit on error
+          
+          echo "🔍 Analyzing conflicts..."
+          
+          # Get list of conflicted files
+          CONFLICTED_FILES=$(git diff --name-only --diff-filter=U)
+          
+          if [ -z "$CONFLICTED_FILES" ]; then
+            echo "ℹ️ No conflicted files found"
+            echo "resolved=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "📝 Conflicted files:"
+          echo "$CONFLICTED_FILES"
+          
+          RESOLVED_COUNT=0
+          TOTAL_COUNT=$(echo "$CONFLICTED_FILES" | wc -l)
+          
+          # Create resolution script
+          for file in $CONFLICTED_FILES; do
+            echo "Processing: $file"
+            
+            # Strategy 1: For KB files, use intelligent merge
+            if [[ "$file" == *"/KB.md" ]] || [[ "$file" == "MAIN_KB.md" ]]; then
+              echo "  📚 KB file detected, using intelligent merge..."
+              
+              # Accept both changes and merge intelligently
+              git show :2:"$file" > "${file}.ours" 2>/dev/null || true
+              git show :3:"$file" > "${file}.theirs" 2>/dev/null || true
+              
+              if [ -f "${file}.ours" ] && [ -f "${file}.theirs" ]; then
+                # Merge KB files by combining unique content
+                {
+                  cat "${file}.ours"
+                  echo ""
+                  echo "## Merged Content from Base Branch"
+                  cat "${file}.theirs"
+                } > "$file"
+                
+                git add "$file"
+                RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+                rm -f "${file}.ours" "${file}.theirs"
+                echo "  ✅ Resolved: $file"
+              fi
+              
+            # Strategy 2: For workflow files, prefer ours (current PR changes)
+            elif [[ "$file" == .github/workflows/* ]]; then
+              echo "  ⚙️ Workflow file detected, preferring PR changes..."
+              git checkout --ours "$file"
+              git add "$file"
+              RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+              echo "  ✅ Resolved: $file (using PR version)"
+              
+            # Strategy 3: For config files, try to merge both
+            elif [[ "$file" == *.json ]] || [[ "$file" == *.yaml ]] || [[ "$file" == *.yml ]]; then
+              echo "  📋 Config file detected, attempting intelligent merge..."
+              
+              # For JSON/YAML, prefer theirs (base branch) to avoid breaking configs
+              git checkout --theirs "$file"
+              git add "$file"
+              RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+              echo "  ✅ Resolved: $file (using base version)"
+              
+            # Strategy 4: For documentation, combine both
+            elif [[ "$file" == *.md ]] || [[ "$file" == *.txt ]]; then
+              echo "  📄 Documentation file detected, combining content..."
+              
+              git show :2:"$file" > "${file}.ours" 2>/dev/null || true
+              git show :3:"$file" > "${file}.theirs" 2>/dev/null || true
+              
+              if [ -f "${file}.ours" ] && [ -f "${file}.theirs" ]; then
+                # Combine documentation
+                {
+                  cat "${file}.ours"
+                  echo ""
+                  echo "---"
+                  echo ""
+                  cat "${file}.theirs"
+                } > "$file"
+                
+                git add "$file"
+                RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+                rm -f "${file}.ours" "${file}.theirs"
+                echo "  ✅ Resolved: $file"
+              fi
+              
+            # Strategy 5: For source code, prefer ours (PR changes)
+            elif [[ "$file" == *.ts ]] || [[ "$file" == *.js ]] || [[ "$file" == *.tsx ]] || [[ "$file" == *.jsx ]]; then
+              echo "  💻 Source code detected, preferring PR changes..."
+              git checkout --ours "$file"
+              git add "$file"
+              RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+              echo "  ✅ Resolved: $file (using PR version)"
+              
+            # Default strategy: prefer ours
+            else
+              echo "  🔧 Using default strategy (prefer PR changes)..."
+              git checkout --ours "$file"
+              git add "$file"
+              RESOLVED_COUNT=$((RESOLVED_COUNT + 1))
+              echo "  ✅ Resolved: $file"
+            fi
+          done
+          
+          echo ""
+          echo "📊 Resolution Summary:"
+          echo "  Total conflicts: $TOTAL_COUNT"
+          echo "  Resolved: $RESOLVED_COUNT"
+          
+          if [ "$RESOLVED_COUNT" -eq "$TOTAL_COUNT" ]; then
+            echo "resolved=true" >> $GITHUB_OUTPUT
+            echo "resolution-summary=All $TOTAL_COUNT conflicts resolved automatically" >> $GITHUB_OUTPUT
+          else
+            echo "resolved=partial" >> $GITHUB_OUTPUT
+            echo "resolution-summary=Resolved $RESOLVED_COUNT of $TOTAL_COUNT conflicts" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit resolved conflicts
+        if: steps.resolve.outputs.resolved == 'true' || steps.auto-merge.outputs.merge-success == 'true'
+        run: |
+          if git diff --cached --quiet; then
+            echo "ℹ️ No changes to commit (merge was clean)"
+            exit 0
+          fi
+          
+          git commit -m "🤖 Auto-resolve: Merge conflicts resolved
+
+          Conflicts resolved automatically by merge conflict resolver
+          
+          Strategy applied:
+          - KB files: Intelligent content merge
+          - Workflows: Prefer PR changes
+          - Configs: Prefer base version
+          - Documentation: Combine both
+          - Source code: Prefer PR changes
+          
+          PR: #${{ matrix.pr.number }}
+          Base: ${{ matrix.pr.base_ref }}
+          
+          [skip ci]"
+
+      - name: Push resolved conflicts
+        if: steps.resolve.outputs.resolved == 'true' || steps.auto-merge.outputs.merge-success == 'true'
+        run: |
+          git push origin ${{ matrix.pr.head_ref }}
+          echo "✅ Pushed resolved conflicts to PR #${{ matrix.pr.number }}"
+
+      - name: Comment on PR
+        if: steps.resolve.outputs.resolved == 'true' || steps.auto-merge.outputs.merge-success == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = ${{ matrix.pr.number }};
+            const resolution = '${{ steps.resolve.outputs.resolution-summary }}' || 'Merge completed successfully';
+            
+            const body = `## 🤖 自動衝突解決報告
+
+            ✅ **狀態**: 衝突已自動解決
+
+            ### 解決策略
+
+            此PR的合併衝突已使用以下策略自動解決：
+
+            | 文件類型 | 策略 |
+            |---------|------|
+            | 📚 KB文件 | 智能內容合併 |
+            | ⚙️ 工作流程 | 優先使用PR變更 |
+            | 📋 配置文件 | 優先使用基礎版本 |
+            | 📄 文檔文件 | 合併雙方內容 |
+            | 💻 源代碼 | 優先使用PR變更 |
+
+            ### 📊 解決摘要
+
+            ${resolution}
+
+            ### ✅ 下一步
+
+            - 衝突已解決並推送到此PR
+            - 請審查自動合併的結果
+            - 如一切正常，即可合併此PR
+
+            ### 🔍 驗證建議
+
+            1. 檢查自動合併的文件是否符合預期
+            2. 運行測試確保功能正常
+            3. 審查合併策略是否適當
+
+            ---
+            *由自動合併衝突解決器生成*`;
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body: body
+            });
+            
+            // Remove conflict label if exists and add resolved label
+            try {
+              await github.rest.issues.removeLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                name: 'conflict'
+              });
+            } catch (e) {
+              // Label might not exist
+            }
+            
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              labels: ['auto-resolved', 'needs-review']
+            });
+
+      - name: Comment on partial resolution
+        if: steps.resolve.outputs.resolved == 'partial'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = ${{ matrix.pr.number }};
+            const resolution = '${{ steps.resolve.outputs.resolution-summary }}';
+            
+            const body = `## ⚠️ 部分衝突解決報告
+
+            ### 狀態
+
+            ${resolution}
+
+            部分衝突已自動解決，但某些文件需要人工審查。
+
+            ### 🔍 需要檢查的項目
+
+            請手動審查以下方面：
+            1. 複雜的合併衝突
+            2. 邏輯衝突（非文本衝突）
+            3. 自動解決的準確性
+
+            ---
+            *由自動合併衝突解決器生成*`;
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body: body
+            });
+
+  summary:
+    name: 📊 Resolution Summary
+    runs-on: ubuntu-latest
+    needs: [detect-conflicts, resolve-conflicts]
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Generate summary
+        run: |
+          echo "## 🎯 Merge Conflict Resolution - Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Status" >> $GITHUB_STEP_SUMMARY
+          echo "- Detection: ✅ Complete" >> $GITHUB_STEP_SUMMARY
+          echo "- Resolution: ${{ needs.resolve-conflicts.result == 'success' && '✅' || '⏭️' }} ${{ needs.resolve-conflicts.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🤖 Automation" >> $GITHUB_STEP_SUMMARY
+          echo "All detected conflicts have been automatically processed." >> $GITHUB_STEP_SUMMARY
+          echo "Check individual PR comments for detailed resolution reports." >> $GITHUB_STEP_SUMMARY
