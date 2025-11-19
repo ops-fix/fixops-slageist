@@ -1,0 +1,61 @@
+---
+# 信任錨、密鑰管理、mTLS 設定
+apiVersion: architect.platform/v1alpha1
+kind: TrustModel
+metadata:
+  name: production-trust-model
+  environment: production
+
+spec:
+  zero_trust:
+    enabled: true
+    principle: 'never_trust_always_verify'
+
+  mtls:
+    enabled: true
+    enforcement: 'strict'
+    certificate_authority:
+      provider: 'vault_pki'
+      root_ca_path: 'pki/root'
+      intermediate_ca_path: 'pki/intermediate'
+
+    certificate_rotation:
+      auto_rotate: true
+      rotation_period: '90d'
+      early_renewal: '30d'
+
+    verification:
+      verify_client_cert: true
+      verify_san: true
+      verify_expiry: true
+
+  identity:
+    provider: 'oidc'
+    issuer: 'https://auth.architect.platform'
+    authentication:
+      jwt:
+        enabled: true
+        algorithm: 'ES256'
+        token_ttl: '15m'
+        refresh_token_ttl: '8h'
+
+      mfa:
+        required_for_roles: ['enterprise_architect', 'security_architect', 'sre_engineer']
+        methods: ['totp', 'webauthn']
+
+  key_management:
+    provider: 'vault'
+    encryption_key_rotation: '90d'
+    signing_key_rotation: '180d'
+    algorithms:
+      encryption: 'AES-256-GCM'
+      signing: 'Ed25519'
+      hash: 'SHA3-512'
+
+  trust_anchors:
+    - name: 'root-ca'
+      type: 'certificate'
+      location: 'vault:pki/root/ca'
+    - name: 'signing-key'
+      type: 'key'
+      location: 'vault:transit/keys/architect-signing'

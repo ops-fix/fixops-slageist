@@ -1,0 +1,30 @@
+{
+  "module": "promotion-ticket",
+  "schema": "governance/modules/promotion-ticket/schema.json",
+  "vectors": [
+    {
+      "name": "invalid_bad_state",
+      "file": "governance/modules/promotion-ticket/test-vectors/invalid_bad_state.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "approvals/required: 0 is less than the minimum of 1",
+        "lifecycle/allowed_transitions/0/requires/0: 'NOT-ALLOWED' is not one of ['policy-gate-passed', 'sbom-validated', 'exception-approved']"
+      ]
+    },
+    {
+      "name": "valid_minimal_request",
+      "file": "governance/modules/promotion-ticket/test-vectors/valid_minimal.yaml",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0
+  }
+}

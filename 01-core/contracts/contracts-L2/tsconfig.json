@@ -1,0 +1,14 @@
+{
+  "extends": "../contracts-L1/tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@l1/*": ["../contracts-L1/src/*"]
+    }
+  },
+  "include": ["src/**/*", "../contracts-L1/src/**/*"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

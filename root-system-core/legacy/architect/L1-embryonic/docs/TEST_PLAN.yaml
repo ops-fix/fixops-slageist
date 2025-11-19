@@ -1,0 +1,49 @@
+---
+kind: TestPlan
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-test-plan
+  version: '1.0.0'
+  created_at: '2025-11-02T00:00:00Z'
+
+spec:
+  description: '測試與驗證策略 - Unit, Integration, E2E, Chaos'
+
+  unit_tests:
+    coverage_target: '> 80%'
+    frameworks: ['Go test', 'Jest', 'pytest']
+    critical_paths_coverage: '> 95%'
+
+  integration_tests:
+    scenarios:
+      - 'Gate execution with OPA policy evaluation'
+      - 'Provenance verification flow'
+      - 'Self-healing trigger and rollback'
+      - 'Multi-tenant isolation'
+    environment: 'isolated_k8s_cluster'
+
+  e2e_tests:
+    scenarios:
+      - 'Full deployment flow with GitOps'
+      - 'Supply chain verification end-to-end'
+      - 'Disaster recovery simulation'
+      - 'Multi-region failover'
+    frequency: 'daily'
+
+  chaos_engineering:
+    tools: ['Chaos Mesh']
+    scenarios:
+      - 'Pod failure injection'
+      - 'Network partition'
+      - 'Resource exhaustion'
+      - 'Certificate expiry'
+    frequency: 'weekly'
+
+  security_testing:
+    - 'Penetration testing: quarterly'
+    - 'Vulnerability scanning: continuous'
+    - 'Compliance audit: annual'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM'
+  generated_at: '2025-11-02T00:00:00Z'

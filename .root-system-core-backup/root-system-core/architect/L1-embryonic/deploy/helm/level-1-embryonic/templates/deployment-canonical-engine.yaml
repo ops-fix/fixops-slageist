@@ -1,0 +1,85 @@
+{{- if .Values.canonicalEngine.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.canonicalEngine.name }}
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "level-1-embryonic.labels" . | nindent 4 }}
+    app: {{ .Values.canonicalEngine.name }}
+    component: canonical-engine
+spec:
+  replicas: {{ .Values.canonicalEngine.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.canonicalEngine.name }}
+  template:
+    metadata:
+      labels:
+        {{- include "level-1-embryonic.labels" . | nindent 8 }}
+        app: {{ .Values.canonicalEngine.name }}
+        component: canonical-engine
+        {{- if .Values.canonicalEngine.dna.enabled }}
+        dna-enabled: "true"
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "level-1-embryonic.serviceAccountName" . }}
+      {{- if .Values.security.podSecurityContext }}
+      securityContext:
+        {{- toYaml .Values.security.podSecurityContext | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: canonical-engine
+        image: "{{ .Values.global.imageRegistry }}/{{ .Values.canonicalEngine.image.repository }}:{{ .Values.canonicalEngine.image.tag }}"
+        imagePullPolicy: {{ .Values.canonicalEngine.image.pullPolicy }}
+        {{- if .Values.security.containerSecurityContext }}
+        securityContext:
+          {{- toYaml .Values.security.containerSecurityContext | nindent 10 }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.canonicalEngine.service.http.targetPort }}
+          protocol: TCP
+        - name: metrics
+          containerPort: {{ .Values.canonicalEngine.service.metrics.targetPort }}
+          protocol: TCP
+        env:
+        - name: PORT
+          value: "{{ .Values.canonicalEngine.service.http.targetPort }}"
+        - name: METRICS_PORT
+          value: "{{ .Values.canonicalEngine.service.metrics.targetPort }}"
+        - name: WORKERS
+          value: "{{ .Values.canonicalEngine.performance.workers }}"
+        - name: CACHE_SIZE
+          value: "{{ .Values.canonicalEngine.cache.maxSize }}"
+        - name: CACHE_TTL
+          value: "{{ .Values.canonicalEngine.cache.ttl }}"
+        {{- if .Values.canonicalEngine.livenessProbe }}
+        livenessProbe:
+          {{- toYaml .Values.canonicalEngine.livenessProbe | nindent 10 }}
+        {{- end }}
+        {{- if .Values.canonicalEngine.readinessProbe }}
+        readinessProbe:
+          {{- toYaml .Values.canonicalEngine.readinessProbe | nindent 10 }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.canonicalEngine.resources | nindent 10 }}
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        {{- if .Values.canonicalEngine.dna.enabled }}
+        - name: dna-genes
+          mountPath: /dna
+          readOnly: true
+        {{- end }}
+      volumes:
+      - name: config
+        configMap:
+          name: governance-config
+      {{- if .Values.canonicalEngine.dna.enabled }}
+      - name: dna-genes
+        configMap:
+          name: dna-genes
+      {{- end }}
+{{- end }}

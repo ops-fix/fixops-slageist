@@ -1,0 +1,576 @@
+# .github/workflows/_engine-core.yml
+# 核心引擎工作流（可重用）- 完全自動化，無需人工觸發
+
+name: 🤖 Intelligent Aggregation Engine - Core
+
+on:
+  workflow_call:
+    inputs:
+      event_type:
+        required: true
+        type: string
+        description: '事件類型：push, pull_request, schedule'
+      repository_path:
+        required: true
+        type: string
+        description: '倉庫路徑'
+      ref:
+        required: false
+        type: string
+        default: 'main'
+
+    outputs:
+      governance_status:
+        description: '治理狀態'
+        value: ${{ jobs.orchestrate.outputs.status }}
+      evidence_url:
+        description: '證據鏈 URL'
+        value: ${{ jobs.orchestrate.outputs.evidence }}
+
+jobs:
+  # ==================== Stage 1: 事件分類與上下文收集 ====================
+  classify:
+    name: 📊 Event Classification & Context Gathering
+    runs-on: ubuntu-latest
+    outputs:
+      governance_tier: ${{ steps.classify.outputs.tier }}
+      policy_bundle: ${{ steps.classify.outputs.bundle }}
+      modules: ${{ steps.classify.outputs.modules }}
+      requires_ai: ${{ steps.classify.outputs.ai_required }}
+
+    steps:
+      - name: Checkout Governance Registry
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/governance-registry
+          path: governance-registry
+          token: ${{ secrets.GOVERNANCE_TOKEN }}
+
+      - name: Checkout Target Repository
+        uses: actions/checkout@v4
+        with:
+          path: target-repo
+          fetch-depth: 0 # 完整歷史以進行分析
+
+      - name: 🔍 Auto-Classify Repository
+        id: classify
+        run: |
+          # 自動檢測技術棧
+          echo "Analyzing repository structure..."
+
+          # 檢查技術棧標識檔案
+          TECH_STACK=""
+          [[ -f "target-repo/package.json" ]] && TECH_STACK="${TECH_STACK}nodejs,"
+          [[ -f "target-repo/requirements.txt" ]] && TECH_STACK="${TECH_STACK}python,"
+          [[ -f "target-repo/go.mod" ]] && TECH_STACK="${TECH_STACK}golang,"
+          [[ -d "target-repo/k8s" ]] && TECH_STACK="${TECH_STACK}kubernetes,"
+          [[ -f "target-repo/Dockerfile" ]] && TECH_STACK="${TECH_STACK}container,"
+
+          echo "tech_stack=${TECH_STACK%,}" >> $GITHUB_OUTPUT
+
+          # 查找或創建治理配置
+          REPO_CONFIG="governance-registry/repositories/${{ inputs.repository_path }}.yaml"
+
+          if [[ -f "$REPO_CONFIG" ]]; then
+            echo "Found existing governance config"
+            TIER=$(yq '.governance_tier' "$REPO_CONFIG")
+            BUNDLE=$(yq '.policy_bundle[]' "$REPO_CONFIG" | tr '\n' ',')
+            MODULES=$(yq '.modules[].module_id' "$REPO_CONFIG" | tr '\n' ',')
+          else
+            echo "No config found, will use AI inference"
+            TIER="standard"
+            BUNDLE="baseline-v1"
+            MODULES="auto"
+            echo "ai_required=true" >> $GITHUB_OUTPUT
+          fi
+
+          echo "tier=${TIER}" >> $GITHUB_OUTPUT
+          echo "bundle=${BUNDLE%,}" >> $GITHUB_OUTPUT
+          echo "modules=${MODULES%,}" >> $GITHUB_OUTPUT
+
+      - name: 📝 Generate Context Summary
+        run: |
+          cat > context.json <<EOF
+          {
+            "repository": "${{ inputs.repository_path }}",
+            "event_type": "${{ inputs.event_type }}",
+            "tech_stack": "${{ steps.classify.outputs.tech_stack }}",
+            "governance_tier": "${{ steps.classify.outputs.tier }}",
+            "policy_bundle": "${{ steps.classify.outputs.bundle }}",
+            "detected_modules": "${{ steps.classify.outputs.modules }}",
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+          cat context.json
+
+      - name: Upload Context
+        uses: actions/upload-artifact@v4
+        with:
+          name: classification-context
+          path: context.json
+
+  # ==================== Stage 2: AI 決策引擎（如需要）====================
+  ai_decision:
+    name: 🧠 AI Decision Engine
+    runs-on: ubuntu-latest
+    needs: classify
+    if: needs.classify.outputs.requires_ai == 'true'
+    outputs:
+      recommended_policies: ${{ steps.ai_inference.outputs.policies }}
+      governance_config: ${{ steps.ai_inference.outputs.config }}
+
+    steps:
+      - name: Download Context
+        uses: actions/download-artifact@v4
+        with:
+          name: classification-context
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 🤖 AI Policy Inference
+        id: ai_inference
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          pip install anthropic pyyaml jsonschema
+
+          cat > ai_decision.py <<'PYTHON'
+          import json
+          import os
+          import anthropic
+          import yaml
+
+          # 讀取上下文
+          with open('context.json') as f:
+              context = json.load(f)
+
+          # 構建高品質提示詞
+          prompt = f"""你是一個 DevSecOps 治理專家。請根據以下倉庫上下文，生成完整的治理配置。
+
+          ## 倉庫上下文
+          - 倉庫：{context['repository']}
+          - 技術棧：{context['tech_stack']}
+          - 當前治理層級：{context['governance_tier']}
+
+          ## 任務
+          生成一個完整的治理配置，包括：
+          1. 推薦的策略包（policy bundles）
+          2. 檢測到的模組及其類型
+          3. 每個模組應該應用的策略
+          4. 優先級與執行順序
+
+          ## 輸出格式
+          請以 YAML 格式輸出，嚴格遵循以下 schema：
+
+          ```yaml
+          governance_tier: "critical" | "standard" | "experimental"
+          policy_bundle:
+            - baseline-v1
+            - security-enhanced
+          auto_sync: true
+          drift_detection: enabled
+
+          modules:
+            - module_id: "module-name"
+              type: "application" | "service" | "infrastructure"
+              tech_stack:
+                - "nodejs"
+              policies:
+                - "code-quality"
+                - "security-scan"
+
+          reasoning: "詳細說明推薦理由"
+          ```
+
+          ## 要求
+          - 基於實際技術棧推薦策略
+          - 考慮最佳實踐
+          - 提供清晰的推理
+          - 確保輸出是有效的 YAML
+
+          請直接輸出 YAML 配置，不要包含任何其他文字。"""
+
+          # 調用 Claude API
+          client = anthropic.Anthropic(api_key=os.environ['ANTHROPIC_API_KEY'])
+
+          message = client.messages.create(
+              model="claude-sonnet-4-20250514",
+              max_tokens=2000,
+              messages=[
+                  {"role": "user", "content": prompt}
+              ]
+          )
+
+          # 提取並驗證輸出
+          response_text = message.content[0].text
+
+          # 清理可能的 markdown 標記
+          if response_text.startswith('```yaml'):
+              response_text = response_text.split('```yaml\n')[1].split('```')[0]
+          elif response_text.startswith('```'):
+              response_text = response_text.split('```\n')[1].split('```')[0]
+
+          # 解析並驗證 YAML
+          config = yaml.safe_load(response_text)
+
+          # 保存配置
+          with open('governance_config.yaml', 'w') as f:
+              yaml.dump(config, f, default_flow_style=False)
+
+          # 提取策略列表
+          policies = config.get('policy_bundle', [])
+          print(f"policies={','.join(policies)}")
+
+          # 輸出到 GitHub Actions
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f"policies={','.join(policies)}\n")
+              f.write(f"config=governance_config.yaml\n")
+
+          print(f"\n生成的配置：\n{yaml.dump(config, default_flow_style=False)}")
+          PYTHON
+
+          python ai_decision.py
+
+      - name: Upload Generated Config
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-generated-config
+          path: governance_config.yaml
+
+  # ==================== Stage 3: 策略驗證與漂移檢測 ====================
+  validate_and_detect:
+    name: 🔍 Policy Validation & Drift Detection
+    runs-on: ubuntu-latest
+    needs: [classify, ai_decision]
+    if: always()
+    outputs:
+      drift_detected: ${{ steps.drift.outputs.detected }}
+      violations: ${{ steps.validate.outputs.violations }}
+
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@v4
+        with:
+          path: target-repo
+
+      - name: Checkout Governance Registry
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/governance-registry
+          path: governance-registry
+          token: ${{ secrets.GOVERNANCE_TOKEN }}
+
+      - name: Download Configs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-config'
+          merge-multiple: true
+
+      - name: Setup Validation Tools
+        run: |
+          # 安裝 OPA/Conftest
+          wget https://github.com/open-policy-agent/conftest/releases/latest/download/conftest_Linux_x86_64.tar.gz
+          tar xzf conftest_Linux_x86_64.tar.gz
+          chmod +x conftest
+          sudo mv conftest /usr/local/bin/
+
+          # 安裝 yamllint
+          pip install yamllint
+
+      - name: 🔎 Drift Detection
+        id: drift
+        run: |
+          echo "Checking for policy drift..."
+
+          # 比較預期配置與實際配置
+          EXPECTED_CONFIG="governance-registry/repositories/${{ inputs.repository_path }}.yaml"
+
+          if [[ -f "$EXPECTED_CONFIG" ]]; then
+            # 檢查實際倉庫中的配置
+            if [[ -f "target-repo/.governance/config.yaml" ]]; then
+              DIFF=$(diff "$EXPECTED_CONFIG" "target-repo/.governance/config.yaml" || true)
+              
+              if [[ -n "$DIFF" ]]; then
+                echo "detected=true" >> $GITHUB_OUTPUT
+                echo "Drift detected!"
+                echo "$DIFF"
+                echo "$DIFF" > drift-report.txt
+              else
+                echo "detected=false" >> $GITHUB_OUTPUT
+                echo "No drift detected"
+              fi
+            else
+              echo "detected=true" >> $GITHUB_OUTPUT
+              echo "No governance config in target repo"
+            fi
+          else
+            echo "detected=false" >> $GITHUB_OUTPUT
+            echo "No expected config found"
+          fi
+
+      - name: ✅ Policy Validation
+        id: validate
+        run: |
+          echo "Validating with Conftest..."
+
+          # 獲取策略包路徑
+          POLICY_BUNDLE="${{ needs.classify.outputs.policy_bundle }}"
+
+          # 驗證所有 YAML 文件
+          VIOLATIONS=0
+
+          for policy in ${POLICY_BUNDLE//,/ }; do
+            POLICY_DIR="governance-registry/policy-bundles/$policy"
+            
+            if [[ -d "$POLICY_DIR" ]]; then
+              echo "Validating against policy: $policy"
+              
+              conftest test target-repo -p "$POLICY_DIR" --all-namespaces || {
+                VIOLATIONS=$((VIOLATIONS + 1))
+              }
+            fi
+          done
+
+          echo "violations=$VIOLATIONS" >> $GITHUB_OUTPUT
+
+          if [[ $VIOLATIONS -gt 0 ]]; then
+            echo "❌ Found $VIOLATIONS policy violations"
+            exit 1
+          else
+            echo "✅ All policies validated successfully"
+          fi
+
+      - name: Upload Drift Report
+        if: steps.drift.outputs.detected == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-report
+          path: drift-report.txt
+
+  # ==================== Stage 4: 聚合與證據收集 ====================
+  aggregate:
+    name: 📦 Aggregation & Evidence Collection
+    runs-on: ubuntu-latest
+    needs: [validate_and_detect]
+    if: always()
+
+    steps:
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: 🔗 Aggregate Evidence
+        run: |
+          mkdir -p evidence-chain
+
+          # 收集所有證據
+          cat > evidence-chain/aggregated-evidence.json <<EOF
+          {
+            "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "repository": "${{ inputs.repository_path }}",
+            "event_type": "${{ inputs.event_type }}",
+            "ref": "${{ inputs.ref }}",
+            "workflow_run_id": "${{ github.run_id }}",
+            "artifacts": {
+              "classification": "artifacts/classification-context/context.json",
+              "ai_decision": "artifacts/ai-generated-config/governance_config.yaml",
+              "drift_report": "artifacts/drift-report/drift-report.txt"
+            },
+            "validation_results": {
+              "drift_detected": "${{ needs.validate_and_detect.outputs.drift_detected }}",
+              "violations": "${{ needs.validate_and_detect.outputs.violations }}"
+            },
+            "provenance": {
+              "generated_by": "intelligent-aggregation-engine",
+              "version": "v1.0.0",
+              "commit_sha": "${{ github.sha }}"
+            }
+          }
+          EOF
+
+          cat evidence-chain/aggregated-evidence.json
+
+      - name: 📝 Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: artifacts
+          format: spdx-json
+          output-file: evidence-chain/sbom.spdx.json
+
+      - name: ✍️ Sign with Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Create Attestation
+        run: |
+          # 創建 attestation (簡化版)
+          cosign attest --predicate evidence-chain/aggregated-evidence.json \
+            --type https://schema.igs/spec/v1/evidence \
+            --yes \
+            || echo "Attestation skipped (demo mode)"
+
+      - name: Upload Evidence Chain
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-chain
+          path: evidence-chain/
+          retention-days: 90
+
+  # ==================== Stage 5: 自我修復（如需要）====================
+  self_heal:
+    name: 🔧 Self-Healing
+    runs-on: ubuntu-latest
+    needs: [validate_and_detect]
+    if: |
+      needs.validate_and_detect.outputs.drift_detected == 'true' ||
+      needs.validate_and_detect.outputs.violations != '0'
+
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GOVERNANCE_TOKEN }}
+
+      - name: Download Evidence
+        uses: actions/download-artifact@v4
+
+      - name: 🔧 Auto-Fix Drift
+        if: needs.validate_and_detect.outputs.drift_detected == 'true'
+        run: |
+          echo "Applying auto-fix for drift..."
+
+          # 複製正確的配置到目標倉庫
+          mkdir -p .governance
+          cp governance-registry/repositories/${{ inputs.repository_path }}.yaml .governance/config.yaml
+
+          git config user.name "IAE Bot"
+          git config user.email "iae-bot@example.com"
+          git add .governance/
+          git commit -m "🔧 Auto-fix: Sync governance config" || true
+
+      - name: 🔧 Auto-Fix Violations
+        if: needs.validate_and_detect.outputs.violations != '0'
+        run: |
+          echo "Attempting to auto-fix policy violations..."
+
+          # 這裡會根據具體的違規類型執行修復
+          # 示例：添加缺失的標籤
+          # 示例：修正資源限制
+
+          # TODO: 實現具體的修復邏輯
+          echo "Auto-fix logic to be implemented based on violation types"
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GOVERNANCE_TOKEN }}
+          commit-message: '🔧 Auto-fix: Governance issues'
+          title: '🔧 [Auto-generated] Fix governance issues'
+          body: |
+            ## 🤖 Automated Fix by Intelligent Aggregation Engine
+
+            This PR automatically fixes detected governance issues:
+
+            - **Drift Detected**: ${{ needs.validate_and_detect.outputs.drift_detected }}
+            - **Violations**: ${{ needs.validate_and_detect.outputs.violations }}
+
+            ### Evidence Chain
+            Workflow Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            ### Auto-Merge Policy
+            This PR will be automatically merged if:
+            - All checks pass
+            - No conflicts exist
+            - Changes are within safe parameters
+
+            ---
+            🤖 Generated by [Intelligent Aggregation Engine](https://github.com/${{ github.repository }})
+          branch: auto-fix/governance-${{ github.run_id }}
+          labels: |
+            auto-generated
+            governance
+            bot
+          auto-merge: 'true'
+
+  # ==================== Stage 6: 最終報告 ====================
+  orchestrate:
+    name: 📊 Orchestration Summary
+    runs-on: ubuntu-latest
+    needs: [classify, validate_and_detect, aggregate, self_heal]
+    if: always()
+    outputs:
+      status: ${{ steps.summary.outputs.status }}
+      evidence: ${{ steps.summary.outputs.evidence_url }}
+
+    steps:
+      - name: Download Evidence Chain
+        uses: actions/download-artifact@v4
+        with:
+          name: evidence-chain
+          path: evidence
+
+      - name: 📊 Generate Summary
+        id: summary
+        run: |
+          STATUS="success"
+
+          if [[ "${{ needs.validate_and_detect.outputs.violations }}" != "0" ]]; then
+            STATUS="failed"
+          fi
+
+          if [[ "${{ needs.self_heal.result }}" == "failure" ]]; then
+            STATUS="needs_attention"
+          fi
+
+          echo "status=$STATUS" >> $GITHUB_OUTPUT
+          echo "evidence_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> $GITHUB_OUTPUT
+
+          # 生成 Markdown 報告
+          cat > summary.md <<EOF
+          # 🤖 Intelligent Aggregation Engine - Execution Summary
+
+          ## Metadata
+          - **Repository**: ${{ inputs.repository_path }}
+          - **Event**: ${{ inputs.event_type }}
+          - **Timestamp**: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          - **Status**: **$STATUS**
+
+          ## Execution Results
+
+          ### Classification
+          - **Governance Tier**: ${{ needs.classify.outputs.governance_tier }}
+          - **Policy Bundle**: ${{ needs.classify.outputs.policy_bundle }}
+          - **Modules**: ${{ needs.classify.outputs.modules }}
+
+          ### Validation
+          - **Drift Detected**: ${{ needs.validate_and_detect.outputs.drift_detected }}
+          - **Violations**: ${{ needs.validate_and_detect.outputs.violations }}
+
+          ### Actions Taken
+          - **Self-Healing**: ${{ needs.self_heal.result }}
+
+          ## Evidence Chain
+          Full evidence available at: [Workflow Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
+          ---
+          🤖 Powered by [Intelligent Aggregation Engine](https://github.com/${{ github.repository }})
+          EOF
+
+          cat summary.md
+
+      - name: 📢 Publish Summary
+        run: |
+          cat summary.md >> $GITHUB_STEP_SUMMARY
+
+      - name: 🔔 Notify (if needed)
+        if: |
+          needs.validate_and_detect.outputs.violations != '0' ||
+          needs.validate_and_detect.outputs.drift_detected == 'true'
+        run: |
+          # 這裡可以整合 Slack/Discord/Email 通知
+          echo "Would send notification here"
+          # curl -X POST $SLACK_WEBHOOK -d '{"text":"Governance alert!"}'

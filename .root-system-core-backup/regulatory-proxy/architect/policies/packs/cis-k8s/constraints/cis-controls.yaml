@@ -1,0 +1,106 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPPrivilegedContainer
+metadata:
+  name: cis-5-2-1-no-privileged-containers
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+    excludedNamespaces:
+      - kube-system
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPCapabilities
+metadata:
+  name: cis-5-2-2-restrict-capabilities
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  parameters:
+    allowedCapabilities: []
+    requiredDropCapabilities:
+      - ALL
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostFilesystem
+metadata:
+  name: cis-5-2-3-no-hostpath
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+    excludedNamespaces:
+      - kube-system
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPHostNetworkingPorts
+metadata:
+  name: cis-5-2-4-no-host-network
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+    excludedNamespaces:
+      - kube-system
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPAllowPrivilegeEscalationContainer
+metadata:
+  name: cis-5-2-5-no-privilege-escalation
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPSeccomp
+metadata:
+  name: cis-5-7-2-seccomp-profile
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+  parameters:
+    allowedProfiles:
+      - RuntimeDefault
+      - Localhost
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sPSPRunAsNonRoot
+metadata:
+  name: cis-5-7-3-run-as-non-root
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups: ['']
+        kinds: ['Pod']
+      - apiGroups: ['apps']
+        kinds: ['Deployment', 'StatefulSet', 'DaemonSet']
+    excludedNamespaces:
+      - kube-system

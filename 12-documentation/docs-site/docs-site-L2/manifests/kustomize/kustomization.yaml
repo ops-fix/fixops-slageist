@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: docs-site-l2
+namespace: 12-documentation-docs-site
+commonLabels:
+  app.kubernetes.io/name: docs-site
+  app.kubernetes.io/part-of: 12-documentation
+  app.kubernetes.io/layer: L2
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []
