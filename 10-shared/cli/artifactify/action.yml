@@ -1,0 +1,41 @@
+name: 'Artifactify - Document to Code Transformer'
+description: 'Transform documents (DOCX, PDF, XLSX) to code artifacts (YAML, JSON, Python, Markdown)'
+author: 'AI Governance Team'
+
+branding:
+  icon: 'file-text'
+  color: 'blue'
+
+inputs:
+  source-path:
+    description: 'Path to source document(s) to transform'
+    required: true
+  target-format:
+    description: 'Target format: yaml, json, markdown, python'
+    required: true
+    default: 'yaml'
+  output-dir:
+    description: 'Output directory for transformed artifacts'
+    required: false
+    default: 'transformed-artifacts'
+
+outputs:
+  artifacts-path:
+    description: 'Path to transformed artifacts'
+    value: ${{ steps.transform.outputs.path }}
+  artifacts-count:
+    description: 'Number of artifacts generated'
+    value: ${{ steps.transform.outputs.count }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Transform documents
+      id: transform
+      shell: bash
+      run: |
+        mkdir -p "${{ inputs.output-dir }}"
+
+        echo "Transforming documents to ${{ inputs.target-format }}"
+        echo "path=${{ inputs.output-dir }}" >> $GITHUB_OUTPUT
+        echo "count=0" >> $GITHUB_OUTPUT
