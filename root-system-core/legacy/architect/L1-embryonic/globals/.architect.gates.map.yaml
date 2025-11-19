@@ -1,0 +1,60 @@
+---
+# Gate 映射表：資源類型 → 對應 Gate
+apiVersion: architect.platform/v1alpha1
+kind: GateMap
+metadata:
+  name: global-gate-mapping
+
+spec:
+  description: '資源類型到 Gate 的映射規則'
+
+  mappings:
+    # Container Images
+    - resource_type: 'container_image'
+      gates:
+        - 'security-gate'
+        - 'supply-chain-gate'
+        - 'compliance-gate'
+      mandatory: true
+
+    # Kubernetes Deployments
+    - resource_type: 'k8s_deployment'
+      gates:
+        - 'security-gate'
+        - 'performance-gate'
+        - 'compliance-gate'
+      mandatory: true
+
+    # Policy Updates
+    - resource_type: 'policy_update'
+      gates:
+        - 'compliance-gate'
+        - 'security-gate'
+      mandatory: true
+      require_approval: true
+
+    # Configuration Changes
+    - resource_type: 'config_change'
+      gates:
+        - 'security-gate'
+      mandatory: true
+      environment_specific:
+        production:
+          require_approval: true
+          additional_gates: ['compliance-gate']
+
+    # Helm Charts
+    - resource_type: 'helm_chart'
+      gates:
+        - 'security-gate'
+        - 'supply-chain-gate'
+      mandatory: true
+
+  default_gates:
+    - 'security-gate'
+
+  bypass_rules:
+    emergency_only: true
+    require_approval: true
+    require_reason: true
+    audit_level: 'critical'
