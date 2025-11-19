@@ -1,0 +1,477 @@
+# Supply Chain Testing Configuration
+apiVersion: v1
+kind: SupplyChainTest
+metadata:
+  name: complete-supply-chain-tests
+  version: '1.0.0'
+  description: '完整的 YAML skills 供應鏈測試套件'
+  labels:
+    environment: production
+    compliance: soc2
+    security-level: high
+  annotations:
+    owner: 'platform-team@agency.gov'
+    documentation: 'https://docs.agency.gov/testing'
+    last-updated: '2025-01-04'
+
+# 測試階段定義
+testing_phases:
+  pre_commit:
+    description: '提交前測試'
+    enabled: true
+    tests:
+      - yaml_syntax_validation
+      - secret_detection
+      - pre_commit_hooks
+    timeout: 60
+    fail_fast: true
+
+  build_time:
+    description: '建置時測試'
+    enabled: true
+    depends_on: [pre_commit]
+    tests:
+      - docker_build_test
+      - image_security_scan
+      - dependency_scan
+      - unit_tests
+    timeout: 300
+
+  deployment_time:
+    description: '部署時測試'
+    enabled: true
+    depends_on: [build_time]
+    tests:
+      - kubernetes_manifest_validation
+      - helm_chart_validation
+      - kustomize_build_test
+      - deployment_dry_run
+    timeout: 180
+
+  runtime:
+    description: '執行時測試'
+    enabled: true
+    depends_on: [deployment_time]
+    tests:
+      - integration_tests
+      - smoke_tests
+      - health_checks
+      - api_tests
+    timeout: 600
+
+  post_deployment:
+    description: '部署後測試'
+    enabled: true
+    depends_on: [runtime]
+    tests:
+      - security_posture_validation
+      - compliance_checks
+      - performance_baseline
+      - monitoring_validation
+    timeout: 300
+
+# 全域配置
+global:
+  timeouts:
+    default: 300s
+    security_scan: 600s
+    integration_test: 900s
+    performance_test: 1200s
+
+  parallel_execution: true
+  fail_fast: false
+  max_concurrent_jobs: 5
+
+  notifications:
+    slack:
+      webhook: '${SLACK_WEBHOOK_URL}'
+      channels:
+        - '#security'
+        - '#devops'
+        - '#platform-engineering'
+      on_failure: true
+      on_success: false
+
+    email:
+      recipients:
+        - 'security@agency.gov'
+        - 'devops@agency.gov'
+        - 'platform-team@agency.gov'
+      on_failure: true
+      on_success: false
+
+    github:
+      create_issue: true
+      labels: ['test-failure', 'supply-chain']
+      assignees: ['platform-team']
+
+# 測試階段詳細配置
+stages:
+  - name: pre-build
+    description: '建置前檢查'
+    required: true
+    tests:
+      - syntax_validation
+      - linting
+      - secret_detection
+      - license_check
+    quality_gates:
+      - type: 'syntax_errors'
+        threshold: 0
+      - type: 'secrets_found'
+        threshold: 0
+
+  - name: build-security
+    description: '建置階段安全檢查'
+    required: true
+    depends_on: [pre-build]
+    tests:
+      - sast_scan
+      - dependency_scan
+      - container_scan
+      - sbom_generation
+    quality_gates:
+      - type: 'critical_vulnerabilities'
+        threshold: 0
+      - type: 'high_vulnerabilities'
+        threshold: 5
+      - type: 'license_violations'
+        threshold: 0
+
+  - name: post-build
+    description: '建置後測試'
+    required: true
+    depends_on: [build-security]
+    tests:
+      - unit_tests
+      - code_coverage
+      - integration_tests
+      - artifact_signing
+    quality_gates:
+      - type: 'code_coverage'
+        threshold: 80
+      - type: 'test_pass_rate'
+        threshold: 100
+
+  - name: deployment-tests
+    description: '部署測試'
+    required: false
+    depends_on: [post-build]
+    tests:
+      - manifest_validation
+      - policy_compliance
+      - dry_run_deployment
+      - rollback_test
+
+  - name: runtime-monitoring
+    description: '運行時監控'
+    required: false
+    depends_on: [deployment-tests]
+    tests:
+      - runtime_security_scan
+      - network_policy_test
+      - resource_monitoring
+      - log_analysis
+
+# 測試範本定義
+templates:
+  security-scan:
+    image: 'security-tools:latest'
+    resources:
+      requests:
+        memory: '512Mi'
+        cpu: '500m'
+      limits:
+        memory: '2Gi'
+        cpu: '1000m'
+    environment:
+      SCAN_TYPE: 'full'
+      SEVERITY_THRESHOLD: 'high'
+
+  integration-test:
+    image: 'test-runner:latest'
+    resources:
+      requests:
+        memory: '1Gi'
+        cpu: '1000m'
+      limits:
+        memory: '4Gi'
+        cpu: '2000m'
+    environment:
+      TEST_ENV: 'integration'
+      PARALLEL_TESTS: 'true'
+
+  compliance-check:
+    image: 'compliance-scanner:latest'
+    resources:
+      requests:
+        memory: '256Mi'
+        cpu: '250m'
+      limits:
+        memory: '1Gi'
+        cpu: '500m'
+    environment:
+      COMPLIANCE_FRAMEWORK: 'soc2'
+      POLICY_VERSION: 'v1.0.0'
+
+# 環境配置
+environments:
+  development:
+    skip_tests:
+      - performance
+      - load
+      - stress
+    security_level: medium
+    parallel_execution: true
+
+  staging:
+    skip_tests:
+      - load
+    security_level: high
+    parallel_execution: true
+    require_approval: false
+
+  production:
+    skip_tests: []
+    security_level: critical
+    parallel_execution: false
+    require_approval: true
+    approvers:
+      - 'security-team'
+      - 'platform-lead'
+
+# 工具鏈整合
+tools_integration:
+  linters:
+    yamllint:
+      config: '.yamllint.yml'
+      rules: 'strict'
+    ansible-lint:
+      config: '.ansible-lint'
+    helm-lint:
+      strict: true
+    kustomize-lint:
+      enable_alpha_plugins: false
+
+  security_scanners:
+    snyk:
+      org: 'agency-platform'
+      severity_threshold: 'high'
+      fail_on: 'upgradable'
+
+    trivy:
+      security_checks: ['vuln', 'config', 'secret']
+      severity: ['CRITICAL', 'HIGH', 'MEDIUM']
+      ignore_unfixed: false
+
+    clair:
+      update_db: true
+      confidence_threshold: 'High'
+
+    checkov:
+      framework: ['kubernetes', 'dockerfile']
+      soft_fail: false
+
+  testing_frameworks:
+    pytest:
+      config: 'pytest.ini'
+      markers: ['unit', 'integration', 'smoke']
+
+    jest:
+      config: 'jest.config.js'
+      coverage: true
+
+    helm-unittest:
+      strict: true
+
+    conftest:
+      policy_dir: 'policies/'
+      namespace: 'main'
+
+# 品質閘門
+quality_gates:
+  security:
+    critical_vulnerabilities: 0
+    high_vulnerabilities: 5
+    medium_vulnerabilities: 20
+    secret_leaks: 0
+
+  coverage:
+    minimum_percentage: 80
+    trend_decrease_threshold: 5
+    branch_coverage: 75
+
+  performance:
+    response_time_p95: 500ms
+    response_time_p99: 1000ms
+    error_rate_threshold: 1%
+    throughput_min: 1000
+
+  reliability:
+    test_pass_rate: 100%
+    flaky_test_threshold: 2%
+    mean_time_to_recovery: 30m
+
+  compliance:
+    policy_violations: 0
+    license_issues: 0
+    audit_trail_complete: true
+
+# 報告配置
+reporting:
+  formats:
+    - junit
+    - json
+    - html
+    - markdown
+    - sarif
+
+  artifacts:
+    retention_days: 90
+    storage:
+      type: 's3'
+      bucket: 'test-results-bucket'
+      region: 'us-east-1'
+
+  dashboards:
+    grafana:
+      enabled: true
+      dashboard_id: 'supply-chain-tests'
+
+    kibana:
+      enabled: true
+      index_pattern: 'test-results-*'
+
+  metrics:
+    prometheus:
+      enabled: true
+      port: 9090
+      path: '/metrics'
+
+# 供應鏈安全配置
+supply_chain:
+  sbom:
+    generate: true
+    format: ['cyclonedx', 'spdx']
+    include_dependencies: true
+
+  provenance:
+    generate: true
+    sign: true
+    keyless: false
+    key_path: '${SIGNING_KEY_PATH}'
+
+  attestation:
+    generate: true
+    format: 'in-toto'
+    predicate_type: 'https://slsa.dev/provenance/v0.2'
+
+  signing:
+    tool: 'cosign'
+    key_provider: 'kms'
+    kms_key: '${KMS_KEY_ID}'
+
+  verification:
+    verify_signatures: true
+    verify_provenance: true
+    verify_sbom: true
+    policy_file: 'policies/supply-chain-policy.yaml'
+
+# 相依性管理
+dependency_management:
+  allowed_sources:
+    - 'docker.io'
+    - 'gcr.io'
+    - 'ghcr.io'
+    - 'agency-registry.io'
+
+  blocked_sources:
+    - 'unverified-registry'
+
+  vulnerability_db:
+    - 'nvd'
+    - 'github-advisory'
+    - 'osv'
+
+  license_policy:
+    allowed:
+      - 'MIT'
+      - 'Apache-2.0'
+      - 'BSD-3-Clause'
+    blocked:
+      - 'GPL-3.0'
+      - 'AGPL-3.0'
+    require_approval:
+      - 'LGPL-2.1'
+
+# 監控與可觀測性
+observability:
+  tracing:
+    enabled: true
+    jaeger_endpoint: 'http://jaeger:14268/api/traces'
+    sample_rate: 0.1
+
+  logging:
+    structured: true
+    format: 'json'
+    level: 'info'
+    outputs:
+      - 'console'
+      - 'file'
+      - 'elasticsearch'
+
+  metrics:
+    enabled: true
+    export_interval: 60s
+    collectors:
+      - 'prometheus'
+      - 'datadog'
+
+# 清理策略
+cleanup:
+  after_success: true
+  after_failure: false
+  keep_artifacts: 30d
+  actions:
+    - remove_temp_files
+    - cleanup_containers
+    - clear_cache
+    - archive_results
+
+# 合規性框架
+compliance_frameworks:
+  soc2:
+    enabled: true
+    controls:
+      - 'CC6.1'
+      - 'CC6.6'
+      - 'CC7.2'
+    evidence_collection: true
+
+  pci_dss:
+    enabled: false
+    version: '4.0'
+
+  hipaa:
+    enabled: false
+
+  gdpr:
+    enabled: true
+    data_protection: true
+
+# 自動化修復
+auto_remediation:
+  enabled: true
+  auto_fix:
+    - 'dependency_updates'
+    - 'linting_issues'
+    - 'formatting'
+
+  require_approval:
+    - 'security_patches'
+    - 'breaking_changes'
+
+  create_pull_request: true
+  pr_labels:
+    - 'auto-remediation'
+    - 'security'

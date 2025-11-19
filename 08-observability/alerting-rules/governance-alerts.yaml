@@ -1,0 +1,306 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: governance-prometheus-rules
+  namespace: observability
+  labels:
+    app: prometheus
+    component: rules
+data:
+  governance-alerts.yaml: |
+    groups:
+      - name: ai_governance_health
+        interval: 30s
+        rules:
+          - alert: GovernancePolicyEvaluationFailure
+            expr: rate(governance_policy_evaluation_failures_total[5m]) > 0.1
+            for: 5m
+            labels:
+              severity: high
+              component: policy-evaluator
+            annotations:
+              summary: "High rate of governance policy evaluation failures"
+              description: "Policy evaluation failure rate is {{ $value }} failures/sec for the last 5 minutes"
+              runbook_url: "https://docs.example.com/runbooks/governance/policy-evaluation-failure"
+
+          - alert: RAGDecisionLowConfidence
+            expr: histogram_quantile(0.95, rate(rag_decision_confidence_bucket[10m])) < 0.85
+            for: 10m
+            labels:
+              severity: medium
+              component: rag-decision-support
+            annotations:
+              summary: "RAG decision confidence below threshold"
+              description: "95th percentile RAG confidence is {{ $value }}, below 0.85 threshold"
+              runbook_url: "https://docs.example.com/runbooks/governance/rag-low-confidence"
+
+          - alert: AutoRemediationHighFailureRate
+            expr: rate(auto_remediation_failures_total[15m]) / rate(auto_remediation_attempts_total[15m]) > 0.2
+            for: 15m
+            labels:
+              severity: high
+              component: auto-remediation
+            annotations:
+              summary: "High auto-remediation failure rate"
+              description: "Auto-remediation failure rate is {{ $value | humanizePercentage }} over 15 minutes"
+              runbook_url: "https://docs.example.com/runbooks/governance/auto-remediation-failure"
+
+          - alert: PolicyViolationSurge
+            expr: increase(governance_policy_violations_total[1h]) > 100
+            for: 5m
+            labels:
+              severity: medium
+              component: policy-evaluator
+            annotations:
+              summary: "Surge in policy violations detected"
+              description: "{{ $value }} policy violations in the last hour"
+              runbook_url: "https://docs.example.com/runbooks/governance/violation-surge"
+
+      - name: security_compliance
+        interval: 1m
+        rules:
+          - alert: CriticalSecurityViolation
+            expr: governance_policy_violations_total{severity="critical"} > 0
+            for: 1m
+            labels:
+              severity: critical
+              component: security
+            annotations:
+              summary: "Critical security violation detected"
+              description: "{{ $labels.policy }} violation detected in {{ $labels.namespace }}"
+              runbook_url: "https://docs.example.com/runbooks/security/critical-violation"
+
+          - alert: PrivilegedContainerDetected
+            expr: governance_security_privileged_containers_total > 0
+            for: 5m
+            labels:
+              severity: high
+              component: security
+            annotations:
+              summary: "Privileged containers detected"
+              description: "{{ $value }} privileged containers running in cluster"
+              runbook_url: "https://docs.example.com/runbooks/security/privileged-containers"
+
+          - alert: RootContainerRunning
+            expr: governance_security_root_containers_total > 0
+            for: 5m
+            labels:
+              severity: high
+              component: security
+            annotations:
+              summary: "Containers running as root detected"
+              description: "{{ $value }} containers running as root user"
+              runbook_url: "https://docs.example.com/runbooks/security/root-containers"
+
+          - alert: ImageWithLatestTag
+            expr: governance_security_latest_tag_usage_total{namespace=~"prod-.*"} > 0
+            for: 10m
+            labels:
+              severity: medium
+              component: security
+            annotations:
+              summary: "Production containers using :latest tag"
+              description: "{{ $value }} production containers using :latest tag"
+              runbook_url: "https://docs.example.com/runbooks/security/latest-tag"
+
+      - name: naming_governance
+        interval: 1m
+        rules:
+          - alert: NamingConventionViolation
+            expr: increase(governance_naming_violations_total[5m]) > 5
+            for: 5m
+            labels:
+              severity: medium
+              component: naming-governance
+            annotations:
+              summary: "Multiple naming convention violations"
+              description: "{{ $value }} naming violations in the last 5 minutes"
+              runbook_url: "https://docs.example.com/runbooks/governance/naming-violations"
+
+          - alert: UnlabeledResourceCreated
+            expr: increase(governance_unlabeled_resources_total[10m]) > 10
+            for: 10m
+            labels:
+              severity: low
+              component: labeling
+            annotations:
+              summary: "Resources created without required labels"
+              description: "{{ $value }} resources created without required labels"
+              runbook_url: "https://docs.example.com/runbooks/governance/unlabeled-resources"
+
+      - name: remediation_performance
+        interval: 30s
+        rules:
+          - alert: RemediationQueueBacklog
+            expr: governance_remediation_queue_size > 50
+            for: 10m
+            labels:
+              severity: medium
+              component: auto-remediation
+            annotations:
+              summary: "Auto-remediation queue backlog"
+              description: "{{ $value }} items in remediation queue for over 10 minutes"
+              runbook_url: "https://docs.example.com/runbooks/governance/remediation-backlog"
+
+          - alert: SlowRemediationProcessing
+            expr: rate(governance_remediation_processing_duration_seconds_sum[5m]) / rate(governance_remediation_processing_duration_seconds_count[5m]) > 300
+            for: 10m
+            labels:
+              severity: medium
+              component: auto-remediation
+            annotations:
+              summary: "Slow remediation processing"
+              description: "Average remediation time is {{ $value | humanizeDuration }} (threshold: 5m)"
+              runbook_url: "https://docs.example.com/runbooks/governance/slow-remediation"
+
+          - alert: RemediationPRCreationFailure
+            expr: increase(governance_remediation_pr_creation_failures_total[15m]) > 3
+            for: 5m
+            labels:
+              severity: high
+              component: auto-remediation
+            annotations:
+              summary: "Auto-remediation PR creation failures"
+              description: "{{ $value }} PR creation failures in the last 15 minutes"
+              runbook_url: "https://docs.example.com/runbooks/governance/pr-creation-failure"
+
+      - name: rag_performance
+        interval: 1m
+        rules:
+          - alert: RAGRetrievalLatencyHigh
+            expr: histogram_quantile(0.99, rate(rag_document_retrieval_duration_seconds_bucket[5m])) > 2
+            for: 5m
+            labels:
+              severity: medium
+              component: rag-decision-support
+            annotations:
+              summary: "High RAG document retrieval latency"
+              description: "99th percentile retrieval latency is {{ $value }}s (threshold: 2s)"
+              runbook_url: "https://docs.example.com/runbooks/rag/high-latency"
+
+          - alert: RAGDecisionLogWriteFailure
+            expr: increase(rag_decision_log_write_failures_total[10m]) > 0
+            for: 5m
+            labels:
+              severity: high
+              component: rag-decision-support
+            annotations:
+              summary: "RAG decision log write failures"
+              description: "{{ $value }} decision log write failures detected"
+              runbook_url: "https://docs.example.com/runbooks/rag/log-write-failure"
+
+          - alert: RAGRetrievalNoResults
+            expr: rate(rag_retrieval_no_results_total[15m]) > 0.3
+            for: 15m
+            labels:
+              severity: low
+              component: rag-decision-support
+            annotations:
+              summary: "High rate of RAG retrievals with no results"
+              description: "{{ $value | humanizePercentage }} of retrievals returning no results"
+              runbook_url: "https://docs.example.com/runbooks/rag/no-results"
+
+      - name: sla_monitoring
+        interval: 1m
+        rules:
+          - alert: GovernanceSLAViolation
+            expr: |
+              (
+                sum(rate(governance_policy_evaluation_success_total[5m]))
+                /
+                sum(rate(governance_policy_evaluation_total[5m]))
+              ) < 0.99
+            for: 10m
+            labels:
+              severity: high
+              component: sla
+            annotations:
+              summary: "Governance SLA violation (99% availability)"
+              description: "Policy evaluation success rate is {{ $value | humanizePercentage }} (target: 99%)"
+              runbook_url: "https://docs.example.com/runbooks/sla/governance-violation"
+
+          - alert: MeanTimeToRemediation
+            expr: |
+              (
+                sum(rate(governance_remediation_duration_seconds_sum[1h]))
+                /
+                sum(rate(governance_remediation_duration_seconds_count[1h]))
+              ) > 3600
+            for: 30m
+            labels:
+              severity: medium
+              component: sla
+            annotations:
+              summary: "Mean time to remediation exceeds 1 hour"
+              description: "Average remediation time is {{ $value | humanizeDuration }}"
+              runbook_url: "https://docs.example.com/runbooks/sla/mttr-violation"
+
+      - name: audit_trail
+        interval: 5m
+        rules:
+          - alert: AuditLogVolumeLow
+            expr: rate(governance_audit_events_total[1h]) < 1
+            for: 1h
+            labels:
+              severity: medium
+              component: audit
+            annotations:
+              summary: "Low audit log volume detected"
+              description: "Only {{ $value }} audit events/sec over the last hour"
+              runbook_url: "https://docs.example.com/runbooks/audit/low-volume"
+
+          - alert: AuditLogGapsDetected
+            expr: absent_over_time(governance_audit_events_total[30m])
+            for: 10m
+            labels:
+              severity: high
+              component: audit
+            annotations:
+              summary: "Gaps in audit log detected"
+              description: "No audit events recorded for 30 minutes"
+              runbook_url: "https://docs.example.com/runbooks/audit/log-gaps"
+
+  recording-rules.yaml: |
+    groups:
+      - name: governance_recording_rules
+        interval: 30s
+        rules:
+          # Policy evaluation success rate
+          - record: governance:policy_evaluation:success_rate
+            expr: |
+              sum(rate(governance_policy_evaluation_success_total[5m]))
+              /
+              sum(rate(governance_policy_evaluation_total[5m]))
+
+          # Auto-remediation success rate
+          - record: governance:auto_remediation:success_rate
+            expr: |
+              sum(rate(auto_remediation_success_total[5m]))
+              /
+              sum(rate(auto_remediation_attempts_total[5m]))
+
+          # Average RAG confidence
+          - record: governance:rag:average_confidence
+            expr: |
+              sum(rate(rag_decision_confidence_sum[5m]))
+              /
+              sum(rate(rag_decision_confidence_count[5m]))
+
+          # Policy violations by severity
+          - record: governance:violations:by_severity
+            expr: |
+              sum by (severity) (rate(governance_policy_violations_total[5m]))
+
+          # Remediation queue utilization
+          - record: governance:remediation:queue_utilization
+            expr: |
+              governance_remediation_queue_size
+              /
+              governance_remediation_queue_capacity
+
+          # Mean time to remediation (MTTR)
+          - record: governance:mttr:seconds
+            expr: |
+              sum(rate(governance_remediation_duration_seconds_sum[1h]))
+              /
+              sum(rate(governance_remediation_duration_seconds_count[1h]))

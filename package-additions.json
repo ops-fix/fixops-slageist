@@ -1,0 +1,58 @@
+{
+  "name": "autonomous-governance-platform-additions",
+  "version": "2.0.0",
+  "description": "自主治理平台 - 附加依赖和工具配置",
+  "additions": {
+    "security": {
+      "dependencies": {
+        "@sigstore/sign": "^2.3.0",
+        "@sigstore/verify": "^2.3.0",
+        "@in-toto/attestation": "^1.0.0",
+        "sbom-tool": "^1.0.0"
+      },
+      "description": "供应链安全与签名验证工具"
+    },
+    "observability": {
+      "dependencies": {
+        "@opentelemetry/api": "^1.9.0",
+        "@opentelemetry/auto-instrumentations-node": "^0.45.0",
+        "prom-client": "^15.1.0"
+      },
+      "description": "可观测性与监控工具"
+    },
+    "evolution": {
+      "dependencies": {
+        "temporalio": "^1.9.0",
+        "node-cron": "^3.0.3",
+        "chokidar": "^4.0.0"
+      },
+      "description": "自动演化与工作流引擎"
+    },
+    "compliance": {
+      "dependencies": {
+        "opa-wasm": "^1.0.0",
+        "js-yaml": "^4.1.0",
+        "ajv": "^8.12.0"
+      },
+      "description": "合规性检查与策略验证"
+    }
+  },
+  "scripts": {
+    "security:scan": "npm run sbom:generate && npm audit --audit-level high",
+    "compliance:verify": "node scripts/compliance-verifier.js",
+    "evolution:analyze": "node scripts/evolution-analyzer.js",
+    "observability:setup": "node scripts/observability-setup.js"
+  },
+  "config": {
+    "autoUpdate": {
+      "enabled": true,
+      "schedule": "0 2 * * *",
+      "securityPatches": "immediate"
+    },
+    "security": {
+      "sbomGeneration": true,
+      "vulnerabilityScanning": true,
+      "signatureVerification": true
+    }
+  }
+}

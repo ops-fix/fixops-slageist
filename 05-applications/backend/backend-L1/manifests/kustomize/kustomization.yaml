@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: backend-l1
+namespace: 05-applications-backend
+commonLabels:
+  app.kubernetes.io/name: backend
+  app.kubernetes.io/part-of: 05-applications
+  app.kubernetes.io/layer: L1
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

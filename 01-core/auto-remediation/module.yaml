@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'auto-remediation'
+  owner: 'platform-core-team@ops-core.io'
+  description: 'Autonomous self-healing and PR automation without agent dependency'
+  tags: ['domain:core', 'tiered:L1-L5', 'cost-optimization:agent-free']
+spec:
+  moduleIdBase: 'core.auto-remediation'
+  tiers:
+    - name: L1
+      moduleId: 'core.auto-remediation@L1'
+      path: 'auto-remediation-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'unit-tests']
