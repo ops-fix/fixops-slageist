@@ -1,0 +1,461 @@
+---
+apiVersion: architect.platform/v1alpha2
+kind: InterfaceSpecification
+metadata:
+  name: l1-l2-interface-spec
+  description: 'Level 1 和 Level 2 之間的完整接口定義'
+  version: '1.0.0'
+
+spec:
+  # 接口概述
+  overview:
+    purpose: '定義 Level 1 胚胎期與 Level 2 幼體期之間的數據流、通信協議與演化通道'
+    compatibility: '雙向兼容 - L1 可降級，L2 可升級'
+    migration_strategy: '漸進式演化，零停機升級'
+
+  # ====================================
+  # 數據接口
+  # ====================================
+  data_interfaces:
+    # 事件接口
+    - name: 'Event Interface'
+      direction: 'L1 → L2'
+      protocol: 'CloudEvents 1.0'
+      transport: 'NATS JetStream'
+
+      l1_output:
+        format: 'cloudevents+json'
+        schema_version: '1.0'
+        example: |
+          {
+            "specversion": "1.0",
+            "type": "governance.config.change",
+            "source": "l1-core-cell",
+            "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "time": "2025-11-02T10:30:00Z",
+            "datacontenttype": "application/json",
+            "data": {
+              "resource": "deployment/app",
+              "change_type": "update",
+              "namespace": "production"
+            }
+          }
+
+      l2_input:
+        format: 'cloudevents+json'
+        schema_version: '1.0'
+        enrichment:
+          - 'context_metadata'
+          - 'correlation_id'
+          - 'pattern_tags'
+        example: |
+          {
+            "specversion": "1.0",
+            "type": "governance.config.change",
+            "source": "l2-sensor-cell",
+            "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "time": "2025-11-02T10:30:00Z",
+            "datacontenttype": "application/json",
+            "data": {
+              "resource": "deployment/app",
+              "change_type": "update",
+              "namespace": "production"
+            },
+            "context": {
+              "related_events": ["evt-123", "evt-456"],
+              "pattern_id": "pattern-deploy-update",
+              "confidence": 0.92
+            }
+          }
+
+      transformation:
+        l1_to_l2: 'add_context_enrichment'
+        l2_to_l1: 'strip_context_metadata'
+
+    # DNA 基因接口
+    - name: 'DNA Gene Interface'
+      direction: 'bidirectional'
+      format: 'Base64 encoded YAML'
+
+      l1_genes:
+        encoding: 'base64'
+        compression: 'gzip'
+        structure: |
+          GENE:<gene_name>:V<version>:<base64_payload>
+
+        example_gene: |
+          GENE:security-policy:V1.0:H4sIAAAAAAAAA...
+
+      l2_genes:
+        encoding: 'base64'
+        compression: 'gzip'
+        extensions:
+          - 'learning_metadata'
+          - 'optimization_hints'
+          - 'evolution_history'
+
+        structure: |
+          GENE:<gene_name>:V<version>:<base64_payload>:<metadata>
+
+      compatibility:
+        backward: true
+        forward: false # L1 cannot process L2 specific genes
+        fallback: 'ignore_unknown_extensions'
+
+    # 狀態接口
+    - name: 'State Interface'
+      direction: 'bidirectional'
+      protocol: 'gRPC'
+      format: 'Protocol Buffers'
+
+      messages:
+        - name: 'CellState'
+          direction: 'L1 ↔ L2'
+          fields:
+            - name: 'cell_id'
+              type: 'string'
+              required: true
+            - name: 'health_status'
+              type: 'enum'
+              values: ['healthy', 'degraded', 'unhealthy']
+            - name: 'metrics'
+              type: 'map<string, double>'
+            - name: 'last_heartbeat'
+              type: 'timestamp'
+
+        - name: 'GovernanceDecision'
+          direction: 'L1 ↔ L2'
+          fields:
+            - name: 'decision_id'
+              type: 'string'
+            - name: 'policy_name'
+              type: 'string'
+            - name: 'result'
+              type: 'enum'
+              values: ['allow', 'deny', 'defer']
+            - name: 'confidence'
+              type: 'double' # L2 only, ignored by L1
+            - name: 'reasoning'
+              type: 'string' # L2 only, ignored by L1
+
+  # ====================================
+  # 通信接口
+  # ====================================
+  communication_interfaces:
+    # 細胞間通信
+    - name: 'Inter-Cell Communication'
+      l1_model: 'synchronous_rpc'
+      l2_model: 'asynchronous_event_driven'
+
+      l1_communication:
+        protocol: 'HTTP/1.1'
+        pattern: 'request-response'
+        timeout: '5s'
+        retry: '3 attempts'
+
+      l2_communication:
+        protocol: 'gRPC + NATS PubSub'
+        patterns:
+          - 'request-response' # 向後兼容
+          - 'pub-sub'
+          - 'fire-and-forget'
+        timeout: '30s'
+        retry: 'exponential backoff'
+
+      bridge:
+        enabled: true
+        description: 'L1 細胞可通過橋接與 L2 細胞通信'
+        adapter: 'governance-comm-bridge'
+        conversion:
+          http_to_grpc: true
+          sync_to_async: true
+
+    # 事件總線
+    - name: 'Event Bus'
+      l1_bus: 'simple_channel'
+      l2_bus: 'nats_jetstream'
+
+      l1_bus_spec:
+        implementation: 'in-memory channels'
+        persistence: false
+        ordering: 'best_effort'
+        capacity: 1000
+
+      l2_bus_spec:
+        implementation: 'NATS JetStream'
+        persistence: true
+        retention: '24h'
+        ordering: 'strict'
+        subjects:
+          - 'governance.events.raw' # L1 compatible
+          - 'governance.events.enriched' # L2 specific
+          - 'governance.events.correlated' # L2 specific
+          - 'governance.reflexes.triggered' # L2 specific
+          - 'governance.patterns.detected' # L2 specific
+
+      migration:
+        phase_1: 'L1 繼續使用內存通道'
+        phase_2: 'L1 寫入 NATS，但不訂閱 L2 專用主題'
+        phase_3: 'L1 可選訂閱 L2 主題（如果升級）'
+
+  # ====================================
+  # 服務接口
+  # ====================================
+  service_interfaces:
+    # 策略評估服務
+    - name: 'Policy Evaluation Service'
+      endpoint: '/api/v1/policy/evaluate'
+      method: 'POST'
+
+      l1_api:
+        request:
+          policy_name: 'string'
+          resource: 'object'
+          action: 'string'
+        response:
+          decision: 'enum(allow|deny|defer)'
+          reason: 'string'
+
+      l2_api:
+        request:
+          policy_name: 'string'
+          resource: 'object'
+          action: 'string'
+          context: 'object' # optional
+        response:
+          decision: 'enum(allow|deny|defer)'
+          reason: 'string'
+          confidence: 'double' # L2 specific
+          related_patterns: 'array<string>' # L2 specific
+          learning_feedback: 'object' # L2 specific
+
+      compatibility:
+        l1_to_l2: 'L2 API 接受 L1 請求（忽略擴展字段）'
+        l2_to_l1: 'L2 響應可降級為 L1 格式（移除擴展字段）'
+
+    # 健康檢查服務
+    - name: 'Health Check Service'
+      endpoint: '/health'
+      method: 'GET'
+
+      l1_response:
+        status: 'enum(healthy|unhealthy)'
+        uptime: 'duration'
+        version: 'string'
+
+      l2_response:
+        status: 'enum(healthy|degraded|unhealthy)'
+        uptime: 'duration'
+        version: 'string'
+        components: # L2 specific
+          - name: 'sensor'
+            status: 'string'
+          - name: 'reflex'
+            status: 'string'
+          - name: 'memory'
+            status: 'string'
+          - name: 'learning'
+            status: 'string'
+        fitness_score: 'double' # L2 specific
+
+    # 指標導出服務
+    - name: 'Metrics Export Service'
+      endpoint: '/metrics'
+      method: 'GET'
+      format: 'Prometheus text'
+
+      l1_metrics:
+        - 'governance_policy_evaluations_total'
+        - 'governance_decisions_total'
+        - 'governance_cell_health_status'
+        - 'governance_event_processing_duration_seconds'
+
+      l2_metrics:
+        - 'governance_policy_evaluations_total' # 繼承
+        - 'governance_decisions_total' # 繼承
+        - 'governance_cell_health_status' # 繼承
+        - 'governance_event_processing_duration_seconds' # 繼承
+        - 'governance_reflex_arc_executions_total' # 新增
+        - 'governance_reflex_arc_latency_seconds' # 新增
+        - 'governance_pattern_detections_total' # 新增
+        - 'governance_memory_events_stored_total' # 新增
+        - 'governance_learning_cycles_total' # 新增
+
+  # ====================================
+  # 演化通道
+  # ====================================
+  evolution_channels:
+    # 升級通道
+    - name: 'L1 to L2 Upgrade Channel'
+      direction: 'L1 → L2'
+      type: 'evolutionary_upgrade'
+
+      triggers:
+        automatic:
+          - condition: 'l1_uptime > 72h AND health_score > 0.95'
+            action: 'notify_readiness'
+        manual:
+          - action: 'execute_upgrade_script'
+            script: 'init/.architect.init.d/L1-L2-upgrade.sh'
+
+      data_migration:
+        dna_genes:
+          strategy: 'copy_and_extend'
+          preserve_l1_genes: true
+          add_l2_genes: true
+
+        cell_states:
+          strategy: 'transform'
+          transformations:
+            - 'core_cell → [sensor, reflex, memory, learning]'
+
+        event_history:
+          strategy: 'migrate_to_persistent_storage'
+          source: 'in-memory'
+          destination: 'badger_db'
+          max_age: '24h'
+
+      validation:
+        pre_upgrade:
+          - 'check_resource_availability'
+          - 'validate_l1_health'
+          - 'backup_current_state'
+
+        post_upgrade:
+          - 'verify_l2_cells_running'
+          - 'validate_event_flow'
+          - 'test_reflex_arcs'
+          - 'monitor_stability_24h'
+
+    # 降級通道
+    - name: 'L2 to L1 Rollback Channel'
+      direction: 'L2 → L1'
+      type: 'emergency_rollback'
+
+      triggers:
+        automatic:
+          - condition: 'health_score < 0.80 for 5m'
+            action: 'initiate_rollback'
+          - condition: 'error_rate > 0.05 for 2m'
+            action: 'initiate_rollback'
+
+        manual:
+          - action: 'execute_rollback_script'
+
+      data_handling:
+        l2_specific_data:
+          memories:
+            action: 'archive'
+            location: 's3://governance-archive/l2-memories/'
+
+          learned_patterns:
+            action: 'export'
+            format: 'yaml'
+            location: 's3://governance-archive/l2-patterns/'
+
+          reflex_optimizations:
+            action: 'discard'
+            reason: 'l1_incompatible'
+
+        preserved_data:
+          - 'l1_compatible_genes'
+          - 'policy_decisions_log'
+          - 'governance_metrics'
+
+      recovery:
+        restore_from_backup: true
+        backup_age: '< 24h'
+        expected_duration: '15m'
+
+  # ====================================
+  # 兼容性矩陣
+  # ====================================
+  compatibility_matrix:
+    l1_features:
+      - feature: 'dna_expression'
+        l1_support: 'full'
+        l2_support: 'full'
+        bidirectional: true
+
+      - feature: 'basic_policy_eval'
+        l1_support: 'full'
+        l2_support: 'enhanced'
+        bidirectional: true
+
+      - feature: 'simple_event_intake'
+        l1_support: 'full'
+        l2_support: 'superseded'
+        l1_to_l2: true
+        l2_to_l1: 'degraded'
+
+    l2_features:
+      - feature: 'multi_source_sensing'
+        l1_support: 'none'
+        l2_support: 'full'
+        fallback_l1: 'single_source_only'
+
+      - feature: 'reflex_arcs'
+        l1_support: 'none'
+        l2_support: 'full'
+        fallback_l1: 'simple_rules'
+
+      - feature: 'event_memory'
+        l1_support: 'none'
+        l2_support: 'full'
+        fallback_l1: 'no_persistence'
+
+      - feature: 'pattern_learning'
+        l1_support: 'none'
+        l2_support: 'full'
+        fallback_l1: 'disabled'
+
+  # ====================================
+  # 測試與驗證
+  # ====================================
+  testing:
+    # 接口測試套件
+    test_suites:
+      - name: 'L1 L2 Interoperability Test'
+        description: '驗證 L1 和 L2 可以共存並通信'
+        scenarios:
+          - 'L1 core cell sends event to L2 sensor cell'
+          - 'L2 reflex cell makes decision, L1 core cell acknowledges'
+          - 'L1 and L2 both respond to same policy query'
+
+      - name: 'Upgrade Compatibility Test'
+        description: '驗證升級過程中的數據完整性'
+        scenarios:
+          - 'L1 events preserved during upgrade'
+          - 'L1 genes successfully migrated to L2'
+          - 'No data loss during cell differentiation'
+
+      - name: 'Rollback Safety Test'
+        description: '驗證降級不會破壞系統'
+        scenarios:
+          - 'L2 memories properly archived'
+          - 'L1 state successfully restored'
+          - 'System returns to stable L1 operation'
+
+    # 性能測試
+    performance_tests:
+      - name: 'Event Throughput During Transition'
+        baseline_l1: '100 events/sec'
+        target_l2: '1000 events/sec'
+        test_during: 'upgrade_execution'
+        acceptance: 'no_event_loss'
+
+      - name: 'Latency Comparison'
+        l1_baseline: 'p99 < 200ms'
+        l2_target: 'p99 < 100ms'
+        measurement_window: '1h'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM'
+  version: '1.0.0'
+  generated_at: '2025-11-02T00:00:00Z'
+  authors:
+    - 'Platform Architecture Team'
+  reviewers:
+    - name: 'API Standards Committee'
+      approved_at: '2025-11-02T00:00:00Z'
+  schema_version: 'v1alpha2'

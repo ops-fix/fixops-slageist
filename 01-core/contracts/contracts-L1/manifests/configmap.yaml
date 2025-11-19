@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: contracts-l1-config
+  namespace: ops-core
+  labels:
+    app: contracts-l1
+    tier: L1
+    component: contracts
+data:
+  log_level: 'info'
+  max_contracts_in_memory: '1000'

@@ -1,0 +1,21 @@
+{
+  "recommendations": [
+    "ms-vscode.vscode-typescript-next",
+    "bradlc.vscode-tailwindcss",
+    "esbenp.prettier-vscode",
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "redhat.vscode-yaml",
+    "ms-vscode.vscode-json",
+    "ms-azuretools.vscode-docker",
+    "github.vscode-github-actions",
+    "ms-vscode.azure-account",
+    "formulahendry.auto-rename-tag",
+    "christian-kohler.path-intellisense",
+    "ms-vscode.live-server",
+    "wayou.vscode-todo-highlight",
+    "usernamehw.errorlens",
+    "wix.vscode-import-cost",
+    "ms-vscode.vscode-json",
+    "ms-vscode.vscode-typescript-next"
+  ]
+}
