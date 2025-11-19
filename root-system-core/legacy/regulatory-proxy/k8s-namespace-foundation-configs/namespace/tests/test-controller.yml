@@ -1,0 +1,413 @@
+# 測試執行控制器配置
+apiVersion: v1
+kind: TestController
+metadata:
+  name: supply-chain-test-controller
+  version: '1.0.0'
+  labels:
+    component: test-controller
+    managed-by: platform-team
+
+# 執行策略
+controller:
+  execution_strategy: parallel
+  max_concurrent_jobs: 5
+  max_retry_attempts: 3
+
+  retry_policy:
+    max_attempts: 3
+    backoff_factor: 2
+    initial_delay: 5s
+    max_delay: 60s
+    retry_on:
+      - 'TransientError'
+      - 'NetworkError'
+      - 'TimeoutError'
+
+  # 資源管理
+  resource_management:
+    cpu_limit: '4000m'
+    memory_limit: '8Gi'
+    disk_limit: '50Gi'
+    gpu_enabled: false
+
+  # 調度策略
+  scheduling:
+    priority: high
+    preemption: false
+    node_selector:
+      workload: 'test'
+      tier: 'production'
+    tolerations:
+      - key: 'test-workload'
+        operator: 'Equal'
+        value: 'true'
+        effect: 'NoSchedule'
+
+# 條件執行規則
+conditions:
+  run_security_tests:
+    when:
+      - changed_files:
+          - 'src/**'
+          - 'Dockerfile'
+          - 'requirements.txt'
+          - 'package.json'
+          - 'go.mod'
+          - '*.yaml'
+          - '*.yml'
+      - branch:
+          - 'main'
+          - 'develop'
+          - 'release/*'
+      - pull_request: true
+
+  run_performance_tests:
+    when:
+      - branch:
+          - 'main'
+          - 'release/*'
+      - manual_trigger: true
+      - schedule: '0 0 * * 0' # 每週日午夜
+
+  run_compliance_tests:
+    when:
+      - schedule: '0 2 * * *' # 每日凌晨2點
+      - tag: 'v*'
+      - manual_trigger: true
+
+  run_integration_tests:
+    when:
+      - branch:
+          - 'main'
+          - 'develop'
+      - pull_request: true
+      - label: 'integration-test'
+
+  run_smoke_tests:
+    when:
+      - always: true
+
+# 測試選擇器
+selectors:
+  by_label:
+    - smoke
+    - critical
+    - security
+
+  by_tag:
+    - '@fast'
+    - '@integration'
+    - '@e2e'
+
+  by_path:
+    - 'tests/unit/**'
+    - 'tests/integration/**'
+
+  exclude:
+    - '@wip'
+    - '@skip'
+    - '@manual'
+
+# 結果聚合與報告
+reporting:
+  formats:
+    - junit
+    - json
+    - html
+    - allure
+    - cobertura
+
+  artifacts:
+    enabled: true
+    retention_days: 30
+    compression: gzip
+    storage:
+      type: 's3'
+      bucket: 'test-results-bucket'
+      path: 'supply-chain-tests/${BUILD_ID}'
+      region: 'us-east-1'
+
+  quality_gates:
+    security:
+      critical_vulnerabilities: 0
+      high_vulnerabilities: 5
+      medium_vulnerabilities: 20
+      low_vulnerabilities: 100
+      secret_leaks: 0
+
+    code_quality:
+      minimum_coverage: 80
+      coverage_trend_threshold: -5
+      code_smells_threshold: 50
+      technical_debt_ratio: 5
+      duplications: 3
+
+    performance:
+      response_time_p50: 200ms
+      response_time_p95: 500ms
+      response_time_p99: 1000ms
+      error_rate_threshold: 1%
+      throughput_min: 1000
+
+    reliability:
+      test_pass_rate: 100%
+      flaky_test_percentage: 2%
+      mean_time_between_failures: 24h
+
+    compliance:
+      policy_violations: 0
+      license_issues: 0
+      security_misconfigurations: 0
+
+# 通知配置
+notifications:
+  slack:
+    enabled: true
+    webhook: '${SLACK_WEBHOOK_URL}'
+    channels:
+      - name: '#platform-alerts'
+        on: ['failure', 'critical']
+      - name: '#security-alerts'
+        on: ['security-failure']
+      - name: '#devops'
+        on: ['failure']
+    message_template: |
+      *Test Suite*: {{.SuiteName}}
+      *Status*: {{.Status}}
+      *Build*: {{.BuildNumber}}
+      *Duration*: {{.Duration}}
+      *Failed Tests*: {{.FailedCount}}
+      *Details*: {{.ReportURL}}
+
+  email:
+    enabled: true
+    smtp_server: '${SMTP_SERVER}'
+    from: 'test-notifications@agency.gov'
+    recipients:
+      - 'platform-team@agency.gov'
+      - 'security@agency.gov'
+    on:
+      - failure
+      - critical
+    template: 'email-templates/test-failure.html'
+
+  pagerduty:
+    enabled: true
+    integration_key: '${PAGERDUTY_KEY}'
+    severity: 'critical'
+    on:
+      - 'critical-failure'
+      - 'security-breach'
+
+  github:
+    enabled: true
+    create_issue: true
+    issue_labels:
+      - 'test-failure'
+      - 'needs-investigation'
+    assignees:
+      - 'platform-team'
+    on:
+      - failure
+      - flaky-test
+
+# 測試數據管理
+test_data:
+  generation:
+    enabled: true
+    strategies:
+      - random
+      - boundary
+      - mutation
+      - synthetic
+
+  cleanup:
+    after_test: true
+    retention: 7d
+
+  anonymization:
+    enabled: true
+    pii_fields:
+      - email
+      - phone
+      - ssn
+      - credit_card
+
+# 並行執行配置
+parallelization:
+  strategy: 'dynamic'
+
+  by_suite:
+    enabled: true
+    max_parallel: 3
+
+  by_test:
+    enabled: true
+    max_parallel: 10
+
+  by_worker:
+    enabled: true
+    worker_count: 5
+
+  isolation:
+    level: 'namespace'
+    cleanup_after: true
+
+# 快取配置
+caching:
+  enabled: true
+
+  dependencies:
+    cache_key: "deps-{{checksum 'requirements.txt'}}"
+    paths:
+      - '.cache/pip'
+      - 'node_modules'
+      - '.m2/repository'
+    ttl: 7d
+
+  test_results:
+    cache_key: 'tests-{{.Branch}}-{{.CommitSHA}}'
+    paths:
+      - 'test-reports'
+      - '.pytest_cache'
+    ttl: 1d
+
+  docker_layers:
+    enabled: true
+    registry: 'cache.agency.io'
+
+# 環境隔離
+environment_isolation:
+  enabled: true
+
+  namespaces:
+    prefix: 'test-'
+    auto_cleanup: true
+    lifecycle: 'test-duration'
+
+  network_policies:
+    enabled: true
+    default_deny: true
+    allow_dns: true
+
+  resource_quotas:
+    cpu: '2000m'
+    memory: '4Gi'
+    pods: '20'
+
+# 調試與故障排除
+debugging:
+  enabled: true
+
+  on_failure:
+    collect_logs: true
+    create_snapshot: true
+    dump_resources: true
+    keep_environment: true
+
+  breakpoints:
+    enabled: false
+    on_error: false
+
+  verbose_output:
+    enabled: true
+    level: 'debug'
+
+# 性能監控
+performance_monitoring:
+  enabled: true
+
+  metrics:
+    - test_duration
+    - resource_usage
+    - throughput
+    - error_rate
+
+  profiling:
+    enabled: true
+    tools:
+      - 'pprof'
+      - 'flamegraph'
+
+  benchmarking:
+    enabled: true
+    baseline_file: 'benchmarks/baseline.json'
+    threshold: 10
+
+# 安全控制
+security_controls:
+  secret_management:
+    provider: 'vault'
+    mount_path: '/secrets'
+    rotate: true
+
+  image_scanning:
+    required: true
+    registries:
+      - 'docker.io'
+      - 'gcr.io'
+
+  network_security:
+    tls_required: true
+    mTLS_enabled: true
+
+  rbac:
+    enabled: true
+    service_account: 'test-runner'
+    roles:
+      - 'test-executor'
+      - 'resource-reader'
+
+# 合規性與審計
+compliance:
+  audit_logging:
+    enabled: true
+    destination: 'elasticsearch'
+    retention: 90d
+
+  evidence_collection:
+    enabled: true
+    storage: 's3://compliance-evidence'
+
+  attestation:
+    generate: true
+    sign: true
+    format: 'in-toto'
+
+# 自動化工作流
+automation:
+  auto_retry_flaky_tests: true
+  auto_fix_formatting: true
+  auto_update_dependencies: false
+
+  pull_request_comments:
+    enabled: true
+    include_summary: true
+    include_diff: true
+
+  status_checks:
+    required: true
+    contexts:
+      - 'security-tests'
+      - 'unit-tests'
+      - 'integration-tests'
+
+# 擴展與插件
+extensions:
+  custom_reporters:
+    - name: 'custom-html-reporter'
+      path: 'reporters/custom-html.js'
+
+  hooks:
+    before_all: 'scripts/setup-env.sh'
+    after_all: 'scripts/cleanup.sh'
+    before_each: 'scripts/test-setup.sh'
+    after_each: 'scripts/test-teardown.sh'
+    on_failure: 'scripts/collect-debug-info.sh'
+
+  plugins:
+    - name: 'test-retry'
+      config: 'max_attempts: 3'
+    - name: 'parallel-runner'
+      config: 'workers: 5'
