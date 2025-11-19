@@ -1,0 +1,103 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: "muscle"
+  owner: "execution-team@ops-core.io"
+  description: "Muscle - Task execution engine for autonomous action implementation"
+  tags: ["domain:core", "tiered:L1-L5", "component:muscle", "execution:actions"]
+spec:
+  moduleIdBase: "core.muscle"
+  tiers:
+    - name: L1
+      moduleId: "core.muscle@L1"
+      path: "muscle-L1"
+      stability: "stable"
+      risk: "low"
+      required_checks: ["schema-validate", "task-validate"]
+      description: "Basic task execution engine with sequential processing"
+      
+    - name: L2
+      moduleId: "core.muscle@L2"
+      path: "muscle-L2"
+      stability: "stable"
+      risk: "medium"
+      required_checks: ["schema-validate", "task-validate", "concurrent-tests"]
+      description: "Kubernetes-native execution with concurrent task processing"
+      
+    - name: L3
+      moduleId: "core.muscle@L3"
+      path: "muscle-L3"
+      stability: "beta"
+      risk: "medium-high"
+      required_checks: ["schema-validate", "task-validate", "concurrent-tests", "enterprise-compliance"]
+      description: "Enterprise execution with workflow orchestration"
+      
+    - name: L4
+      moduleId: "core.muscle@L4"
+      path: "muscle-L4"
+      stability: "alpha"
+      risk: "high"
+      required_checks: ["schema-validate", "task-validate", "concurrent-tests", "enterprise-compliance", "distributed-tests", "rollback-verify"]
+      description: "Multi-cloud distributed execution with automatic rollback"
+      
+    - name: L5
+      moduleId: "core.muscle@L5"
+      path: "muscle-L5"
+      stability: "alpha"
+      risk: "very-high"
+      required_checks: ["schema-validate", "task-validate", "concurrent-tests", "enterprise-compliance", "distributed-tests", "rollback-verify", "self-healing-validate"]
+      description: "Autonomous self-healing execution with predictive capabilities"
+
+execution_capabilities:
+  task_types:
+    - command_execution
+    - script_runner
+    - api_calls
+    - database_operations
+    - file_operations
+    - deployment_actions
+  
+  execution_modes:
+    - synchronous
+    - asynchronous
+    - scheduled
+    - event_driven
+  
+  safety_mechanisms:
+    - dry_run_mode
+    - rollback_support
+    - state_checkpointing
+    - execution_timeout
+    - retry_logic
+
+action_primitives:
+  deployment:
+    - deploy
+    - rollback
+    - scale
+    - restart
+  
+  infrastructure:
+    - provision
+    - configure
+    - destroy
+    - migrate
+  
+  data:
+    - backup
+    - restore
+    - migrate
+    - validate
+
+integration:
+  dependencies:
+    - core.heart
+    - core.eventing
+    - core.identity
+    - core.memory
+    
+  provides:
+    - execution_api
+    - task_runner
+    - action_primitives
+    - state_tracker

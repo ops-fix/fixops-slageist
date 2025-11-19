@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platform-governance/schemas/project-config/v1.0.0",
+  "title": "项目基础配置验证架构",
+  "description": "验证平台治理监控中心的基础项目配置",
+  "type": "object",
+  "properties": {
+    "PROJECT_NAME": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "minLength": 3,
+      "maxLength": 50,
+      "description": "项目名称，只允许小写字母、数字和连字符"
+    },
+    "PROJECT_VERSION": {
+      "type": "string", 
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "项目版本，必须遵循语义化版本规范"
+    },
+    "PROJECT_NAMESPACE_PREFIX": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "maxLength": 20,
+      "description": "项目命名空间前缀"
+    }
+  },
+  "required": [
+    "PROJECT_NAME",
+    "PROJECT_VERSION", 
+    "PROJECT_NAMESPACE_PREFIX"
+  ],
+  "additionalProperties": false
+}
