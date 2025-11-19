@@ -1,0 +1,35 @@
+{
+  "module": "project-config",
+  "schema": "governance/modules/project-config/schema.json",
+  "vectors": [
+    {
+      "name": "invalid_version_format",
+      "file": "governance/modules/project-config/test-vectors/invalid_version.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "<root>: 'PROJECT_NAME' is a required property",
+        "<root>: 'PROJECT_VERSION' is a required property",
+        "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property"
+      ]
+    },
+    {
+      "name": "valid_project_config",
+      "file": "governance/modules/project-config/test-vectors/valid_basic.yaml",
+      "expected_valid": true,
+      "actual_valid": false,
+      "passed": false,
+      "errors": [
+        "<root>: 'PROJECT_NAME' is a required property",
+        "<root>: 'PROJECT_VERSION' is a required property",
+        "<root>: 'PROJECT_NAMESPACE_PREFIX' is a required property"
+      ]
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "passed": 1,
+    "failed": 1
+  }
+}

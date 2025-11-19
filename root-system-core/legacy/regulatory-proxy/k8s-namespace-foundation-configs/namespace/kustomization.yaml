@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# 資源順序依循命名前綴 NN，保持可預期的 apply/生成流程
+resources:
+  - 00-namespace.yaml
+  - 10-resourcequota.yaml
+  - 20-limitrange.yaml
+  - 30-networkpolicy-deny-all.yaml
+  - 31-networkpolicy-allow-internal.yaml
+
+# Optional: 若想要統一 label 或 namespace，可以在這裡設定
+# commonLabels:
+#   app.kubernetes.io/managed-by: namespace-foundation
+# namespace: <leave-empty-or-set-if-desired>

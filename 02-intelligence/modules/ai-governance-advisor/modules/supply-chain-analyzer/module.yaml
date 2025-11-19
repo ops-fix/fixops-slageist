@@ -1,0 +1,60 @@
+apiVersion: governance.platform/v1
+kind: Module
+
+metadata:
+  name: "supply-chain-analyzer"
+  displayName: "Supply Chain Security Analyzer"
+  version: "1.0.0"
+  description: |
+    Supply chain security analysis and dependency risk assessment.
+    Integrates SBOM, attestation, and vulnerability data.
+
+  parent_module: "ai-governance-advisor"
+  layer: "02-intelligence"
+  tags: ["security", "supply-chain", "sbom", "dependencies"]
+
+  owner:
+    team: "AI Governance Team"
+    contact: "ai-governance@platform.local"
+
+spec:
+  type: "sub-module"
+  stability: "beta"
+
+  capabilities:
+    - name: "sbom-analysis"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/sbom/analyze"
+      description: "Analyze Software Bill of Materials"
+
+    - name: "dependency-risk"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/dependencies/risk"
+      description: "Assess dependency risk scores"
+
+    - name: "attestation-verification"
+      version: "v1"
+      protocol: "rest"
+      endpoint: "/api/v1/attestations/verify"
+      description: "Verify supply chain attestations"
+
+  dependencies:
+    modules:
+      - name: "07-security/supply-chain-service"
+        version: ">=1.0.0"
+        required: false
+
+  submodules:
+    enabled: true
+    directory: "modules"
+
+  applications:
+    enabled: true
+    directory: "apps"
+
+  capability_levels:
+    L1-standalone:
+      enabled: true
+      status: "planned"
