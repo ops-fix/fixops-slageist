@@ -1,0 +1,261 @@
+# ╔═══════════════════════════════════════════════════════════════════════╗
+# ║ fixops-slageist v1.0 - 全局配置                                        ║
+# ║ Global Configuration                                                   ║
+# ╚═══════════════════════════════════════════════════════════════════════╝
+
+# ═══════════════════════════════════════════════════════════════════════
+# 系統信息
+# ═══════════════════════════════════════════════════════════════════════
+
+system:
+  name: 'fixops-slageist'
+  version: '1.0.0-alpha'
+  description: 'SLA 治理靈魂的修復導向運維系統'
+  created: '2025-01-15'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 環境設置
+# ═══════════════════════════════════════════════════════════════════════
+
+environment:
+  mode: 'production' # development, staging, production
+  log_level: 'info' # debug, info, warning, error
+  timezone: 'UTC'
+  date_format: 'ISO8601' # ISO8601 or other format
+
+# ═══════════════════════════════════════════════════════════════════════
+# 決策配置
+# ═══════════════════════════════════════════════════════════════════════
+
+decision:
+  # 決策可以自動執行的最低信心度
+  auto_execute_confidence_threshold: 0.80
+
+  # 決策應該升級人工的最高信心度
+  escalation_confidence_threshold: 0.70
+
+  # 決策應該只監視（不執行）的置信度範圍
+  monitoring_confidence_range:
+    min: 0.50
+    max: 0.70
+
+  # 決策應該立即拒絕的最低置信度
+  rejection_confidence_threshold: 0.40
+
+# ═══════════════════════════════════════════════════════════════════════
+# 修復配置
+# ═══════════════════════════════════════════════════════════════════════
+
+remediation:
+  # 修復超時（秒）
+  timeout_seconds: 3600
+
+  # 修復最多重試次數
+  max_retries: 3
+
+  # 修復之間的重試延遲（秒）
+  retry_delay_seconds: 60
+
+  # 修復可以執行的最大並發數
+  max_concurrent_repairs: 5
+
+  # 修復成功的定義：前/後改善最少百分比
+  success_improvement_threshold_pct: 20
+
+  # 修復後應該監視多久（秒）
+  post_repair_monitoring_duration: 3600
+
+# ═══════════════════════════════════════════════════════════════════════
+# SLA 配置
+# ═══════════════════════════════════════════════════════════════════════
+
+sla:
+  # 全局 SLA 目標
+  availability_target_pct: 99.99
+  p95_latency_ms: 50
+  p99_latency_ms: 100
+  error_rate_max_pct: 1.0
+
+  # SLA 違規的持續時間閾值（秒）
+  breach_duration_threshold: 180
+
+  # SLA 違規的嚴重程度乘數（觸發自動擴容的倍數）
+  critical_breach_multiplier: 3.0
+  medium_breach_multiplier: 1.5
+
+# ═══════════════════════════════════════════════════════════════════════
+# 成本配置
+# ═══════════════════════════════════════════════════════════════════════
+
+cost:
+  # 成本效益分析的最小 ROI（修復的最小投資回報率）
+  min_roi_for_auto_execute: 1.0
+
+  # SLA 違規的每小時成本
+  sla_breach_cost_per_hour: 2500.00
+
+  # 不同操作的成本估計
+  operation_costs:
+    scale_up_per_pod: 15.00 # 每個額外 Pod 的成本
+    database_failover: 500.00 # 數據庫故障轉移成本
+    rolling_restart: 100.00 # 滾動重啟成本
+    config_update: 50.00 # 配置更新成本
+
+# ═══════════════════════════════════════════════════════════════════════
+# 監視配置
+# ═══════════════════════════════════════════════════════════════════════
+
+monitoring:
+  # SLA 檢查間隔（秒）
+  check_interval_seconds: 300
+
+  # 指標數據的保留期（天）
+  metrics_retention_days: 90
+
+  # 決策日誌的保留期（天）
+  decision_log_retention_days: 365
+
+  # 修復日誌的保留期（天）
+  repair_log_retention_days: 365
+
+# ═══════════════════════════════════════════════════════════════════════
+# 通知配置
+# ═══════════════════════════════════════════════════════════════════════
+
+notifications:
+  # 是否啟用通知
+  enabled: true
+
+  # SLA 違規時通知
+  on_sla_breach: true
+
+  # 修復完成時通知
+  on_repair_complete: true
+
+  # 修復失敗時通知
+  on_repair_failure: true
+
+  # 通知渠道
+  channels:
+    slack:
+      enabled: true
+      webhook_url: '${SLACK_WEBHOOK_URL}' # 從環境變量讀取
+      mention_on_critical: true
+
+    pagerduty:
+      enabled: true
+      integration_key: '${PAGERDUTY_KEY}' # 從環境變量讀取
+      trigger_on_escalation: true
+
+    email:
+      enabled: false
+      recipients:
+        - 'oncall@company.com'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 驗證配置
+# ═══════════════════════════════════════════════════════════════════════
+
+validation:
+  # 是否驗證所有操作
+  strict_mode: true
+
+  # 執行操作前是否進行 dry-run
+  require_dry_run: true
+
+  # 驗證超時（秒）
+  validation_timeout_seconds: 300
+
+# ═══════════════════════════════════════════════════════════════════════
+# 安全配置
+# ═══════════════════════════════════════════════════════════════════════
+
+security:
+  # 哈希算法（SHA3-512 或 BLAKE3）
+  hash_algorithm: 'sha3-512'
+
+  # 簽名算法
+  signature_algorithm: 'ecdsa'
+
+  # 是否需要簽名驗證
+  require_signatures: true
+
+  # 審計日誌加密
+  encrypt_audit_logs: false
+
+# ═══════════════════════════════════════════════════════════════════════
+# 集成配置
+# ═══════════════════════════════════════════════════════════════════════
+
+integrations:
+  kubernetes:
+    enabled: true
+    cluster_name: 'production'
+    namespace: 'default'
+
+  prometheus:
+    enabled: true
+    url: 'http://prometheus:9090'
+
+  git:
+    enabled: true
+    repository: '${GIT_REPO}' # 從環境變量讀取
+    branch: 'main'
+    auto_commit: true
+
+# ═══════════════════════════════════════════════════════════════════════
+# 日誌配置
+# ═══════════════════════════════════════════════════════════════════════
+
+logging:
+  # 日誌文件位置
+  base_dir: './02-evidence/logs'
+
+  # 日誌格式
+  format: 'json' # json 或 text
+
+  # 日誌級別
+  levels:
+    decision: 'info'
+    remediation: 'info'
+    error: 'error'
+
+  # 日誌輪轉（MB）
+  rotation_size_mb: 100
+
+  # 保留的日誌文件數量
+  retention_files: 30
+
+# ═══════════════════════════════════════════════════════════════════════
+# 特性開關
+# ═══════════════════════════════════════════════════════════════════════
+
+features:
+  # 啟用自動修復
+  auto_remediation: true
+
+  # 啟用成本優化
+  cost_optimization: true
+
+  # 啟用自我學習（從過去決策中學習）
+  self_learning: true
+
+  # 啟用預測性維護
+  predictive_maintenance: false # 計劃中
+
+# ═══════════════════════════════════════════════════════════════════════
+# 限制配置
+# ═══════════════════════════════════════════════════════════════════════
+
+limits:
+  # 同時進行的最大決策數
+  max_concurrent_decisions: 10
+
+  # 每小時最多修復數
+  max_repairs_per_hour: 100
+
+  # 單個系統的最大修復數/小時
+  max_repairs_per_system_per_hour: 20
+
+  # 決策日誌的最大文件大小（MB）
+  max_decision_log_size_mb: 1000

@@ -1,0 +1,37 @@
+{
+  "type": "bilingual-doc-governance",
+  "doc_id": "store-slices",
+  "title_zh": "Slices 模組",
+  "title_en": "Slices Module",
+  "responsibility_zh": "slices 模組的功能邏輯",
+  "responsibility_en": "Functional logic for slices module",
+  "category": "module",
+  "version": "1.0.0",
+  "content": {
+    "overview_zh": "Slices 模組提供的核心功能與治理邏輯。",
+    "overview_en": "Core features and governance logic provided by the Slices module.",
+    "features_zh": "- 功能待補充\n- 請根據實際代碼分析補充",
+    "features_en": "- Features to be added\n- Please supplement based on actual code analysis"
+  },
+  "relationships": {
+    "depends_on": [],
+    "conflicts_with": [],
+    "extends": [],
+    "supersedes": []
+  },
+  "sbom": {
+    "authors": ["architecture-team"],
+    "last_modified": "2025-11-01",
+    "source_file": "src/store/slices/README.md",
+    "template_source": "governance/modules/doc-governance/templates/bilingual-module.md.template",
+    "generated": true,
+    "checksum": "45aff4952566c682c56287d0269e0524517aa3c8287ba52131aa50f5bff048d5"
+  },
+  "validation": {
+    "max_length": 10000,
+    "required_sections": ["概述 / Overview", "核心功能 / Core Features"],
+    "forbidden_patterns": ["TODO(?!:)", "FIXME", "XXX"]
+  },
+  "tags": ["module", "typescript"],
+  "status": "draft"
+}

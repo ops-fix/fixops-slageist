@@ -1,0 +1,33 @@
+{
+  "module": "namespace-naming",
+  "schema": "governance/modules/namespace-naming/schema.json",
+  "vectors": [
+    {
+      "name": "invalid_namespace_prefix",
+      "file": "governance/modules/namespace-naming/test-vectors/invalid_prefix.yaml",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true,
+      "errors": [
+        "<root>: 'NAMESPACE_PATTERN' is a required property",
+        "<root>: 'NAMESPACE_MAX_LENGTH' is a required property"
+      ]
+    },
+    {
+      "name": "valid_team_namespace",
+      "file": "governance/modules/namespace-naming/test-vectors/valid_team_namespace.yaml",
+      "expected_valid": true,
+      "actual_valid": false,
+      "passed": false,
+      "errors": [
+        "<root>: 'NAMESPACE_PATTERN' is a required property",
+        "<root>: 'NAMESPACE_MAX_LENGTH' is a required property"
+      ]
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "passed": 1,
+    "failed": 1
+  }
+}
