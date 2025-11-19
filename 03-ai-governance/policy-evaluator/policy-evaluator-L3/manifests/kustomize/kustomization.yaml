@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+metadata:
+  name: policy-evaluator-l3
+namespace: 03-ai-governance-policy-evaluator
+commonLabels:
+  app.kubernetes.io/name: policy-evaluator
+  app.kubernetes.io/part-of: 03-ai-governance
+  app.kubernetes.io/layer: L3
+  app.kubernetes.io/managed-by: kustomize
+resources: []
+configMapGenerator: []
+secretGenerator: []

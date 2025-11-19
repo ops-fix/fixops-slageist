@@ -1,0 +1,51 @@
+# Eventing Service L1 Policies - Basic Validation
+# L1 (Standalone) policies for Redis-based event bus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eventing-l1-policies
+  namespace: ops-core
+  labels:
+    app: eventing
+    tier: L1-standalone
+    component: policies
+data:
+  basic-validation.rego: |
+    package eventing.l1
+
+    # Basic Redis configuration validation
+    deny[msg] {
+      input.kind == "Deployment"
+      input.metadata.name == "eventing"
+      container := input.spec.template.spec.containers[_]
+      container.name == "redis"
+      not container.ports[_].containerPort == 6379
+      msg := "Eventing Redis must expose port 6379"
+    }
+
+    # Redis persistence validation
+    deny[msg] {
+      input.kind == "Deployment" 
+      input.metadata.name == "eventing"
+      container := input.spec.template.spec.containers[_]
+      container.name == "redis"
+      not has_persistence_volume(container)
+      msg := "Redis must have persistent storage configured"
+    }
+
+    has_persistence_volume(container) {
+      container.volumeMounts[_].mountPath == "/data"
+    }
+
+  redis-config.yaml: |
+    # L1 Redis configuration rules
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: redis-config-rules
+    data:
+      maxmemory_policy: "allkeys-lru"
+      tcp_keepalive: "300"
+      save_enabled: "true"
+      appendonly: "yes"

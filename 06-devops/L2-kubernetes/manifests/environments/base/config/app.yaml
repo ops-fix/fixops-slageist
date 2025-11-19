@@ -1,0 +1,5 @@
+application:
+  name: ai-platform
+  featureFlags:
+    enableMetrics: false
+    enableRateLimit: false

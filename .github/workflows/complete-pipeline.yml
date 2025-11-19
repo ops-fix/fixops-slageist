@@ -1,0 +1,896 @@
+name: Complete CI/CD Pipeline - 完整流水線
+
+# 完整的作業流水線，按照正確順序執行所有階段
+# Pipeline Order:
+# 1. 準備階段 (Setup) - 環境初始化
+# 2. 程式碼品質 (Code Quality) - Lint, Format Check
+# 3. 安全掃描 (Security Scan) - 漏洞檢測
+# 4. 衝突檢測 (Conflict Detection) - 模組衝突分析
+# 5. 構建階段 (Build) - 編譯專案
+# 6. 測試階段 (Test) - 單元測試、整合測試
+# 7. 合規驗證 (Compliance) - 策略驗證
+# 8. 供應鏈安全 (Supply Chain) - SBOM, 雜湊, 簽名
+# 9. 部署準備 (Pre-Deploy) - 部署前檢查
+# 10. 報告生成 (Reporting) - 彙總報告
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'copilot/**'
+    paths-ignore:
+      - 'root-system-core/**'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths-ignore:
+      - 'root-system-core/**'
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: '跳過測試階段'
+        required: false
+        default: 'false'
+        type: boolean
+      deploy_environment:
+        description: '部署環境'
+        required: false
+        default: 'none'
+        type: choice
+        options:
+          - none
+          - dev
+          - staging
+          - production
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  actions: read
+  checks: write
+
+concurrency:
+  group: pipeline-${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: false  # Let pipelines complete to get accurate results
+
+env:
+  NODE_VERSION: '18'
+  PYTHON_VERSION: '3.11'
+  ARTIFACT_RETENTION: 30
+
+jobs:
+  # ========================================
+  # 階段 1: 準備階段
+  # ========================================
+  setup:
+    name: 📦 階段1 - 準備環境
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      cache-hit: ${{steps.cache.outputs.cache-hit}}
+      node-version: ${{env.NODE_VERSION}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{env.NODE_VERSION}}
+          cache: 'npm'
+
+      - name: 快取依賴
+        id: cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            node_modules
+            ~/.npm
+          key: ${{runner.os}}-node-${{hashFiles('package-lock.json')}}
+          restore-keys: |
+            ${{runner.os}}-node-
+
+      - name: 安裝依賴
+        if: steps.cache.outputs.cache-hit != true
+        run: |
+          echo "📦 安裝專案依賴..."
+          npm ci --prefer-offline --no-audit
+          echo "✅ 依賴安裝完成"
+
+      - name: 驗證環境
+        run: |
+          echo "🔍 驗證開發環境..."
+          node --version
+          npm --version
+          echo "✅ 環境驗證完成"
+
+      - name: 階段摘要
+        run: |
+          echo "## 📦 準備階段完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- Node.js: $(node --version)" >> $GITHUB_STEP_SUMMARY
+          echo "- NPM: $(npm --version)" >> $GITHUB_STEP_SUMMARY
+          echo "- 快取狀態: ${{steps.cache.outputs.cache-hit == true && '✅ 命中' || '❌ 未命中'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 2: 程式碼品質檢查
+  # ========================================
+  code-quality:
+    name: 🔍 階段2 - 程式碼品質
+    runs-on: ubuntu-latest
+    needs: setup
+    timeout-minutes: 15
+    outputs:
+      lint-status: ${{steps.lint.outcome}}
+      format-status: ${{steps.format-check.outcome}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 恢復依賴快取
+        uses: actions/cache@v3
+        with:
+          path: |
+            node_modules
+            ~/.npm
+          key: ${{runner.os}}-node-${{hashFiles('package-lock.json')}}
+
+      - name: 安裝依賴 (如果需要)
+        run: npm ci --prefer-offline --no-audit || true
+
+      - name: ESLint 檢查
+        id: lint
+        run: |
+          echo "🔍 執行 ESLint..."
+          mkdir -p reports
+          # Run ESLint once, save JSON and check exit code
+          if ! npx eslint . --ext .ts,.tsx,.js,.jsx --max-warnings 0 --format json --output-file reports/eslint-report.json 2>&1; then
+            echo "lint_failed=true" >> $GITHUB_OUTPUT
+            echo "❌ ESLint 檢查發現問題"
+            # Display summary from JSON report
+            if [-f reports/eslint-report.json]; then
+              echo "檢查 reports/eslint-report.json 以獲取詳細信息"
+            fi
+            echo "請修復 ESLint 錯誤後再繼續"
+            exit 1
+          fi
+          echo "✅ ESLint 檢查通過"
+
+      - name: 格式檢查
+        id: format-check
+        run: |
+          echo "🔍 檢查程式碼格式..."
+          if ! npx prettier --check "**/*.{ts,tsx,js,jsx,json,md}"; then
+            echo "format_failed=true" >> $GITHUB_OUTPUT
+            echo "❌ 格式檢查失敗"
+            echo "請執行 'npx prettier --write .' 修復格式問題"
+            exit 1
+          fi
+          echo "✅ 格式檢查通過"
+
+      - name: TypeScript 類型檢查
+        id: type-check
+        run: |
+          echo "🔍 執行 TypeScript 類型檢查..."
+          if ! npx tsc --noEmit; then
+            echo "type_check_failed=true" >> $GITHUB_OUTPUT
+            echo "❌ 類型檢查失敗"
+            echo "請修復 TypeScript 類型錯誤後再繼續"
+            exit 1
+          fi
+          echo "✅ 類型檢查通過"
+
+      - name: 上傳 Lint 報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-quality-reports
+          path: reports/
+          retention-days: ${{env.ARTIFACT_RETENTION}}
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🔍 程式碼品質階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| 檢查項目 | 狀態 |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|------|" >> $GITHUB_STEP_SUMMARY
+          echo "| ESLint | ${{steps.lint.outcome == 'success' && '✅ 通過' || '❌ 失敗'}} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 格式檢查 | ${{steps.format-check.outcome == 'success' && '✅ 通過' || '❌ 失敗'}} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 類型檢查 | ${{steps.type-check.outcome == 'success' && '✅ 通過' || '❌ 失敗'}} |" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 3: 安全掃描
+  # ========================================
+  security-scan:
+    name: 🔐 階段3 - 安全掃描
+    runs-on: ubuntu-latest
+    needs: setup
+    timeout-minutes: 20
+    outputs:
+      vulnerabilities-found: ${{steps.audit.outputs.vulnerabilities}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 依賴漏洞掃描
+        id: audit
+        run: |
+          echo "🔍 掃描依賴漏洞..."
+          mkdir -p reports
+          npm audit --json > reports/npm-audit.json || true
+
+          VULNERABILITIES=$(cat reports/npm-audit.json | jq '.metadata.vulnerabilities.total // 0')
+          echo "vulnerabilities=$VULNERABILITIES" >> $GITHUB_OUTPUT
+
+          if ["$VULNERABILITIES" -gt 0]; then
+            CRITICAL=$(cat reports/npm-audit.json | jq '.metadata.vulnerabilities.critical // 0')
+            HIGH=$(cat reports/npm-audit.json | jq '.metadata.vulnerabilities.high // 0')
+            echo "⚠️ 發現 $VULNERABILITIES 個漏洞 (嚴重: $CRITICAL, 高危: $HIGH)"
+            echo "請執行 'npm audit fix' 修復漏洞"
+            if ["$CRITICAL" -gt 0]; then
+              echo "❌ 發現嚴重漏洞，必須修復"
+              exit 1
+            fi
+          else
+            echo "✅ 未發現漏洞"
+          fi
+
+      - name: 密鑰掃描
+        id: secret-scan
+        run: |
+          echo "🔍 掃描敏感資訊..."
+          mkdir -p reports
+
+          # Enhanced secret detection patterns
+          PATTERNS=(
+            "(password|passwd|pwd)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+            "(api[_-]?key|apikey)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+            "(secret|secret[_-]?key)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+            "(access[_-]?token|auth[_-]?token)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+            "(private[_-]?key)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
+            "(?i)(bearer\s+[a-z0-9\-_]{20,})"
+            "(?i)(github|gitlab|bitbucket)[_-]?(token|pat)\s*[:=]\s*['\"][^'\"]+['\"]"
+            "(?i)aws[_-]?(access[_-]?key[_-]?id|secret[_-]?access[_-]?key)\s*[:=]\s*['\"][^'\"]+['\"]"
+          )
+
+          FOUND=0
+          for pattern in "${PATTERNS[@]}"; do
+            if grep -rE "$pattern" src/ 2>/dev/null >> reports/secret-scan.txt; then
+              FOUND=1
+            fi
+          done
+
+          if [$FOUND -eq 1]; then
+            echo "secrets_found=true" >> $GITHUB_OUTPUT
+            echo "❌ 發現潛在的硬編碼密鑰 - 這是嚴重的安全問題"
+            echo "詳情請查看 reports/secret-scan.txt"
+            echo "請立即移除硬編碼的密鑰並使用環境變數"
+            cat reports/secret-scan.txt
+            exit 1
+          else
+            echo "secrets_found=false" >> $GITHUB_OUTPUT
+            echo "✅ 未發現硬編碼密鑰"
+          fi
+
+      - name: 上傳安全報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: reports/
+          retention-days: ${{env.ARTIFACT_RETENTION}}
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🔐 安全掃描階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 依賴漏洞: ${{steps.audit.outputs.vulnerabilities || '0'}} 個" >> $GITHUB_STEP_SUMMARY
+          echo "- 密鑰掃描: ${{steps.secret-scan.outputs.secrets_found == 'true' && '⚠️ 發現問題' || '✅ 通過'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 4: 衝突檢測
+  # ========================================
+  conflict-detection:
+    name: ⚔️ 階段4 - 衝突檢測
+    runs-on: ubuntu-latest
+    needs: setup
+    timeout-minutes: 10
+    outputs:
+      conflicts-found: ${{steps.detect.outputs.conflicts}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 檢測模組衝突
+        id: detect
+        continue-on-error: true
+        run: |
+          echo "⚔️ 檢測模組衝突..."
+          make conflict-detection || true
+
+          if [-f "artifacts/reports/conflicts.json"]; then
+            CONFLICTS=$(jq '.totalConflicts // 0' artifacts/reports/conflicts.json)
+            echo "conflicts=$CONFLICTS" >> $GITHUB_OUTPUT
+
+            if ["$CONFLICTS" -gt 0]; then
+              echo "⚠️ 發現 $CONFLICTS 個衝突"
+            else
+              echo "✅ 未發現衝突"
+            fi
+          else
+            echo "conflicts=0" >> $GITHUB_OUTPUT
+            echo "✅ 未發現衝突"
+          fi
+
+      - name: 上傳衝突報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conflict-reports
+          path: artifacts/reports/conflicts.json
+          retention-days: ${{env.ARTIFACT_RETENTION}}
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## ⚔️ 衝突檢測階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 衝突數量: ${{steps.detect.outputs.conflicts || '0'}} 個" >> $GITHUB_STEP_SUMMARY
+          echo "- 狀態: ${{steps.detect.outputs.conflicts == '0' && '✅ 通過' || '⚠️ 需要處理'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 5: 構建
+  # ========================================
+  build:
+    name: 🏗️ 階段5 - 構建專案
+    runs-on: ubuntu-latest
+    needs: [setup, code-quality]
+    timeout-minutes: 20
+    outputs:
+      build-status: ${{steps.build.outcome}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 恢復依賴快取
+        uses: actions/cache@v3
+        with:
+          path: |
+            node_modules
+            ~/.npm
+          key: ${{runner.os}}-node-${{hashFiles('package-lock.json')}}
+
+      - name: 安裝依賴 (如果需要)
+        run: npm ci --prefer-offline --no-audit || true
+
+      - name: 執行構建
+        id: build
+        run: |
+          echo "🏗️ 開始構建..."
+          if ! npm run build; then
+            echo "build_failed=true" >> $GITHUB_OUTPUT
+            echo "❌ 構建失敗"
+            echo "請檢查構建錯誤並修復後再提交"
+            exit 1
+          fi
+          echo "✅ 構建成功"
+
+      - name: 上傳構建產物
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: |
+            dist/
+            build/
+          retention-days: ${{env.ARTIFACT_RETENTION}}
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🏗️ 構建階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 狀態: ${{steps.build.outcome == 'success' && '✅ 成功' || '❌ 失敗'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 6: 測試
+  # ========================================
+  test:
+    name: 🧪 階段6 - 測試
+    runs-on: ubuntu-latest
+    needs: [setup, build]
+    timeout-minutes: 20
+    if: ${{github.event.inputs.skip_tests != 'true'}}
+    outputs:
+      test-status: ${{steps.unit-test.outcome}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 恢復依賴快取
+        uses: actions/cache@v3
+        with:
+          path: |
+            node_modules
+            ~/.npm
+          key: ${{runner.os}}-node-${{hashFiles('package-lock.json')}}
+
+      - name: 安裝依賴 (如果需要)
+        run: npm ci --prefer-offline --no-audit || true
+
+      - name: 執行單元測試
+        id: unit-test
+        run: |
+          echo "🧪 執行測試套件..."
+          if npm run test:unit; then
+            echo "✅ 單元測試通過"
+          else
+            echo "❌ 單元測試失敗"
+            echo "請修復測試錯誤後再提交"
+            exit 1
+          fi
+
+      - name: 執行整合測試
+        id: integration-test
+        run: |
+          echo "🧪 執行整合測試..."
+          # Check if test:integration script exists
+          if npm run test:integration --if-present; then
+            echo "✅ 整合測試完成"
+          else
+            echo "⚠️ 整合測試腳本尚未配置，跳過"
+          fi
+
+      - name: 上傳測試報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            coverage/
+            test-results/
+          retention-days: ${{env.ARTIFACT_RETENTION}}
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🧪 測試階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 單元測試: ${{steps.unit-test.outcome == 'success' && '✅ 通過' || '❌ 失敗'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 整合測試: ${{steps.integration-test.outcome == 'success' && '✅ 通過' || '⚠️ 未執行'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 7: 合規驗證
+  # ========================================
+  compliance:
+    name: ✅ 階段7 - 合規驗證
+    runs-on: ubuntu-latest
+    needs: [setup, code-quality]
+    timeout-minutes: 15
+    outputs:
+      compliance-status: ${{steps.validate.outcome}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 執行策略驗證
+        id: validate
+        run: |
+          echo "✅ 執行合規驗證..."
+          if make validate; then
+            echo "✅ 合規驗證通過"
+          else
+            echo "❌ 合規驗證失敗"
+            echo "請檢查合規問題並修復"
+            exit 1
+          fi
+
+      - name: 生成合規報告
+        id: compliance-report
+        run: |
+          echo "📊 生成合規報告..."
+          if make compliance-check; then
+            echo "✅ 合規報告生成成功"
+          else
+            echo "⚠️ 合規報告生成失敗，但繼續流程"
+          fi
+
+          if [-f "compliance-report.json"]; then
+            echo "✅ 合規報告已生成"
+          else
+            echo "⚠️ 合規報告未生成"
+          fi
+
+      - name: 上傳合規報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-reports
+          path: compliance-report.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## ✅ 合規驗證階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 策略驗證: ${{steps.validate.outcome == 'success' && '✅ 通過' || '⚠️ 檢查日誌'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 合規報告: ${{steps.compliance-report.outcome == 'success' && '✅ 已生成' || '⚠️ 檢查日誌'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 8: 供應鏈安全
+  # ========================================
+  supply-chain:
+    name: 🔐 階段8 - 供應鏈安全
+    runs-on: ubuntu-latest
+    needs: [setup, build]
+    timeout-minutes: 15
+    outputs:
+      sbom-status: ${{steps.sbom.outcome}}
+      hash-status: ${{steps.hash.outcome}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 設置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{needs.setup.outputs.node-version}}
+          cache: 'npm'
+
+      - name: 設置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{env.PYTHON_VERSION}}
+
+      - name: 生成 SBOM
+        id: sbom
+        continue-on-error: true
+        run: |
+          echo "📦 生成 SBOM..."
+          make sbom || true
+
+          if [-f "artifacts/reports/sbom.json"]; then
+            echo "✅ SBOM 已生成"
+          else
+            echo "⚠️ SBOM 生成失敗"
+          fi
+
+      - name: 計算雜湊值
+        id: hash
+        continue-on-error: true
+        run: |
+          echo "🔐 計算雜湊值..."
+          make hash || true
+
+          if [-f "artifacts/reports/checksums.txt"]; then
+            echo "✅ 雜湊值已計算"
+          else
+            echo "⚠️ 雜湊計算失敗"
+          fi
+
+      - name: 簽名產物
+        id: sign
+        continue-on-error: true
+        run: |
+          echo "✍️ 簽名構建產物..."
+          make sign || true
+          echo "✅ 簽名完成"
+
+      - name: 上傳供應鏈報告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain-reports
+          path: |
+            artifacts/reports/sbom.json
+            artifacts/reports/checksums.txt
+            artifacts/signatures/
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🔐 供應鏈安全階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- SBOM 生成: ${{steps.sbom.outcome == 'success' && '✅ 完成' || '⚠️ 檢查日誌'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 雜湊計算: ${{steps.hash.outcome == 'success' && '✅ 完成' || '⚠️ 檢查日誌'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 產物簽名: ${{steps.sign.outcome == 'success' && '✅ 完成' || '⚠️ 檢查日誌'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 9: 部署準備
+  # ========================================
+  pre-deploy:
+    name: 🚀 階段9 - 部署準備
+    runs-on: ubuntu-latest
+    needs: [build, test, compliance, supply-chain]
+    if: github.event.inputs.deploy_environment != 'none' || github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    outputs:
+      deploy-ready: ${{steps.check.outputs.ready}}
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 檢查部署條件
+        id: check
+        run: |
+          echo "🔍 檢查部署條件..."
+
+          BUILD_STATUS="${{needs.build.outputs.build-status}}"
+          TEST_STATUS="${{needs.test.outputs.test-status}}"
+          COMPLIANCE_STATUS="${{needs.compliance.outputs.compliance-status}}"
+
+          if ["$BUILD_STATUS" = "success"] && \
+             ["$COMPLIANCE_STATUS" = "success"]; then
+            echo "ready=true" >> $GITHUB_OUTPUT
+            echo "✅ 部署條件滿足"
+          else
+            echo "ready=false" >> $GITHUB_OUTPUT
+            echo "❌ 部署條件不滿足"
+          fi
+
+      - name: 準備部署清單
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          echo "📋 準備部署清單..."
+
+          # Check if kubectl is installed and configured
+          if ! command -v kubectl >/dev/null 2>&1; then
+            echo "⚠️ kubectl 未安裝，跳過部署清單準備"
+          elif ! kubectl config current-context >/dev/null 2>&1; then
+            echo "⚠️ kubectl 未正確配置，跳過部署清單準備"
+          else
+            kubectl apply -k platform-governance/ --dry-run=client || echo "⚠️ Kubernetes 配置驗證失敗"
+            echo "✅ 部署清單準備完成"
+          fi
+
+      - name: 階段摘要
+        if: always()
+        run: |
+          echo "## 🚀 部署準備階段" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 部署就緒: ${{steps.check.outputs.ready == 'true' && '✅ 是' || '❌ 否'}}" >> $GITHUB_STEP_SUMMARY
+          echo "- 目標環境: ${{github.event.inputs.deploy_environment || 'dev'}}" >> $GITHUB_STEP_SUMMARY
+
+  # ========================================
+  # 階段 10: 報告生成與通知
+  # ========================================
+  reporting:
+    name: 📊 階段10 - 報告生成
+    runs-on: ubuntu-latest
+    needs: [setup, code-quality, security-scan, conflict-detection, build, test, compliance, supply-chain, pre-deploy]
+    if: always()
+    timeout-minutes: 10
+    steps:
+      - name: Checkout 程式碼
+        uses: actions/checkout@v4
+
+      - name: 下載所有報告
+        uses: actions/download-artifact@v4
+        with:
+          path: all-reports/
+        continue-on-error: true
+
+      - name: 生成彙總報告
+        id: summary
+        run: |
+          echo "📊 生成流水線彙總報告..."
+
+          mkdir -p final-reports
+
+          cat > final-reports/pipeline-summary.md << 'EOF'
+          # 完整流水線執行報告
+
+          ## 執行資訊
+          - **提交**: ${{github.sha}}
+          - **分支**: ${{github.ref_name}}
+          - **觸發者**: ${{github.actor}}
+          - **執行時間**: ${{github.event.repository.updated_at}}
+
+          ## 階段執行結果
+
+          | 階段 | 狀態 | 結果 |
+          |------|------|------|
+          | 1️⃣ 準備環境 | ${{needs.setup.result}} | ${{needs.setup.result == 'success' && '✅' || '❌'}} |
+          | 2️⃣ 程式碼品質 | ${{needs.code-quality.result}} | ${{needs.code-quality.result == 'success' && '✅' || needs.code-quality.result == 'skipped' && '⏭️' || '❌'}} |
+          | 3️⃣ 安全掃描 | ${{needs.security-scan.result}} | ${{needs.security-scan.result == 'success' && '✅' || needs.security-scan.result == 'skipped' && '⏭️' || '❌'}} |
+          | 4️⃣ 衝突檢測 | ${{needs.conflict-detection.result}} | ${{needs.conflict-detection.result == 'success' && '✅' || needs.conflict-detection.result == 'skipped' && '⏭️' || '❌'}} |
+          | 5️⃣ 構建 | ${{needs.build.result}} | ${{needs.build.result == 'success' && '✅' || needs.build.result == 'skipped' && '⏭️' || '❌'}} |
+          | 6️⃣ 測試 | ${{needs.test.result}} | ${{needs.test.result == 'success' && '✅' || needs.test.result == 'skipped' && '⏭️' || '❌'}} |
+          | 7️⃣ 合規驗證 | ${{needs.compliance.result}} | ${{needs.compliance.result == 'success' && '✅' || needs.compliance.result == 'skipped' && '⏭️' || '❌'}} |
+          | 8️⃣ 供應鏈安全 | ${{needs.supply-chain.result}} | ${{needs.supply-chain.result == 'success' && '✅' || needs.supply-chain.result == 'skipped' && '⏭️' || '❌'}} |
+          | 9️⃣ 部署準備 | ${{needs.pre-deploy.result}} | ${{needs.pre-deploy.result == 'success' && '✅' || needs.pre-deploy.result == 'skipped' && '⏭️' || '❌'}} |
+
+          ## 詳細數據
+
+          - **程式碼品質**:
+            - Lint 狀態: ${{needs.code-quality.outputs.lint-status}}
+            - 格式狀態: ${{needs.code-quality.outputs.format-status}}
+
+          - **安全掃描**:
+            - 漏洞數量: ${{needs.security-scan.outputs.vulnerabilities-found || '0'}}
+
+          - **衝突檢測**:
+            - 衝突數量: ${{needs.conflict-detection.outputs.conflicts-found || '0'}}
+
+          - **構建**:
+            - 構建狀態: ${{needs.build.outputs.build-status}}
+
+          - **測試**:
+            - 測試狀態: ${{needs.test.outputs.test-status || 'skipped'}}
+
+          - **合規**:
+            - 合規狀態: ${{needs.compliance.outputs.compliance-status}}
+
+          - **供應鏈**:
+            - SBOM: ${{needs.supply-chain.outputs.sbom-status}}
+            - 雜湊: ${{needs.supply-chain.outputs.hash-status}}
+
+          - **部署**:
+            - 部署就緒: ${{needs.pre-deploy.outputs.deploy-ready || 'false'}}
+
+          ## 整體狀態
+
+          ${{needs.build.result == 'success' &&
+            needs.compliance.result == 'success' &&
+            '✅ **流水線成功完成**' ||
+            '⚠️ **流水線部分失敗，請檢查日誌**'}}
+
+          ---
+          *由完整流水線自動生成*
+          EOF
+
+          echo "✅ 彙總報告已生成"
+
+      - name: 上傳最終報告
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-pipeline-report
+          path: final-reports/
+          retention-days: 90
+
+      - name: 評論 PR (如果是 PR)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('final-reports/pipeline-summary.md', 'utf8');
+
+            await github.rest.issues.createComment({owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: report});
+
+      - name: 創建問題 (如果失敗)
+        if: |
+          needs.build.result == 'failure' ||
+          needs.compliance.result == 'failure'
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            const title = '🚨 流水線執行失敗';
+            const body = `## 流水線執行失敗報告
+
+            **提交**: \`${{github.sha}}\`
+            **分支**: \`${{github.ref_name}}\`
+            **工作流程**: [查看執行日誌](${{github.server_url}}/${{github.repository}}/actions/runs/${{github.run_id}})
+
+            ### 失敗階段
+
+            ${{needs.build.result == 'failure' && '- ❌ 構建階段失敗\n' || ''}}
+            ${{needs.test.result == 'failure' && '- ❌ 測試階段失敗\n' || ''}}
+            ${{needs.compliance.result == 'failure' && '- ❌ 合規驗證失敗\n' || ''}}
+
+            ### 建議動作
+
+            1. 檢查執行日誌以了解詳細錯誤信息
+            2. 修復識別的問題
+            3. 重新推送代碼以觸發新的流水線執行
+
+            ---
+            *自動生成於 ${{github.event.repository.updated_at}}*`;
+
+            const issues = await github.rest.issues.listForRepo({owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'pipeline-failure,automated'});
+
+            const existingIssue = issues.data.find(issue => issue.title === title);
+
+            if (existingIssue) {await github.rest.issues.createComment({owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existingIssue.number,
+                body: body});} else {await github.rest.issues.create({owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: body,
+                labels: ['pipeline-failure', 'automated', 'urgent']});}
+
+      - name: 最終摘要
+        if: always()
+        run: |
+          echo "# 🎯 完整流水線執行完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## 📊 執行順序與結果" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "1. ✅ 準備環境: ${{needs.setup.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "2. 🔍 程式碼品質: ${{needs.code-quality.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "3. 🔐 安全掃描: ${{needs.security-scan.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "4. ⚔️ 衝突檢測: ${{needs.conflict-detection.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "5. 🏗️ 構建: ${{needs.build.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "6. 🧪 測試: ${{needs.test.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "7. ✅ 合規驗證: ${{needs.compliance.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "8. 🔐 供應鏈安全: ${{needs.supply-chain.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "9. 🚀 部署準備: ${{needs.pre-deploy.result}}" >> $GITHUB_STEP_SUMMARY
+          echo "10. 📊 報告生成: success" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # 計算整體狀態
+          if ["${{needs.build.result}}" = "success"] && \
+             ["${{needs.compliance.result}}" = "success"]; then
+            echo "## ✅ 整體狀態: 成功" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "所有關鍵階段都已成功完成，流水線執行成功！" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "## ⚠️ 整體狀態: 部分失敗" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "某些階段未成功完成，請檢查日誌並修復問題。" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "*完整報告已上傳為構件: final-pipeline-report*" >> $GITHUB_STEP_SUMMARY

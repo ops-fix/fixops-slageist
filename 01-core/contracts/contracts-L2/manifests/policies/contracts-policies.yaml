@@ -1,0 +1,67 @@
+# Contracts Service L2 Policies - Kubernetes API Management
+# L2 (Kubernetes) policies for containerized contract validation
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: contractssecuritypolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: ContractsSecurityPolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredSchemaFormats:
+              type: array
+              items:
+                type: string
+            enforceVersioning:
+              type: boolean
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package contracts.l2.security
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Service"
+          input.review.object.metadata.name == "contracts"
+          
+          # Validate schema registry service
+          not has_schema_port(input.review.object.spec.ports)
+          msg := "Contracts service must expose schema registry port 8080"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          contains(input.review.object.metadata.name, "contract")
+          input.parameters.enforceVersioning == true
+          
+          # Validate contract versioning
+          data := input.review.object.data
+          not data["version"]
+          msg := "All contract ConfigMaps must include version information"
+        }
+
+        has_schema_port(ports) {
+          port := ports[_]
+          port.port == 8080
+          port.name == "schema-registry"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: ContractsSecurityPolicy
+metadata:
+  name: contracts-security-l2
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Service", "ConfigMap"]
+    namespaces: ["ops-core"]
+  parameters:
+    requiredSchemaFormats: ["openapi", "json-schema", "protobuf"]
+    enforceVersioning: true
