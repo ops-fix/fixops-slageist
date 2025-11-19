@@ -1,0 +1,51 @@
+# Multi-gitter 批量 PR 處理配置
+# 用於批量更新多個儲存庫的配置文件
+
+# 目標儲存庫設置
+repositories:
+  - owner: root-gov-dev
+    name: regulatory-agency-proxy
+
+# 基礎配置
+base-branch: main
+branch-name: auto-fix-{{.Date}}
+
+# 提交訊息模板
+commit-message: |
+  🤖 自動修復: {{.Title}}
+
+  - 修復 ESLint 錯誤
+  - 格式化程式碼
+  - 更新依賴版本
+
+  由 multi-gitter 自動生成
+
+# PR 配置
+pr-title: '🤖 自動修復: {{.RepoName}}'
+pr-body: |
+  ## 自動化修復
+
+  此 PR 由自動化工具產生，包含以下修復：
+
+  - ✅ ESLint 錯誤修復
+  - ✅ Prettier 格式化
+  - ✅ 依賴版本更新
+
+  請檢查變更內容，確認無誤後可直接合併。
+
+# 審查者設置
+reviewers:
+  - tech-lead
+
+# 標籤設置
+labels:
+  - auto-fix
+  - ready-for-review
+  - automated
+  - bot
+
+# 並行處理設置
+concurrent: 5
+dry-run: false
+# GitHub 認證配置
+# 使用環境變數 GITHUB_TOKEN 進行認證
