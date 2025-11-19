@@ -1,0 +1,72 @@
+# Lifecycle Service L2 Policies - Kubernetes SLA Management
+# L2 (Kubernetes) policies for containerized consciousness tracking
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: lifecyclesecuritypolicy
+spec:
+  crd:
+    spec:
+      names:
+        kind: LifecycleSecurityPolicy
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            requiredObservations:
+              type: array
+              items:
+                type: string
+            consciousnessThreshold:
+              type: number
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package lifecycle.l2.security
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "fixops-slageist"
+          container := input.review.object.spec.template.spec.containers[_]
+          
+          # Validate health check endpoints
+          not has_health_checks(container)
+          msg := "FixOps SLAgeist must have proper health check endpoints configured"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "ConfigMap"
+          input.review.object.metadata.name == "fixops-slageist-config"
+          
+          # Validate observation services configuration
+          data := input.review.object.data
+          observed_services := split(object.get(data, "observation_services", ""), ",")
+          
+          required_service := input.parameters.requiredObservations[_]
+          not required_service in observed_services
+          
+          msg := sprintf("FixOps SLAgeist missing required observation service: %v", [required_service])
+        }
+
+        has_health_checks(container) {
+          container.livenessProbe.httpGet.path == "/health"
+          container.readinessProbe.httpGet.path == "/ready"
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: LifecycleSecurityPolicy
+metadata:
+  name: lifecycle-security-l2
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment']
+      - apiGroups: ['']
+        kinds: ['ConfigMap']
+    namespaces: ['ops-core']
+  parameters:
+    requiredObservations: ['identity', 'eventing', 'backend', 'ai-agent']
+    consciousnessThreshold: 0.7

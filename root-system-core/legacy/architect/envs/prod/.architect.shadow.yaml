@@ -1,0 +1,53 @@
+---
+# 影子演算環境與 SLO 守護
+apiVersion: architect.platform/v1alpha1
+kind: ShadowEnvironmentConfig
+metadata:
+  name: production-shadow
+  environment: production
+
+spec:
+  enabled: true
+  purpose: 'pre_flight_validation'
+
+  shadow_environment:
+    namespace: 'architect-shadow'
+    isolation: 'complete'
+    sync_interval: '1m'
+    sync_scope:
+      - 'policies'
+      - 'configurations'
+      - 'modules'
+
+  simulation:
+    enabled: true
+    replay_traffic: false # Don't replay prod traffic
+    synthetic_testing: true
+
+  validation:
+    run_on: 'before_production_change'
+    timeout: '5m'
+    required_success_rate: 0.99
+
+  slo_guardian:
+    enabled: true
+    slo_checks:
+      - name: 'latency_slo'
+        threshold: 'p99 < 100ms'
+        action_on_breach: 'block_deployment'
+
+      - name: 'error_rate_slo'
+        threshold: '< 0.1%'
+        action_on_breach: 'block_deployment'
+
+      - name: 'availability_slo'
+        threshold: '> 99.9%'
+        action_on_breach: 'block_deployment'
+
+  automatic_rollback:
+    enabled: true
+    triggers:
+      - 'slo_breach'
+      - 'fitness_degradation'
+      - 'error_spike'
+    rollback_timeout: '30s'

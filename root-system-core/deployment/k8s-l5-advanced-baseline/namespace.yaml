@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intelligent-hyperautomation-l5-advanced
+  labels:
+    namespace.io/team: platform-engineering
+    namespace.io/environment: production
+    namespace.io/lifecycle: active
+    namespace.io/level: l5-advanced
+    namespace.io/security: high
+    namespace.io/autonomy: enabled
+    app.kubernetes.io/name: ai-architect-platform
+    app.kubernetes.io/component: l5-advanced-baseline
+    app.kubernetes.io/part-of: intelligent-hyperautomation
+    app.kubernetes.io/managed-by: gitops
+  annotations:
+    description: 'L5 Advanced Baseline - Security, CI/CD, and Autonomy Capabilities'
+    gitops.sync-wave: '-10'
+    security.level: 'advanced'
+    autonomy.enabled: 'true'
+    cicd.automation: 'enabled'
+    observability.level: 'comprehensive'
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: l5-advanced-quota
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Resource quotas for L5 advanced baseline'
+spec:
+  hard:
+    requests.cpu: '20'
+    requests.memory: '40Gi'
+    requests.storage: '200Gi'
+    limits.cpu: '40'
+    limits.memory: '80Gi'
+    persistentvolumeclaims: '20'
+    services.loadbalancers: '5'
+    services.nodeports: '10'
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: l5-advanced-limits
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Default resource limits for L5 advanced baseline'
+spec:
+  limits:
+    - default:
+        cpu: '2'
+        memory: '4Gi'
+      defaultRequest:
+        cpu: '500m'
+        memory: '1Gi'
+      max:
+        cpu: '8'
+        memory: '16Gi'
+      min:
+        cpu: '100m'
+        memory: '128Mi'
+      type: Container
+    - max:
+        cpu: '16'
+        memory: '32Gi'
+      min:
+        cpu: '100m'
+        memory: '128Mi'
+      type: Pod

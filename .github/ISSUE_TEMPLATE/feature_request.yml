@@ -1,0 +1,81 @@
+name: ✨ Feature Request
+description: Suggest a new feature or enhancement
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature! Please provide as much detail as possible.
+        
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: Is your feature request related to a problem? Please describe.
+      placeholder: A clear description of what the problem is. Ex. I'm frustrated when [...]
+    validations:
+      required: true
+      
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the solution you'd like
+      placeholder: A clear description of what you want to happen...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Describe alternatives you've considered
+      placeholder: Alternative solutions or features...
+    validations:
+      required: false
+      
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier Level
+      description: Which tier(s) would this feature affect? (L1-L5)
+      multiple: true
+      options:
+        - L1 - Standalone
+        - L2 - Kubernetes
+        - L3 - Enterprise
+        - L4 - Multi-cloud
+        - L5 - Autonomous
+        - Not sure
+    validations:
+      required: false
+      
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module Area
+      description: Which module area does this relate to?
+      options:
+        - 01-core (Core Services)
+        - 02-intelligence (AI/ML)
+        - 03-ai-governance (Governance)
+        - 04-platform (Platform)
+        - 05-applications (Applications)
+        - 06-devops (DevOps)
+        - 07-security (Security)
+        - 08-observability (Observability)
+        - 09-integration (Integration)
+        - 10-shared (Shared Libraries)
+        - Other
+    validations:
+      required: false
+      
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context
+      description: Add any other context, screenshots, or examples
+      placeholder: Additional information...
+    validations:
+      required: false
