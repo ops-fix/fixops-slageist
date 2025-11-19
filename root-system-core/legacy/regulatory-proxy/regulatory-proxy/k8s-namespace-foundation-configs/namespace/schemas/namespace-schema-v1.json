@@ -1,0 +1,773 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.namespace-indexer.org/namespace/v1.0.0",
+  "title": "Namespace Definition Schema",
+  "description": "完整的命名空間定義規範，支援 Kubernetes、資料庫和檔案系統",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "$ref": "#/$defs/NamespaceMetadata"
+    },
+    "identity": {
+      "$ref": "#/$defs/NamespaceIdentity"
+    },
+    "statistics": {
+      "$ref": "#/$defs/NamespaceStatistics"
+    },
+    "permissions": {
+      "$ref": "#/$defs/PermissionInfo"
+    },
+    "relationships": {
+      "$ref": "#/$defs/NamespaceRelationships"
+    },
+    "content": {
+      "$ref": "#/$defs/NamespaceContent"
+    },
+    "indexing": {
+      "$ref": "#/$defs/IndexingMetadata"
+    },
+    "validation": {
+      "$ref": "#/$defs/ValidationInfo"
+    }
+  },
+  "required": ["metadata", "identity", "statistics"],
+  "additionalProperties": false,
+
+  "$defs": {
+    "NamespaceMetadata": {
+      "type": "object",
+      "title": "命名空間元資料",
+      "description": "命名空間的基本元資料資訊",
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Schema 版本號",
+          "examples": ["1.0.0"]
+        },
+        "namespace_type": {
+          "type": "string",
+          "enum": ["kubernetes", "database", "filesystem", "virtual", "hybrid"],
+          "description": "命名空間類型"
+        },
+        "engine_type": {
+          "type": "string",
+          "enum": [
+            "k8s",
+            "postgresql",
+            "mysql",
+            "sqlite",
+            "mongodb",
+            "filesystem",
+            "s3",
+            "hdfs",
+            "custom"
+          ],
+          "description": "底層引擎類型"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "建立時間"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最後更新時間"
+        },
+        "indexed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最後索引時間"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "命名空間描述"
+        },
+        "tags": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]*$": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "additionalProperties": false,
+          "description": "標籤集合"
+        },
+        "annotations": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9._-]*(/[a-zA-Z0-9][a-zA-Z0-9._-]*)?$": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          "additionalProperties": false,
+          "description": "註解集合（Kubernetes 格式）"
+        },
+        "custom_metadata": {
+          "type": "object",
+          "description": "自訂元資料"
+        }
+      },
+      "required": ["version", "namespace_type", "created_at"],
+      "additionalProperties": false
+    },
+
+    "NamespaceIdentity": {
+      "type": "object",
+      "title": "命名空間身份識別",
+      "description": "唯一識別命名空間的資訊",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$",
+          "description": "唯一識別碼 (UUID v4)"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "minLength": 1,
+          "maxLength": 63,
+          "description": "命名空間名稱（DNS-1123 標準）"
+        },
+        "full_path": {
+          "type": "string",
+          "description": "完整路徑"
+        },
+        "parent_namespace": {
+          "type": ["string", "null"],
+          "description": "父命名空間路徑"
+        },
+        "namespace_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "命名空間層級深度"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "uniqueItems": true,
+          "description": "別名列表"
+        }
+      },
+      "required": ["id", "name", "full_path", "namespace_level"],
+      "additionalProperties": false
+    },
+
+    "NamespaceStatistics": {
+      "type": "object",
+      "title": "命名空間統計資訊",
+      "description": "命名空間的各項統計指標",
+      "properties": {
+        "size_metrics": {
+          "$ref": "#/$defs/SizeMetrics"
+        },
+        "count_metrics": {
+          "$ref": "#/$defs/CountMetrics"
+        },
+        "performance_metrics": {
+          "$ref": "#/$defs/PerformanceMetrics"
+        },
+        "growth_metrics": {
+          "$ref": "#/$defs/GrowthMetrics"
+        }
+      },
+      "required": ["size_metrics", "count_metrics"],
+      "additionalProperties": false
+    },
+
+    "SizeMetrics": {
+      "type": "object",
+      "properties": {
+        "total_size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "總大小（位元組）"
+        },
+        "compressed_size_bytes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "壓縮後大小"
+        },
+        "allocated_size_bytes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "分配大小"
+        },
+        "compression_ratio": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "壓縮比例 (%)"
+        }
+      },
+      "required": ["total_size_bytes"],
+      "additionalProperties": false
+    },
+
+    "CountMetrics": {
+      "type": "object",
+      "properties": {
+        "total_objects": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "總物件數量"
+        },
+        "pods_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pod 數量（Kubernetes）"
+        },
+        "services_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Service 數量（Kubernetes）"
+        },
+        "configmaps_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "ConfigMap 數量"
+        },
+        "secrets_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Secret 數量"
+        },
+        "tables_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "資料表數量（資料庫）"
+        },
+        "views_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "視圖數量（資料庫）"
+        },
+        "functions_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "函數數量"
+        },
+        "indexes_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "索引數量"
+        },
+        "files_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "檔案數量（檔案系統）"
+        },
+        "directories_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "目錄數量"
+        }
+      },
+      "required": ["total_objects"],
+      "additionalProperties": false
+    },
+
+    "PerformanceMetrics": {
+      "type": "object",
+      "properties": {
+        "access_frequency": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "存取頻率（次數/天）"
+        },
+        "query_performance_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "查詢效能分數"
+        },
+        "index_effectiveness_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "索引效能分數"
+        },
+        "last_access": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "最後存取時間"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "GrowthMetrics": {
+      "type": "object",
+      "properties": {
+        "growth_rate_per_day": {
+          "type": "number",
+          "description": "每日成長率（位元組）"
+        },
+        "projected_size_30d": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "30天預測大小"
+        },
+        "historical_sizes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["date", "size"],
+            "additionalProperties": false
+          },
+          "description": "歷史大小記錄"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "PermissionInfo": {
+      "type": "object",
+      "title": "權限資訊",
+      "description": "命名空間的存取權限設定",
+      "properties": {
+        "owner": {
+          "$ref": "#/$defs/OwnerInfo"
+        },
+        "access_control": {
+          "$ref": "#/$defs/AccessControl"
+        },
+        "security_context": {
+          "$ref": "#/$defs/SecurityContext"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "OwnerInfo": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "description": "使用者 ID"
+        },
+        "username": {
+          "type": "string",
+          "description": "使用者名稱"
+        },
+        "group_id": {
+          "type": "string",
+          "description": "群組 ID"
+        },
+        "group_name": {
+          "type": "string",
+          "description": "群組名稱"
+        }
+      },
+      "required": ["user_id"],
+      "additionalProperties": false
+    },
+
+    "AccessControl": {
+      "type": "object",
+      "properties": {
+        "permissions_octal": {
+          "type": "string",
+          "pattern": "^[0-7]{3}$",
+          "description": "八進位權限 (如 755)"
+        },
+        "readable": {
+          "type": "boolean",
+          "description": "可讀取"
+        },
+        "writable": {
+          "type": "boolean",
+          "description": "可寫入"
+        },
+        "executable": {
+          "type": "boolean",
+          "description": "可執行"
+        },
+        "deletable": {
+          "type": "boolean",
+          "description": "可刪除"
+        }
+      },
+      "required": ["readable", "writable"],
+      "additionalProperties": false
+    },
+
+    "SecurityContext": {
+      "type": "object",
+      "properties": {
+        "encryption_level": {
+          "type": "string",
+          "enum": ["none", "basic", "advanced", "enterprise"],
+          "description": "加密等級"
+        },
+        "security_labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "安全標籤"
+        },
+        "access_policies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccessPolicy"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "AccessPolicy": {
+      "type": "object",
+      "properties": {
+        "policy_id": {
+          "type": "string"
+        },
+        "policy_name": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string",
+          "enum": ["allow", "deny"]
+        },
+        "conditions": {
+          "type": "object"
+        }
+      },
+      "required": ["policy_id", "effect"],
+      "additionalProperties": false
+    },
+
+    "NamespaceRelationships": {
+      "type": "object",
+      "title": "命名空間關聯性",
+      "properties": {
+        "hierarchy": {
+          "$ref": "#/$defs/HierarchyInfo"
+        },
+        "dependencies": {
+          "$ref": "#/$defs/DependencyInfo"
+        },
+        "cross_references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CrossReference"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "HierarchyInfo": {
+      "type": "object",
+      "properties": {
+        "parent_namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "父命名空間列表"
+        },
+        "child_namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "子命名空間列表"
+        },
+        "sibling_namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "同層命名空間列表"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "DependencyInfo": {
+      "type": "object",
+      "properties": {
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          }
+        },
+        "depended_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "Dependency": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "dependency_type": {
+          "type": "string",
+          "enum": ["functional", "data", "structural", "service"]
+        },
+        "strength": {
+          "type": "string",
+          "enum": ["weak", "medium", "strong", "critical"]
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": ["namespace", "dependency_type"],
+      "additionalProperties": false
+    },
+
+    "CrossReference": {
+      "type": "object",
+      "properties": {
+        "target_namespace": {
+          "type": "string"
+        },
+        "reference_type": {
+          "type": "string",
+          "enum": ["foreign_key", "view", "function", "symbolic_link", "alias"]
+        },
+        "reference_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bidirectional": {
+          "type": "boolean"
+        }
+      },
+      "required": ["target_namespace", "reference_type"],
+      "additionalProperties": false
+    },
+
+    "NamespaceContent": {
+      "type": "object",
+      "title": "命名空間內容",
+      "oneOf": [
+        { "$ref": "#/$defs/KubernetesContent" },
+        { "$ref": "#/$defs/DatabaseContent" },
+        { "$ref": "#/$defs/FilesystemContent" },
+        { "$ref": "#/$defs/VirtualContent" }
+      ]
+    },
+
+    "KubernetesContent": {
+      "type": "object",
+      "properties": {
+        "content_type": {
+          "type": "string",
+          "const": "kubernetes"
+        },
+        "pods": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "services": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "deployments": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "configmaps": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "secrets": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "network_policies": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["content_type"],
+      "additionalProperties": false
+    },
+
+    "DatabaseContent": {
+      "type": "object",
+      "properties": {
+        "content_type": {
+          "type": "string",
+          "const": "database"
+        },
+        "tables": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "views": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "functions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "procedures": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["content_type"],
+      "additionalProperties": false
+    },
+
+    "FilesystemContent": {
+      "type": "object",
+      "properties": {
+        "content_type": {
+          "type": "string",
+          "const": "filesystem"
+        },
+        "files": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "directories": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "symbolic_links": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["content_type"],
+      "additionalProperties": false
+    },
+
+    "VirtualContent": {
+      "type": "object",
+      "properties": {
+        "content_type": {
+          "type": "string",
+          "const": "virtual"
+        },
+        "virtual_objects": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["content_type"],
+      "additionalProperties": false
+    },
+
+    "IndexingMetadata": {
+      "type": "object",
+      "title": "索引元資料",
+      "properties": {
+        "indexer_version": {
+          "type": "string",
+          "description": "索引器版本"
+        },
+        "indexing_strategy": {
+          "type": "string",
+          "enum": ["full", "incremental", "selective"],
+          "description": "索引策略"
+        },
+        "last_full_index": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最後完整索引時間"
+        },
+        "last_incremental_index": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最後增量索引時間"
+        },
+        "index_status": {
+          "type": "string",
+          "enum": ["current", "stale", "outdated", "in_progress", "failed"],
+          "description": "索引狀態"
+        },
+        "index_checksum": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{32}$",
+          "description": "索引檢查碼 (MD5)"
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ValidationInfo": {
+      "type": "object",
+      "title": "驗證資訊",
+      "properties": {
+        "is_valid": {
+          "type": "boolean",
+          "description": "是否通過驗證"
+        },
+        "validation_timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "驗證時間"
+        },
+        "validation_errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ValidationError"
+          }
+        },
+        "compliance_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "合規分數"
+        }
+      },
+      "required": ["is_valid"],
+      "additionalProperties": false
+    },
+
+    "ValidationError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["error", "warning", "info"]
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": ["code", "message", "severity"],
+      "additionalProperties": false
+    }
+  }
+}
