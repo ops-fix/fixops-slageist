@@ -1,0 +1,183 @@
+---
+# Autonomy and Self-Healing Policies for L5 Advanced Baseline
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-autonomy-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Autonomy and self-healing configuration'
+    gitops.sync-wave: '-3'
+data:
+  # Autonomy Settings
+  autonomy-level: 'advanced'
+  self-healing-enabled: 'true'
+  auto-remediation-enabled: 'true'
+  ai-driven-decisions: 'enabled'
+
+  # Self-Healing Capabilities
+  auto-restart-failed-pods: 'true'
+  auto-scale-on-load: 'true'
+  auto-recover-from-failures: 'true'
+  auto-cleanup-completed-jobs: 'true'
+  auto-renew-certificates: 'true'
+
+  # Health Check Configuration
+  health-check-enabled: 'true'
+  liveness-probe-enabled: 'true'
+  readiness-probe-enabled: 'true'
+  startup-probe-enabled: 'true'
+
+  # Auto-Scaling Configuration
+  hpa-enabled: 'true'
+  vpa-enabled: 'true'
+  cluster-autoscaler-enabled: 'true'
+
+  # Failure Detection
+  failure-detection-interval: '30s'
+  failure-threshold: '3'
+  recovery-timeout: '300s'
+
+  # Resource Optimization
+  resource-optimization-enabled: 'true'
+  vertical-scaling-enabled: 'true'
+  horizontal-scaling-enabled: 'true'
+  cost-optimization-enabled: 'true'
+
+  # AI/ML Integration
+  ai-anomaly-detection: 'enabled'
+  ml-predictive-scaling: 'enabled'
+  intelligent-routing: 'enabled'
+  adaptive-learning: 'enabled'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-self-healing-rules
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Self-healing rules and thresholds'
+data:
+  # Pod Health Rules
+  pod-crash-loop-action: 'restart'
+  pod-oom-action: 'increase-memory-limit'
+  pod-disk-pressure-action: 'cleanup-volumes'
+
+  # Service Health Rules
+  service-unavailable-action: 'restart-pods'
+  high-error-rate-action: 'rollback-deployment'
+  high-latency-action: 'scale-out'
+
+  # Resource Pressure Rules
+  cpu-pressure-threshold: '80'
+  memory-pressure-threshold: '85'
+  disk-pressure-threshold: '90'
+
+  # Auto-Remediation Thresholds
+  max-restart-attempts: '5'
+  restart-backoff-seconds: '300'
+  remediation-cooldown-minutes: '10'
+---
+# NOTE: This HPA is a template/example configuration.
+# The scaleTargetRef should be updated to match your actual workload deployment.
+# To use this HPA:
+# 1. Deploy your workload (Deployment) to this namespace
+# 2. Update the 'name' field below to match your deployment name
+# 3. Apply this manifest
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: l5-advanced-hpa-template
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'HPA template for L5 workloads - update scaleTargetRef before use'
+    template: 'true'
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: YOUR-DEPLOYMENT-NAME-HERE # Replace with actual deployment name
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+        - type: Pods
+          value: 4
+          periodSeconds: 30
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-chaos-engineering-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Chaos engineering configuration for resilience testing'
+data:
+  chaos-engineering-enabled: 'false'
+  chaos-testing-schedule: 'weekly'
+  chaos-pod-kill-enabled: 'false'
+  chaos-network-latency-enabled: 'false'
+  chaos-cpu-stress-enabled: 'false'
+  chaos-memory-stress-enabled: 'false'
+  resilience-testing: 'enabled'
+  disaster-recovery-testing: 'enabled'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-intelligent-automation-rules
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'AI-driven intelligent automation rules'
+data:
+  # Pattern Recognition
+  anomaly-detection-enabled: 'true'
+  pattern-learning-enabled: 'true'
+  behavioral-analysis-enabled: 'true'
+
+  # Predictive Actions
+  predictive-scaling-enabled: 'true'
+  predictive-maintenance-enabled: 'true'
+  capacity-planning-enabled: 'true'
+
+  # Adaptive Behavior
+  adaptive-rate-limiting: 'enabled'
+  adaptive-circuit-breaking: 'enabled'
+  adaptive-retry-strategies: 'enabled'
+
+  # Learning & Evolution
+  continuous-learning-enabled: 'true'
+  feedback-loop-enabled: 'true'
+  model-retraining-schedule: 'daily'
+
+  # Decision Automation
+  auto-approval-threshold: '0.95'
+  human-in-loop-threshold: '0.75'
+  auto-reject-threshold: '0.50'

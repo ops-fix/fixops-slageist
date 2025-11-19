@@ -1,0 +1,219 @@
+---
+# Advanced Observability Configuration for L5 Baseline
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-observability-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Comprehensive observability configuration'
+    gitops.sync-wave: '-2'
+data:
+  # Observability Level
+  observability-level: 'comprehensive'
+
+  # Metrics Configuration
+  metrics-enabled: 'true'
+  metrics-port: '9090'
+  metrics-path: '/metrics'
+  metrics-interval: '15s'
+  metrics-retention: '30d'
+
+  # Prometheus Integration
+  prometheus-enabled: 'true'
+  prometheus-scrape: 'true'
+  prometheus-annotations: 'enabled'
+
+  # Logging Configuration
+  logging-enabled: 'true'
+  logging-level: 'info'
+  logging-format: 'json'
+  structured-logging: 'enabled'
+  log-aggregation: 'enabled'
+  log-retention-days: '90'
+
+  # Tracing Configuration
+  tracing-enabled: 'true'
+  tracing-sampling-rate: '0.1'
+  distributed-tracing: 'enabled'
+  trace-context-propagation: 'w3c'
+
+  # Alerting Configuration
+  alerting-enabled: 'true'
+  alert-manager-enabled: 'true'
+  notification-channels: 'slack,email,pagerduty'
+
+  # Service Mesh Observability
+  service-mesh-metrics: 'enabled'
+  service-mesh-tracing: 'enabled'
+  traffic-monitoring: 'enabled'
+
+  # Application Performance Monitoring
+  apm-enabled: 'true'
+  transaction-tracing: 'enabled'
+  error-tracking: 'enabled'
+  performance-profiling: 'enabled'
+
+  # Business Metrics
+  business-metrics-enabled: 'true'
+  custom-metrics-enabled: 'true'
+  sla-monitoring: 'enabled'
+  slo-tracking: 'enabled'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-monitoring-dashboards
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Monitoring dashboard configurations'
+data:
+  dashboards-enabled: 'true'
+  grafana-integration: 'enabled'
+
+  # Dashboard Types
+  infrastructure-dashboard: 'enabled'
+  application-dashboard: 'enabled'
+  security-dashboard: 'enabled'
+  business-dashboard: 'enabled'
+
+  # Key Metrics to Monitor
+  cpu-utilization: 'enabled'
+  memory-utilization: 'enabled'
+  disk-utilization: 'enabled'
+  network-throughput: 'enabled'
+  request-rate: 'enabled'
+  error-rate: 'enabled'
+  latency-percentiles: 'enabled'
+  saturation-metrics: 'enabled'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-alert-rules
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Alert rules and thresholds'
+data:
+  # Infrastructure Alerts
+  cpu-alert-threshold: '85'
+  memory-alert-threshold: '90'
+  disk-alert-threshold: '85'
+  pod-restart-alert-threshold: '5'
+
+  # Application Alerts
+  error-rate-threshold: '1.0'
+  latency-p95-threshold-ms: '500'
+  latency-p99-threshold-ms: '1000'
+
+  # Security Alerts
+  failed-auth-attempts-threshold: '5'
+  suspicious-activity-alert: 'enabled'
+  vulnerability-alert: 'enabled'
+
+  # Business Alerts
+  sla-breach-alert: 'enabled'
+  transaction-failure-threshold: '0.5'
+
+  # Alert Severity Levels
+  critical-alert-channels: 'pagerduty,slack,email'
+  warning-alert-channels: 'slack,email'
+  info-alert-channels: 'slack'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-log-aggregation-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Log aggregation and analysis configuration'
+data:
+  # Log Collection
+  log-shipper: 'fluentd'
+  log-buffer-size: '32Mi'
+  log-flush-interval: '10s'
+
+  # Log Processing
+  log-parsing-enabled: 'true'
+  log-enrichment-enabled: 'true'
+  log-filtering-enabled: 'true'
+
+  # Log Storage
+  log-storage-backend: 'elasticsearch'
+  log-index-pattern: 'l5-logs-*'
+  log-retention-policy: '90d'
+
+  # Log Analysis
+  log-analysis-enabled: 'true'
+  anomaly-detection: 'enabled'
+  pattern-recognition: 'enabled'
+  correlation-analysis: 'enabled'
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: l5-tracing-config
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Distributed tracing configuration'
+data:
+  # Tracing Backend
+  tracing-backend: 'jaeger'
+  tracing-endpoint: 'http://jaeger-collector:14268/api/traces'
+
+  # Sampling Strategy
+  sampling-strategy: 'probabilistic'
+  sampling-rate: '0.1'
+  adaptive-sampling: 'enabled'
+
+  # Trace Context
+  trace-id-header: 'x-trace-id'
+  span-id-header: 'x-span-id'
+  baggage-enabled: 'true'
+
+  # Trace Analysis
+  trace-analysis-enabled: 'true'
+  service-dependency-mapping: 'enabled'
+  critical-path-analysis: 'enabled'
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: l5-monitoring-sa
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Service account for monitoring and observability'
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: l5-monitoring-role
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Role for monitoring and observability access'
+rules:
+  - apiGroups: ['']
+    resources: ['pods', 'services', 'endpoints', 'configmaps']
+    verbs: ['get', 'list', 'watch']
+  - apiGroups: ['apps']
+    resources: ['deployments', 'replicasets', 'statefulsets']
+    verbs: ['get', 'list', 'watch']
+  - apiGroups: ['metrics.k8s.io']
+    resources: ['pods', 'nodes']
+    verbs: ['get', 'list']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: l5-monitoring-rolebinding
+  namespace: intelligent-hyperautomation-l5-advanced
+  annotations:
+    description: 'Bind monitoring role to service account'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: l5-monitoring-role
+subjects:
+  - kind: ServiceAccount
+    name: l5-monitoring-sa
+    namespace: intelligent-hyperautomation-l5-advanced
