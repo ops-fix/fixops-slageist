@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: eventing
+  tier: L2
+  description: Kubernetes-native event bus with Redis pub/sub and persistent queues
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:eventing
+    - tier:L2
+spec:
+  moduleId: core.eventing@L2
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium
+
+  requiredChecks:
+    - schema-validate
+    - event-validate
+    - contract-tests
+
+  capabilities:
+    - redis_pub_sub
+    - persistent_queues
+    - event_replay
+    - dead_letter_queue
+
+  dependencies:
+    - infrastructure.redis@L2
+
+  provides:
+    api:
+      - event_bus_api
+      - publish_endpoint
+      - subscribe_endpoint
+      - replay_endpoint
+    events:
+      - system.event.published
+      - system.event.consumed
+      - system.event.failed
+
+  deployment:
+    runtime: nodejs
+    port: 3005
+    replicas: 2
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 512Mi
+        cpu: 500m

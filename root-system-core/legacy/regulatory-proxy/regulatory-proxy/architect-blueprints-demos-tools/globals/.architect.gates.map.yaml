@@ -1,0 +1,105 @@
+# Gate Mapping Configuration
+# 資源→Gate 映射（services/web/infra）
+
+apiVersion: architect.gov.dev/v1alpha1
+kind: GatesMap
+metadata:
+  name: global-gates-map
+  namespace: architect-system
+spec:
+  # Services Gate Mappings
+  services:
+    edge-bff:
+      gates:
+        - security-baseline
+        - performance-threshold
+        - api-compatibility
+    identity:
+      gates:
+        - security-baseline
+        - pci-dss
+        - authentication-standards
+    tenant:
+      gates:
+        - security-baseline
+        - multi-tenancy-isolation
+    audit:
+      gates:
+        - security-baseline
+        - compliance-logging
+        - immutability-check
+    catalog:
+      gates:
+        - security-baseline
+        - data-validation
+    notifications:
+      gates:
+        - security-baseline
+        - rate-limiting
+    billing:
+      gates:
+        - security-baseline
+        - pci-dss
+        - financial-accuracy
+    domain-xxx:
+      gates:
+        - security-baseline
+        - domain-validation
+
+  # Web Gate Mappings
+  web:
+    apps:
+      console:
+        gates:
+          - security-baseline
+          - ui-accessibility
+          - performance-web
+      portal:
+        gates:
+          - security-baseline
+          - ui-accessibility
+          - performance-web
+          - public-facing-security
+    libs:
+      core-auth:
+        gates:
+          - security-baseline
+          - authentication-standards
+      core-api:
+        gates:
+          - security-baseline
+          - api-compatibility
+      feature-flags:
+        gates:
+          - security-baseline
+          - flag-validation
+      ui:
+        gates:
+          - security-baseline
+          - ui-accessibility
+      telemetry:
+        gates:
+          - security-baseline
+          - data-privacy
+
+  # Infrastructure Gate Mappings
+  infra:
+    terraform:
+      gates:
+        - security-baseline
+        - iac-validation
+        - cloud-compliance
+    k8s:
+      gates:
+        - security-baseline
+        - cis-k8s
+        - pod-security
+    opa-policies:
+      gates:
+        - policy-syntax
+        - policy-testing
+    pipelines:
+      gates:
+        - security-baseline
+        - supply-chain-security
+        - attestation-required

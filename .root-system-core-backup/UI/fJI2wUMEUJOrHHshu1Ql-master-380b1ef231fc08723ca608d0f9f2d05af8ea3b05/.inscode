@@ -1,0 +1,4 @@
+run = "cd server && npm start"
+is_gui = false
+is_html = false
+is_resident = true
