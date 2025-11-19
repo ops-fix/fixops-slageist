@@ -1,0 +1,118 @@
+name: core-platform
+version: 2.0.0
+owner: platform-core-team
+language: mixed
+type: core-module
+
+description: |
+  Core platform services including identity, eventing, lifecycle management,
+  service contracts, metadata schemas, and vital life system components 
+  (Brain, Heart, Heartbeat) integrated with FixOps consciousness.
+
+components:
+  # Core Infrastructure Services
+  auto-remediation:
+    type: service
+    path: auto-remediation/
+    enabled: true
+    description: 'Autonomous self-healing and PR automation without agent dependency - Zero cost'
+
+  identity:
+    type: service
+    path: identity/
+    enabled: true
+    description: 'Identity and authentication services'
+
+  eventing:
+    type: infrastructure
+    path: eventing/
+    enabled: true
+    description: 'Event-driven architecture and event bus'
+    schema_path: metadata-schemas/events/
+
+  lifecycle:
+    type: service
+    path: lifecycle/
+    enabled: true
+    description: 'Resource lifecycle management and FixOps SLAgeist consciousness'
+
+  contracts:
+    type: api-contracts
+    path: contracts/
+    enabled: true
+    description: 'Service contracts and API definitions'
+
+  metadata-schemas:
+    type: schemas
+    path: metadata-schemas/
+    enabled: true
+    description: 'Metadata and event schemas'
+    schemas:
+      - commitevent.schema.json
+      - workflowrunevent.schema.json
+      - scanresultevent.schema.json
+      - artifactpublished_event.schema.json
+
+  # Life System - Vital Organs
+  brain:
+    type: decision-engine
+    path: brain/
+    enabled: true
+    description: 'Intelligent decision engine for PR automation and gate validation'
+    port: 3011
+    integrates_with: ['heart', 'heartbeat', 'fixops-slageist']
+
+  heart:
+    type: execution-engine
+    path: heart/
+    enabled: true
+    description: 'Core execution engine for deployments and Kubernetes operations'
+    port: 3012
+    integrates_with: ['brain', 'heartbeat']
+
+  heartbeat:
+    type: monitoring-engine
+    path: heartbeat/
+    enabled: true
+    description: 'Rhythmic monitoring and workflow orchestration engine'
+    port: 3013
+    integrates_with: ['brain', 'heart', 'fixops-slageist']
+
+  fixops-slageist:
+    type: consciousness-engine
+    path: lifecycle/fixops-slageist/
+    enabled: true
+    description: 'System consciousness and SLA monitoring'
+    port: 3010
+    consciousness_aware: true
+
+dependencies:
+  - name: 'kubernetes'
+    version: '1.25+'
+    ecosystem: other
+
+governance-policies:
+  - policy: schema-validation
+    enforcement: enforce
+    severity: high
+  - policy: api-versioning
+    enforcement: enforce
+    severity: medium
+
+sbom-enabled: true
+security-level: critical
+
+validation:
+  lint: true
+  schema-validation: true
+  contract-tests: true
+
+testing:
+  unit-tests: ../13-testing/contract-tests/contract-tests-L2/tests/unit/
+
+metadata:
+  created_at: '2025-11-06T17:35:12Z'
+  updated_at: '2025-11-06T17:35:12Z'
+  maintained_by: core-platform-team
+  contacts:
+    - platform@ai-architect-platform.com

@@ -1,0 +1,760 @@
+version: '3.8'
+
+# GitOps Autopilot - 完整系統編排
+# 將 01-13 tier 整合為可互相通信的微服務系統
+
+services:
+  # ============================================
+  # 01-core: 核心服務層
+  # ============================================
+  
+  # 身份認證服務
+  identity-service:
+    build:
+      context: ./01-core/identity/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-me}
+      - PORT=3000
+      - NODE_ENV=development
+    volumes:
+      - identity-data:/data
+    networks:
+      - core-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # 事件總線
+  event-bus:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - core-network
+    command: redis-server --appendonly yes
+
+  # FixOpsSLAgeist - SLA監控與運維智能
+  fixops-slageist:
+    build:
+      context: ./01-core/lifecycle/fixops-slageist
+      dockerfile: Dockerfile
+    ports:
+      - "3010:3010"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3010
+      # GitHub Discussions 配置（可選）
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - GITHUB_OWNER=${GITHUB_OWNER:-root-gov-dev}
+      - GITHUB_REPO=${GITHUB_REPO:-ops-core-root-system}
+    volumes:
+      - fixops-slageist-memories:/data
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+    depends_on:
+      - event-bus
+    restart: unless-stopped
+
+  # Brain - Decision Engine (生命系統：決策引擎)
+  brain:
+    build:
+      context: ./01-core/brain/brain-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3011:3011"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3011
+      - NODE_ENV=development
+    volumes:
+      - brain-data:/data
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3011/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Heart - Execution Engine (生命系統：執行引擎)
+  heart:
+    build:
+      context: ./01-core/heart/heart-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3012:3012"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3012
+      - NODE_ENV=development
+      - BRAIN_URL=http://brain:3011
+    volumes:
+      - heart-data:/data
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - brain
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Heartbeat - Monitoring Engine (生命系統：監控引擎)
+  heartbeat:
+    build:
+      context: ./01-core/heartbeat/heartbeat-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3013:3013"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3013
+      - NODE_ENV=development
+      - BRAIN_URL=http://brain:3011
+      - HEART_URL=http://heart:3012
+    volumes:
+      - heartbeat-data:/data
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - brain
+      - heart
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3013/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================
+  # 02-intelligence: AI 服務層
+  # ============================================
+  
+  # AI 代理服務 (L1 實現)
+  ai-agent:
+    build:
+      context: ./02-intelligence/agents/agents-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      - AI_AGENT_PORT=3002
+      - NODE_ENV=development
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+      - ai-network
+    depends_on:
+      - event-bus
+      - identity-service
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Model Registry - AI 模型註冊中心 (L1 實現)
+  model-registry:
+    build:
+      context: ./02-intelligence/model-registry/model-registry-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3020:3020"
+    environment:
+      - MODEL_REGISTRY_PORT=3020
+      - NODE_ENV=development
+      - REDIS_URL=redis://event-bus:6379
+    volumes:
+      - model-registry-data:/data
+    networks:
+      - core-network
+      - ai-network
+    depends_on:
+      - event-bus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3020/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Prompt Policies - Prompt 治理服務
+  prompt-policies:
+    build:
+      context: ./02-intelligence/prompt-policies/prompt-policies-L2
+      dockerfile: Dockerfile
+    ports:
+      - "3015:3015"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3015
+      - NODE_ENV=development
+    networks:
+      - ai-network
+      - core-network
+    depends_on:
+      - event-bus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3015/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Eval Suites - AI 評估框架
+  eval-suites:
+    build:
+      context: ./02-intelligence/eval-suites/eval-suites-L2
+      dockerfile: Dockerfile
+    ports:
+      - "3016:3016"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3016
+      - NODE_ENV=development
+      - MODEL_REGISTRY_URL=http://model-registry:3014
+    networks:
+      - ai-network
+      - core-network
+    depends_on:
+      - event-bus
+      - model-registry
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3016/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================
+  # 03-ai-governance: 治理服務層
+  # ============================================
+  
+  # Policy Evaluator - 策略評估引擎
+  policy-evaluator:
+    build:
+      context: ./03-ai-governance/policy-evaluator/policy-evaluator-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3003"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3003
+      - NODE_ENV=development
+      - IDENTITY_SERVICE_URL=http://identity-service:3000
+    networks:
+      - governance-network
+      - core-network
+    depends_on:
+      - event-bus
+      - identity-service
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Auto-Remediation - 自動修復引擎
+  auto-remediation:
+    build:
+      context: ./03-ai-governance/auto-remediation/auto-remediation-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3021:3021"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3021
+      - NODE_ENV=development
+      - POLICY_EVALUATOR_URL=http://policy-evaluator:3003
+    networks:
+      - governance-network
+      - core-network
+    depends_on:
+      - event-bus
+      - policy-evaluator
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3021/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # RAG Decision Support - RAG決策支持
+  rag-decision-support:
+    build:
+      context: ./03-ai-governance/rag-decision-support/rag-decision-support-L1
+      dockerfile: Dockerfile
+    ports:
+      - "3022:3022"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3022
+      - NODE_ENV=development
+      - AI_AGENT_URL=http://ai-agent:3002
+    networks:
+      - governance-network
+      - ai-network
+      - core-network
+    depends_on:
+      - event-bus
+      - ai-agent
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3022/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  
+  # 策略評估引擎
+  policy-evaluator:
+    build:
+      context: ./03-ai-governance/policy-evaluator/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3000"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - identity-service
+
+  # Auto Remediation - 自動修復服務
+  auto-remediation:
+    build:
+      context: ./03-ai-governance/auto-remediation/auto-remediation-L2
+      dockerfile: Dockerfile
+    ports:
+      - "3017:3017"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3017
+      - NODE_ENV=development
+      - POLICY_EVALUATOR_URL=http://policy-evaluator:3000
+    networks:
+      - core-network
+      - ai-network
+    depends_on:
+      - event-bus
+      - policy-evaluator
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3017/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # RAG Decision Support - RAG 決策支持服務
+  rag-decision-support:
+    build:
+      context: ./03-ai-governance/rag-decision-support/rag-decision-support-L2
+      dockerfile: Dockerfile
+    ports:
+      - "3018:3018"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3018
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres@database:5432/gitops
+    volumes:
+      - rag-data:/data
+    networks:
+      - core-network
+      - ai-network
+    depends_on:
+      - event-bus
+      - database
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3018/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================
+  # 04-platform: 平台服務層
+  # ============================================
+  
+  # API Gateway
+  api-gateway:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./04-platform/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+    depends_on:
+      - identity-service
+      - ai-agent
+      - policy-evaluator
+
+  # ============================================
+  # 05-applications: 應用層
+  # ============================================
+  
+  # 前端應用
+  frontend:
+    build:
+      context: ./root-system-core/apps/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://api-gateway:80
+    networks:
+      - app-network
+    depends_on:
+      - backend
+
+  # 後端 API
+  backend:
+    build:
+      context: ./root-system-core/apps/backend
+      dockerfile: Dockerfile
+    ports:
+      - "3004:3000"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+      - DATABASE_URL=postgresql://postgres:postgres@database:5432/gitops
+    networks:
+      - app-network
+      - core-network
+    depends_on:
+      - database
+      - event-bus
+      - identity-service
+
+  # ============================================
+  # 07-security: 安全服務層
+  # ============================================
+  
+  # 漏洞掃描服務
+  vulnerability-scanner:
+    build:
+      context: ./07-security/vulnerability-scanner/L2-kubernetes
+      dockerfile: Dockerfile
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - IDENTITY_URL=http://identity-service:3000
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - identity-service
+
+  # SBOM Tools - 軟件物料清單生成工具
+  sbom-tools:
+    build:
+      context: ./07-security/sbom-tools/L2-kubernetes
+      dockerfile: Dockerfile
+    ports:
+      - "3019:3019"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3019
+      - NODE_ENV=development
+    volumes:
+      - sbom-data:/data
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3019/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Attestation - 構建證明服務
+  attestation:
+    build:
+      context: ./07-security/attestation/attestation-L2
+      dockerfile: Dockerfile
+    ports:
+      - "3020:3020"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3020
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres@database:5432/gitops
+    volumes:
+      - attestation-data:/data
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+      - database
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3020/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================
+  # 08-observability: 可觀測性層
+  # ============================================
+  
+  # Prometheus 監控
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./08-observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+
+  # Grafana 儀表板
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3005:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./08-observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    networks:
+      - core-network
+      - app-network
+    depends_on:
+      - prometheus
+
+  # Jaeger - 分佈式追蹤系統
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "14268:14268"  # Collector HTTP
+      - "6831:6831/udp"  # Agent UDP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - SPAN_STORAGE_TYPE=memory
+    networks:
+      - core-network
+      - ai-network
+      - app-network
+    volumes:
+      - jaeger-data:/badger
+
+  # Loki - 日誌聚合系統
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-data:/loki
+    networks:
+      - core-network
+      - app-network
+
+  # ============================================
+  # 資料庫層
+  # ============================================
+  
+  # PostgreSQL
+  database:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=gitops
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - core-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # Missing core lifecycle components (added placeholders)
+  # ============================================
+
+  brain-service:
+    build:
+      context: ./01-core/brain
+      dockerfile: Dockerfile
+    ports:
+      - "3011:3011"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+      - PORT=3011
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+
+  heart-service:
+    build:
+      context: ./01-core/heart
+      dockerfile: Dockerfile
+    ports:
+      - "3012:3012"
+    environment:
+      - PORT=3012
+    networks:
+      - core-network
+    depends_on:
+      - brain-service
+
+  heartbeat-service:
+    build:
+      context: ./01-core/heartbeat
+      dockerfile: Dockerfile
+    ports:
+      - "3013:3013"
+    environment:
+      - PORT=3013
+    networks:
+      - core-network
+    depends_on:
+      - heart-service
+
+  # Jaeger (distributed tracing)
+  jaeger:
+    image: jaegertracing/all-in-one:1.41
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+    networks:
+      - core-network
+
+  # Minimal model registry placeholder
+  model-registry:
+    build:
+      context: ./02-intelligence/model-registry
+      dockerfile: Dockerfile
+    ports:
+      - "3100:3100"
+    environment:
+      - PORT=3100
+    networks:
+      - ai-network
+
+  # Auto remediation placeholder
+  auto-remediation:
+    build:
+      context: ./03-ai-governance/auto-remediation
+      dockerfile: Dockerfile
+    ports:
+      - "3020:3020"
+    environment:
+      - REDIS_URL=redis://event-bus:6379
+    networks:
+      - core-network
+    depends_on:
+      - event-bus
+
+  # SBOM / supply-chain tools placeholder
+  sbom-tools:
+    build:
+      context: ./07-security/sbom-tools
+      dockerfile: Dockerfile
+    environment:
+      - PORT=3200
+    networks:
+      - core-network
+
+# ============================================
+# 網路定義  
+# ============================================
+networks:
+  # 核心服務網路（identity, event-bus, policy）
+  core-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+  # AI 服務網路
+  ai-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
+
+  # AI 治理網路
+  governance-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.23.0.0/16
+
+  # 應用層網路
+  app-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.22.0.0/16
+
+  # 安全層網路
+  security-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.24.0.0/16
+
+# ============================================
+# 持久化存儲
+# ============================================
+volumes:
+  identity-data:
+  redis-data:
+  postgres-data:
+  prometheus-data:
+  grafana-data:
+  fixops-slageist-memories:
+  # Life System volumes
+  brain-data:
+  heart-data:
+  heartbeat-data:
+  # AI Intelligence volumes
+  model-registry-data:
+  # Governance volumes
+  rag-data:
+  # Security volumes
+  sbom-data:
+  attestation-data:
+  # Observability volumes
+  jaeger-data:
+  loki-data:

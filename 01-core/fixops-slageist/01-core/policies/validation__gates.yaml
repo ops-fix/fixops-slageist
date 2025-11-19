@@ -1,0 +1,260 @@
+# ╔═══════════════════════════════════════════════════════════════════════╗
+# ║ fixops-slageist - 驗證門 (Validation Gates)                            ║
+# ║ 所有操作必須通過的檢查點                                               ║
+# ╚═══════════════════════════════════════════════════════════════════════╝
+
+schema_version: '1.0.0'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 預執行驗證門 (Pre-Execution Gates)
+# ═══════════════════════════════════════════════════════════════════════
+
+pre_execution_gates:
+  # G1：決策有效性檢查
+  G1_decision_validity:
+    name: 'Decision Validity Check'
+    description: '確保決策有所有必需的字段'
+    checks:
+      - field_required: ['decision_id', 'timestamp', 'action', 'confidence']
+      - field_format:
+          decision_id: 'dec-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}'
+          timestamp: 'ISO8601'
+          confidence: '[0-1]'
+    on_failure: 'reject_decision'
+    severity: 'critical'
+
+  # G2：信心度檢查
+  G2_confidence_check:
+    name: 'Confidence Threshold Check'
+    description: '驗證信心度是否符合自動執行標準'
+    checks:
+      - if_confidence_gt_0_80: 'allow_auto_execute'
+      - if_confidence_0_7_to_0_8: 'require_escalation'
+      - if_confidence_lt_0_7: 'reject_or_monitor'
+    severity: 'high'
+
+  # G3：成本效益檢查
+  G3_roi_check:
+    name: 'ROI Validation'
+    description: '驗證修復的投資回報率'
+    checks:
+      - min_roi: 1.0
+      - calculation: '(sla_breach_cost - operation_cost) / operation_cost'
+    on_failure: 'escalate_to_cost_center'
+    severity: 'high'
+
+  # G4：系統健康檢查
+  G4_system_health:
+    name: 'System Health Check'
+    description: '確保系統處於可修復狀態'
+    checks:
+      - system_availability: '> 95%'
+      - no_ongoing_incidents: true
+      - no_recent_failures: 'within_5_min'
+    on_failure: 'defer_remediation'
+    severity: 'medium'
+
+  # G5：影響範圍分析
+  G5_impact_analysis:
+    name: 'Impact Analysis'
+    description: '分析修復可能影響的範圍'
+    checks:
+      - affected_systems_max: 2
+      - affected_users_max: '10%'
+      - data_risk: 'none'
+    on_failure: 'require_human_approval'
+    severity: 'high'
+
+  # G6：衝突檢測
+  G6_conflict_detection:
+    name: 'Concurrent Operation Conflict'
+    description: '檢查是否有衝突的並發操作'
+    checks:
+      - no_overlapping_repairs: true
+      - no_resource_lock_conflicts: true
+    on_failure: 'queue_or_reject'
+    severity: 'medium'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 執行中驗證門 (Execution Gates)
+# ═══════════════════════════════════════════════════════════════════════
+
+execution_gates:
+  # G7：操作授權檢查
+  G7_authorization_check:
+    name: 'Authorization Check'
+    description: '驗證操作有執行權限'
+    checks:
+      - rbac_approved: true
+      - no_privilege_escalation: true
+    on_failure: 'abort_execution'
+    severity: 'critical'
+
+  # G8：前置狀態快照
+  G8_pre_execution_snapshot:
+    name: 'Pre-Execution State Snapshot'
+    description: '記錄修復前的系統狀態'
+    captures:
+      - metrics: ['latency', 'error_rate', 'cpu', 'memory']
+      - pod_status: true
+      - config_hash: true
+    on_failure: 'abort_execution'
+    severity: 'critical'
+
+  # G9：操作驗證（Dry Run）
+  G9_operation_validation:
+    name: 'Operation Validation (Dry Run)'
+    description: '在實際執行前進行 dry-run'
+    checks:
+      - dry_run_success: true
+      - no_unexpected_changes: true
+    on_failure: 'abort_execution'
+    severity: 'high'
+
+  # G10：執行監視
+  G10_execution_monitoring:
+    name: 'Real-time Execution Monitoring'
+    description: '監控操作執行過程'
+    checks:
+      - timeout: '3600s'
+      - resource_usage: '< 80%'
+      - error_rate: '< 5%'
+    on_failure: 'emergency_rollback'
+    severity: 'critical'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 執行後驗證門 (Post-Execution Gates)
+# ═══════════════════════════════════════════════════════════════════════
+
+post_execution_gates:
+  # G11：狀態變化驗證
+  G11_state_change_validation:
+    name: 'State Change Validation'
+    description: '驗證系統狀態是否按預期改變'
+    checks:
+      - metric_improvement: '> 20%'
+      - no_new_errors: true
+      - system_stable: 'within_5_min'
+    on_failure: 'trigger_rollback'
+    severity: 'high'
+
+  # G12：SLA 合規檢查
+  G12_sla_compliance_check:
+    name: 'SLA Compliance Check'
+    description: '確認修復後 SLA 指標正常'
+    checks:
+      - latency_ok: true
+      - availability_ok: true
+      - error_rate_ok: true
+    on_failure: 'escalate_to_oncall'
+    severity: 'critical'
+
+  # G13：後置狀態快照
+  G13_post_execution_snapshot:
+    name: 'Post-Execution State Snapshot'
+    description: '記錄修復後的系統狀態'
+    captures:
+      - metrics: ['latency', 'error_rate', 'cpu', 'memory']
+      - pod_status: true
+      - config_hash: true
+      - duration: true
+    severity: 'high'
+
+  # G14：效果評估
+  G14_effectiveness_assessment:
+    name: 'Effectiveness Assessment'
+    description: '評估修復的效果'
+    metrics:
+      - improvement_pct: '(before - after) / before * 100'
+      - cost_benefit: 'sla_breach_cost_avoided / operation_cost'
+      - success_criteria: 'improvement_pct > 20'
+    severity: 'medium'
+
+  # G15：修復歷史記錄
+  G15_repair_record:
+    name: 'Repair Record Creation'
+    description: '創建完整的修復記錄'
+    captures:
+      - repair_id: true
+      - decision_id: true
+      - timestamps: true
+      - metrics_before_after: true
+      - evidence_chain: true
+    on_failure: 'audit_alert'
+    severity: 'critical'
+
+  # G16：監視持續時間
+  G16_post_repair_monitoring:
+    name: 'Post-Repair Monitoring'
+    description: '監視修復後的系統狀態'
+    monitoring:
+      - duration_seconds: 3600
+      - check_interval: 300
+      - alert_on_regression: true
+    severity: 'high'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 門序列定義
+# ═══════════════════════════════════════════════════════════════════════
+
+gate_sequences:
+  auto_remediation_flow:
+    description: '完整的自動修復流程'
+    gates:
+      - G1_decision_validity
+      - G2_confidence_check
+      - G3_roi_check
+      - G4_system_health
+      - G5_impact_analysis
+      - G6_conflict_detection
+      - G7_authorization_check
+      - G8_pre_execution_snapshot
+      - G9_operation_validation
+      - G10_execution_monitoring
+      - G11_state_change_validation
+      - G12_sla_compliance_check
+      - G13_post_execution_snapshot
+      - G14_effectiveness_assessment
+      - G15_repair_record
+      - G16_post_repair_monitoring
+    on_any_failure: 'abort_and_escalate'
+
+  escalation_flow:
+    description: '人工審查流程'
+    gates:
+      - G1_decision_validity
+      - G2_confidence_check
+      # 直接跳過自動執行檢查
+      - G7_authorization_check
+      - G8_pre_execution_snapshot
+      - G15_repair_record
+    requires_human_approval: true
+
+  monitor_only_flow:
+    description: '僅監視流程'
+    gates:
+      - G1_decision_validity
+      - G4_system_health
+      - G8_pre_execution_snapshot
+      - G16_post_repair_monitoring
+    execute_action: false
+
+# ═══════════════════════════════════════════════════════════════════════
+# 失敗處理策略
+# ═══════════════════════════════════════════════════════════════════════
+
+failure_handling:
+  on_critical_gate_failure:
+    action: 'immediate_abort'
+    notify: 'oncall_engineer'
+    escalation_priority: 'critical'
+
+  on_high_gate_failure:
+    action: 'rollback_or_abort'
+    notify: 'platform_team'
+    escalation_priority: 'high'
+
+  on_medium_gate_failure:
+    action: 'defer_or_retry'
+    notify: 'slack_channel'
+    max_retries: 3
