@@ -1,0 +1,88 @@
+name: security
+version: 1.0.0
+owner: security-team
+language: mixed
+type: security-module
+
+description: |
+  Security tools and utilities including SBOM generation, artifact attestation,
+  policy enforcement, and secrets management integration.
+
+dependencies:
+  - name: '@cyclonedx/cyclonedx-npm'
+    version: '^1.17.0'
+    ecosystem: npm
+  - name: 'cosign'
+    version: '2.2.0'
+    ecosystem: other
+  - name: 'syft'
+    version: '0.95.0'
+    ecosystem: other
+
+governance-policies:
+  - policy: sbom-required
+    enforcement: enforce
+    severity: critical
+  - policy: artifact-signing
+    enforcement: enforce
+    severity: critical
+  - policy: secrets-scanning
+    enforcement: enforce
+    severity: critical
+
+sbom-enabled: true
+security-level: critical
+
+components:
+  sbom-tools:
+    type: utilities
+    path: sbom-tools/
+    enabled: true
+    tools:
+      - cyclonedx
+      - syft
+      - spdx
+
+  attestation:
+    type: utilities
+    path: attestation/
+    enabled: true
+    signing_method: cosign-keyless
+    slsa_level: 3
+
+  policy-enforcement:
+    type: enforcement
+    path: policy-enforcement/
+    enabled: true
+    engines: [opa, kyverno]
+
+  secrets-operator-integration:
+    type: integration
+    path: secrets-operator-integration/
+    enabled: true
+
+migration-source:
+  original_paths:
+    - 'security/'
+    - 'supplychain/'
+  migrated_at: '2025-11-06T17:35:12Z'
+  migration_id: 'ai-governance-restructure-001'
+
+validation:
+  lint: true
+  security-scan: true
+
+testing:
+  integration-tests: ../13-testing/e2e/e2e-L5/tests/integration/
+
+observability:
+  metrics_enabled: true
+  dashboards:
+    - ../08-observability/telemetry/grafana/security-dashboard.json
+
+metadata:
+  created_at: '2025-11-06T17:35:12Z'
+  updated_at: '2025-11-06T17:35:12Z'
+  maintained_by: security-team
+  contacts:
+    - security@ai-architect-platform.com

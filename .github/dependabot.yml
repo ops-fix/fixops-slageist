@@ -1,0 +1,333 @@
+# Dependabot configuration for ops-core-root-system
+# This configuration covers all package.json files in the monorepo
+# to ensure comprehensive security scanning and dependency updates.
+
+version: 2
+updates:
+  # Root directory
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 10
+
+  # Core modules - Contracts (L1-L5)
+  - package-ecosystem: 'npm'
+    directory: '/01-core/contracts/contracts-L1'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/contracts/contracts-L2'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/contracts/contracts-L3'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/contracts/contracts-L4'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/contracts/contracts-L5'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Core modules - Other
+  - package-ecosystem: 'npm'
+    directory: '/01-core/eventing/eventing-L1'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/fixops-slageist/fixops-slageist-L1'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/identity/identity-L1'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/lifecycle/fixops-slageist'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/01-core/lifecycle/fixops-slageist/fixops-slageist-L1'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Intelligence modules
+  - package-ecosystem: 'npm'
+    directory: '/02-intelligence/agents/L2-kubernetes'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/02-intelligence/modules/ai-governance-advisor/L1-standalone/src/web-dashboard'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # AI Governance
+  - package-ecosystem: 'npm'
+    directory: '/03-ai-governance/policy-evaluator/L2-kubernetes'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Security
+  - package-ecosystem: 'npm'
+    directory: '/07-security/vulnerability-scanner/L2-kubernetes'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Development area
+  - package-ecosystem: 'npm'
+    directory: '/66-development-area'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - MateChat
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/components'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/create-matechat'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/create-matechat/templates/H5-starter'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/create-matechat/templates/kbone-miniprogram-starter'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/create-matechat/templates/vscode-starter'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/packages/create-matechat/templates/vue-starter'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/MateChat-dev/playground'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Other apps
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/RuoYi-Vue3-master'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/app-main/apps/my-app/node-runtime'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/app-main/apps/my-app/web'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/backend'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/cherry-studio-main'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/cherry-studio-main/packages/aiCore'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/cherry-studio-main/packages/extension-table-plus'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/apps/frontend'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Legacy
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/UI/fJI2wUMEUJOrHHshu1Ql-master-380b1ef231fc08723ca608d0f9f2d05af8ea3b05/server'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/L1-embryonic/src/living-organism'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Legacy GitHub Marketplace Apps
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/github-marketplace-apps/ai-compliance-guardian'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/github-marketplace-apps/auto-healing-pr-bot'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/github-marketplace-apps/governance-insights'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/github-marketplace-apps/k8s-policy-enforcer'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/architect/github-marketplace-apps/supply-chain-security'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Legacy regulatory proxy
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/app-web-frontend-monorepo/apps/console'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/app-web-frontend-monorepo/libs/core-api'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/app-web-frontend-monorepo/libs/ui'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/regulatory-proxy/app-web-frontend-monorepo/apps/console'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/regulatory-proxy/app-web-frontend-monorepo/libs/core-api'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/legacy/regulatory-proxy/regulatory-proxy/app-web-frontend-monorepo/libs/ui'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Packages
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/packages/config'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/packages/shared'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/packages/ui'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Root system core - Tools
+  - package-ecosystem: 'npm'
+    directory: '/root-system-core/tools/artifactify'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # GitHub Actions
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5
+
+  # Docker
+  - package-ecosystem: 'docker'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 5

@@ -1,0 +1,24 @@
+{{- if .Values.operator.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "architect.fullname" . }}-operator
+  namespace: {{ .Values.namespaces.system }}
+  labels:
+    {{- include "architect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: operator
+spec:
+  type: ClusterIP
+  ports:
+  - name: metrics
+    port: 8080
+    targetPort: metrics
+    protocol: TCP
+  - name: health
+    port: 8081
+    targetPort: health
+    protocol: TCP
+  selector:
+    {{- include "architect.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: operator
+{{- end }}

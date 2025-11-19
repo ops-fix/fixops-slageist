@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: VersionMap
+metadata:
+  domain: 08-observability
+  module: tracing
+  layer: L3
+spec:
+  api_versions:
+    v1:
+      status: draft
+      breaking_changes: false
+  schema_versions:
+    v1:
+      status: draft
+      breaking_changes: false
+  event_versions:
+    v1:
+      status: draft
+      breaking_changes: false

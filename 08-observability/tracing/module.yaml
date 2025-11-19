@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'tracing'
+  owner: 'team@example.com'
+  description: 'Distributed tracing and APM'
+  tags: ['domain:observability', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'observability.tracing'
+  tiers:
+    - name: L1
+      moduleId: 'observability.tracing@L1'
+      path: 'tracing-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'observability.tracing@L2'
+      path: 'tracing-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'observability.tracing@L3'
+      path: 'tracing-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'observability.tracing@L4'
+      path: 'tracing-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'observability.tracing@L5'
+      path: 'tracing-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]

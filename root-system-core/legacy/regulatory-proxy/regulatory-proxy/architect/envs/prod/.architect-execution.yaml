@@ -1,0 +1,76 @@
+---
+# Gate 拓撲與決策流程定義
+apiVersion: architect.platform/v1alpha1
+kind: ExecutionTopology
+metadata:
+  name: production-gate-topology
+  environment: production
+
+spec:
+  execution_model: 'dag' # Directed Acyclic Graph
+
+  gates:
+    - name: 'security-gate'
+      type: 'security'
+      enabled: true
+      validators:
+        - name: 'vulnerability-scan'
+          threshold: 'no_critical_or_high'
+        - name: 'secret-detection'
+          threshold: 'none_detected'
+        - name: 'sbom-check'
+          threshold: 'complete'
+      timeout: '2m'
+      on_failure: 'reject'
+
+    - name: 'compliance-gate'
+      type: 'compliance'
+      enabled: true
+      validators:
+        - name: 'pci-dss'
+          threshold: '100%'
+        - name: 'cis-benchmark'
+          threshold: '>= 95%'
+        - name: 'sox-controls'
+          threshold: '100%'
+      timeout: '1m'
+      on_failure: 'reject'
+
+    - name: 'performance-gate'
+      type: 'performance'
+      enabled: true
+      validators:
+        - name: 'perf-budget'
+          threshold: 'within_budget'
+        - name: 'resource-limits'
+          threshold: 'within_limits'
+        - name: 'slo-check'
+          threshold: 'meets_slo'
+      timeout: '1m'
+      on_failure: 'warn' # Don't block on performance
+
+    - name: 'supply-chain-gate'
+      type: 'supply_chain'
+      enabled: true
+      validators:
+        - name: 'provenance-verify'
+          threshold: 'valid'
+        - name: 'signature-check'
+          threshold: 'verified'
+        - name: 'hash-lock'
+          threshold: 'match'
+      timeout: '30s'
+      on_failure: 'reject'
+
+  topology:
+    # Parallel execution
+    parallel:
+      - ['security-gate', 'compliance-gate', 'performance-gate']
+    # Sequential after parallel
+    sequential:
+      - 'supply-chain-gate'
+
+  decision_aggregation:
+    strategy: 'all_must_pass' # all_must_pass | majority | weighted
+    allow_bypass: false
+    bypass_requires_approval: true

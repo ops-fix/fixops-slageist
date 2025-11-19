@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platform-governance/schemas/security-rbac/v1.0.0",
+  "title": "安全与RBAC配置验证架构",
+  "description": "验证平台安全策略与角色访问控制配置",
+  "type": "object",
+  "properties": {
+    "RBAC_ENABLED": {
+      "type": "boolean",
+      "description": "启用基于角色的访问控制"
+    },
+    "POD_SECURITY_POLICY_ENABLED": {
+      "type": "boolean",
+      "description": "启用Pod安全策略"
+    },
+    "NETWORK_POLICY_ENABLED": {
+      "type": "boolean",
+      "description": "启用网络策略"
+    },
+    "IMAGE_SCANNING_ENABLED": {
+      "type": "boolean",
+      "description": "启用容器镜像安全扫描"
+    },
+    "TLS_ENABLED": {
+      "type": "boolean",
+      "description": "启用TLS加密通信"
+    },
+    "SECRET_ROTATION_DAYS": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 365,
+      "description": "密钥轮换周期（天）"
+    },
+    "AUDIT_RETENTION_DAYS": {
+      "type": "integer",
+      "minimum": 90,
+      "description": "审计日志保留期（天），最少90天以符合合规要求"
+    },
+    "DEFAULT_SERVICE_ACCOUNT": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])$",
+      "description": "默认服务账户名称"
+    },
+    "PRIVILEGED_CONTAINERS_ALLOWED": {
+      "type": "boolean",
+      "description": "允许特权容器运行"
+    },
+    "HOST_NETWORK_ALLOWED": {
+      "type": "boolean",
+      "description": "允许使用主机网络"
+    },
+    "HOST_PID_ALLOWED": {
+      "type": "boolean",
+      "description": "允许使用主机PID命名空间"
+    },
+    "HOST_IPC_ALLOWED": {
+      "type": "boolean",
+      "description": "允许使用主机IPC命名空间"
+    },
+    "RUN_AS_USER": {
+      "type": "string",
+      "enum": ["MustRunAsNonRoot", "MustRunAs", "RunAsAny"],
+      "description": "容器运行用户策略"
+    },
+    "ALLOWED_CAPABILITIES": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "允许的Linux能力"
+    },
+    "REQUIRED_DROP_CAPABILITIES": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "必须删除的Linux能力"
+    }
+  },
+  "required": [
+    "RBAC_ENABLED",
+    "POD_SECURITY_POLICY_ENABLED",
+    "NETWORK_POLICY_ENABLED",
+    "TLS_ENABLED",
+    "AUDIT_RETENTION_DAYS"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,59 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: dialogue
+  tier: L3
+  description: Enterprise dialogue with contextual conversation and governance
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:dialogue
+    - tier:L3
+    - enterprise:enabled
+spec:
+  moduleId: core.dialogue@L3
+  version: 1.0.0
+  stability: beta
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - dialogue-validate
+    - container-tests
+    - enterprise-compliance
+    - e2e-tests
+
+  capabilities:
+    - basic_dialogue_handling
+    - request_response
+    - contextual_conversation
+    - session_management
+    - multi_turn_dialogue
+    - enterprise_governance
+
+  dependencies:
+    - core.identity@L3
+    - core.eventing@L3
+    - core.lifecycle@L3
+    - intelligence.model-registry@L3
+    - ai-governance.policy-evaluation@L3
+
+  provides:
+    api:
+      - dialogue_api
+      - message_endpoint
+      - session_api
+      - context_api
+    governance:
+      - policy_validation
+      - compliance_reporting
+
+  deployment:
+    runtime: nodejs
+    containerized: true
+    port: 3200
+    healthCheck: /health
+    readinessCheck: /ready
+    replicas: 3
+    monitoring: enabled
+    logging: structured

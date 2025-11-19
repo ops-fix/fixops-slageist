@@ -1,0 +1,56 @@
+{
+  "name": "@ops-core/brain",
+  "version": "1.0.0",
+  "description": "Core Brain - AI Reasoning Engine for 01-core life system",
+  "main": "src/brain-engine.js",
+  "scripts": {
+    "start": "node src/brain-engine.js",
+    "dev": "nodemon src/brain-engine.js",
+    "test": "jest",
+    "lint": "eslint src/",
+    "health": "curl http://localhost:3015/health | jq .",
+    "build": "echo 'Build complete for L1'"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "kafkajs": "^2.2.4",
+    "ioredis": "^5.3.2",
+    "pg": "^8.11.0",
+    "ws": "^8.13.0",
+    "axios": "^1.4.0",
+    "@octokit/rest": "^19.0.11",
+    "openai": "^4.0.0",
+    "joi": "^17.9.2",
+    "lodash": "^4.17.21",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1",
+    "jest": "^29.7.0",
+    "eslint": "^8.50.0",
+    "supertest": "^6.3.3"
+  },
+  "keywords": [
+    "ai",
+    "reasoning",
+    "decision-engine",
+    "consciousness",
+    "ops-core",
+    "brain",
+    "intelligence",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/root-gov-dev/ops-core-root-system.git",
+    "directory": "01-core/brain"
+  },
+  "license": "Apache-2.0",
+  "author": "Core Life Systems Team",
+  "tier": "L1",
+  "component": "brain",
+  "moduleId": "core.brain@L1"
+}

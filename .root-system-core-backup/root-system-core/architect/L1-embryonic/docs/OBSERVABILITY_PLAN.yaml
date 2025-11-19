@@ -1,0 +1,251 @@
+---
+kind: ObservabilityPlan
+apiVersion: architect.platform/v1alpha1
+metadata:
+  name: governance-observability-plan
+  version: '1.0.0'
+  created_at: '2025-11-02T00:00:00Z'
+
+spec:
+  description: '統一可觀測性平台 - Metrics, Logs, Traces 三支柱'
+
+  architecture:
+    stack: 'OpenTelemetry + Prometheus + Loki + Tempo'
+    deployment: 'Multi-Region Distributed'
+    retention:
+      metrics: '90d'
+      logs: '30d'
+      traces: '7d'
+      audit_logs: '7y' # Compliance requirement
+
+  metrics:
+    engine: 'Prometheus'
+    scrape_interval: '15s'
+    federation: true
+    high_availability: true
+
+    namespaces:
+      - name: 'architect_governance'
+        labels: ['system', 'component', 'tenant_id']
+      - name: 'architect_gate'
+        labels: ['gate_type', 'decision', 'tenant_id']
+      - name: 'architect_policy'
+        labels: ['policy_name', 'result', 'tenant_id']
+
+    key_metrics:
+      # Governance Health
+      - name: 'governance_health_score'
+        type: 'gauge'
+        description: 'Overall governance health (0-100)'
+        labels: ['environment']
+        target: '> 95'
+
+      # Gate Execution
+      - name: 'gate_execution_total'
+        type: 'counter'
+        description: 'Total gate executions'
+        labels: ['gate_type', 'decision', 'tenant_id']
+
+      - name: 'gate_execution_duration_seconds'
+        type: 'histogram'
+        buckets: [0.01, 0.05, 0.1, 0.5, 1, 5]
+        labels: ['gate_type']
+        slo: 'p99 < 100ms'
+
+      - name: 'gate_decision_errors_total'
+        type: 'counter'
+        labels: ['gate_type', 'error_type']
+        alert_threshold: '> 10/min'
+
+      # Policy Evaluation
+      - name: 'policy_evaluation_total'
+        type: 'counter'
+        labels: ['policy_name', 'result']
+
+      - name: 'policy_violations_total'
+        type: 'counter'
+        labels: ['policy_name', 'severity', 'tenant_id']
+        alert_threshold: "severity=='critical' AND > 1"
+
+      # Supply Chain
+      - name: 'provenance_verification_total'
+        type: 'counter'
+        labels: ['result', 'artifact_type']
+
+      - name: 'signature_verification_failures_total'
+        type: 'counter'
+        labels: ['artifact_type']
+        alert_threshold: '> 0'
+
+      # Self-Healing
+      - name: 'healing_actions_total'
+        type: 'counter'
+        labels: ['action_type', 'success']
+
+      - name: 'fitness_score'
+        type: 'gauge'
+        description: 'System fitness score (0-1)'
+        labels: ['component']
+        target: '> 0.95'
+
+      # Resource Usage
+      - name: 'control_plane_cpu_usage'
+        type: 'gauge'
+        labels: ['pod']
+        alert_threshold: '> 80%'
+
+      - name: 'control_plane_memory_usage_bytes'
+        type: 'gauge'
+        labels: ['pod']
+
+  logs:
+    engine: 'Loki'
+    indexing: 'LogQL'
+    compression: true
+
+    log_levels:
+      production: 'INFO'
+      staging: 'DEBUG'
+      development: 'TRACE'
+
+    structured_logging:
+      format: 'json'
+      required_fields:
+        - 'timestamp'
+        - 'level'
+        - 'component'
+        - 'trace_id'
+        - 'tenant_id'
+        - 'message'
+
+    log_streams:
+      - name: 'governance-control-plane'
+        labels: { app: 'control-plane', component: 'governance' }
+        retention: '30d'
+
+      - name: 'gate-executor'
+        labels: { app: 'gate-executor' }
+        retention: '30d'
+
+      - name: 'policy-engine'
+        labels: { app: 'opa' }
+        retention: '30d'
+
+      - name: 'audit-trail'
+        labels: { type: 'audit' }
+        retention: '7y'
+        immutable: true
+
+      - name: 'security-events'
+        labels: { type: 'security' }
+        retention: '7y'
+
+  traces:
+    engine: 'Tempo'
+    sampling_strategy: 'probabilistic'
+    sampling_rate: 0.1 # 10% sampling
+    head_sampling: false
+    tail_sampling: true
+
+    trace_id_header: 'X-Trace-ID'
+    baggage_headers: ['X-Tenant-ID', 'X-User-ID']
+
+    key_traces:
+      - name: 'gate-execution-flow'
+        spans: ['receive-event', 'route-to-gate', 'policy-eval', 'decision-record', 'emit-metrics']
+
+      - name: 'supply-chain-verification'
+        spans: ['artifact-receive', 'sbom-extract', 'signature-verify', 'hash-check', 'decision']
+
+      - name: 'self-healing-flow'
+        spans: ['anomaly-detect', 'shadow-simulate', 'remediation-apply', 'validation']
+
+  dashboards:
+    - name: 'Governance Health Dashboard'
+      panels:
+        - 'Governance Health Score'
+        - 'Gate Execution Rate'
+        - 'Policy Violation Trends'
+        - 'System Fitness Score'
+        - 'Self-Healing Actions'
+
+    - name: 'Gate Execution Metrics'
+      panels:
+        - 'Gate Execution Duration (p50, p95, p99)'
+        - 'Gate Decision Distribution'
+        - 'Gate Error Rate'
+        - 'Tenant-wise Gate Usage'
+
+    - name: 'Supply Chain Security'
+      panels:
+        - 'Provenance Verification Success Rate'
+        - 'Signature Verification Failures'
+        - 'SBOM Coverage'
+        - 'Vulnerability Scan Results'
+
+    - name: 'Compliance Status'
+      panels:
+        - 'Policy Compliance Rate by Framework'
+        - 'Audit Trail Completeness'
+        - 'Control Effectiveness'
+
+  alerts:
+    - name: 'HighPolicyViolationRate'
+      severity: 'critical'
+      condition: "rate(policy_violations_total{severity='critical'}[5m]) > 10"
+      for: '2m'
+      actions: ['page_oncall', 'create_incident']
+
+    - name: 'GateExecutionSLOBreach'
+      severity: 'warning'
+      condition: 'histogram_quantile(0.99, gate_execution_duration_seconds) > 0.1'
+      for: '5m'
+      actions: ['alert_team']
+
+    - name: 'SignatureVerificationFailure'
+      severity: 'critical'
+      condition: 'signature_verification_failures_total > 0'
+      for: '1m'
+      actions: ['page_oncall', 'block_deployments']
+
+    - name: 'FitnessScoreDegradation'
+      severity: 'warning'
+      condition: 'fitness_score < 0.9'
+      for: '5m'
+      actions: ['trigger_self_healing', 'alert_team']
+
+    - name: 'ControlPlaneDown'
+      severity: 'critical'
+      condition: "up{job='control-plane'} == 0"
+      for: '1m'
+      actions: ['page_oncall', 'trigger_failover']
+
+  slo_definitions:
+    - name: 'Gate Execution Latency'
+      sli: 'histogram_quantile(0.99, gate_execution_duration_seconds)'
+      target: '< 100ms'
+      burn_rate_windows: ['1h', '6h', '1d', '3d']
+
+    - name: 'API Availability'
+      sli: "rate(http_requests_total{status!~'5..'}[5m]) / rate(http_requests_total[5m])"
+      target: '> 99.9%'
+
+    - name: 'Policy Evaluation Accuracy'
+      sli: '1 - (policy_false_positives_total / policy_evaluations_total)'
+      target: '> 99%'
+
+  integration:
+    grafana:
+      url: 'https://grafana.architect.platform'
+      datasources: ['prometheus', 'loki', 'tempo']
+
+    alertmanager:
+      url: 'https://alertmanager.architect.platform'
+      receivers: ['pagerduty', 'slack', 'email']
+
+    jaeger_ui:
+      url: 'https://jaeger.architect.platform'
+
+provenance:
+  generator: 'ARCHITECT-GOVERNANCE-SYSTEM'
+  generated_at: '2025-11-02T00:00:00Z'
