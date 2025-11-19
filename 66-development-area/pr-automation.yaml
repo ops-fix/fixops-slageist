@@ -1,0 +1,374 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pr-automation
+  labels:
+    app.kubernetes.io/name: pr-automation
+    app.kubernetes.io/managed-by: gitops
+    environment: production
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pr-automation-sa
+  namespace: pr-automation
+  annotations:
+    description: "PR自動化系統服務帳戶"
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pr-automation-role
+  namespace: pr-automation
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pr-automation-binding
+  namespace: pr-automation
+subjects:
+  - kind: ServiceAccount
+    name: pr-automation-sa
+    namespace: pr-automation
+roleRef:
+  kind: Role
+  name: pr-automation-role
+  apiGroup: rbac.authorization.k8s.io
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pr-automation-config
+  namespace: pr-automation
+data:
+  gate-config.yaml: |
+    gates:
+      gate-1:
+        name: "lint-format"
+        required: true
+        timeout: 300
+        tools:
+          - eslint
+          - prettier
+          - markdownlint
+      gate-2:
+        name: "security-scan"
+        required: true
+        timeout: 600
+        tools:
+          - trivy
+          - trufflehog
+          - syft
+      gate-3:
+        name: "unit-tests"
+        required: true
+        timeout: 900
+        min_coverage: 80
+      gate-4:
+        name: "build-verification"
+        required: true
+        timeout: 1200
+        artifacts:
+          - docker-image
+      gate-5:
+        name: "policy-validation"
+        required: true
+        timeout: 300
+        engine: opa
+    
+  deployment-config.yaml: |
+    environments:
+      staging:
+        namespace: staging
+        replicas: 2
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        auto_deploy: true
+        health_check:
+          enabled: true
+          path: /health
+          interval: 30
+      production:
+        namespace: production
+        replicas: 3
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 1Gi
+        auto_deploy: false
+        health_check:
+          enabled: true
+          path: /health
+          interval: 15
+        approval_required: true
+        
+  notification-config.yaml: |
+    channels:
+      slack:
+        enabled: true
+        webhook_url: ${SLACK_WEBHOOK_URL}
+        notify_on:
+          - gate_failure
+          - deployment_success
+          - deployment_failure
+          - rollback
+      email:
+        enabled: true
+        smtp_server: ${SMTP_SERVER}
+        from: noreply@example.com
+        notify_on:
+          - deployment_success
+          - deployment_failure
+          - approval_required
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opa-policies
+  namespace: pr-automation
+data:
+  pr-validation.rego: |
+    package pr_validation
+    
+    import future.keywords.if
+    import future.keywords.in
+    
+    default allow = false
+    
+    # 所有gates必須通過
+    allow if {
+      count(violations) == 0
+    }
+    
+    # 檢查Gate 1
+    violations contains msg if {
+      not input.gates.gate1.passed
+      msg := "Gate 1 (Lint and Format) 未通過"
+    }
+    
+    # 檢查Gate 2
+    violations contains msg if {
+      not input.gates.gate2.passed
+      msg := "Gate 2 (Security Scan) 未通過"
+    }
+    
+    # 檢查Gate 3
+    violations contains msg if {
+      not input.gates.gate3.passed
+      msg := "Gate 3 (Unit Tests) 未通過"
+    }
+    
+    # 檢查測試覆蓋率
+    violations contains msg if {
+      input.gates.gate3.coverage < 80
+      msg := sprintf("測試覆蓋率 %d%% 低於要求的80%%", [input.gates.gate3.coverage])
+    }
+    
+    # 檢查Gate 4
+    violations contains msg if {
+      not input.gates.gate4.passed
+      msg := "Gate 4 (Build Verification) 未通過"
+    }
+    
+    # 檢查Gate 5
+    violations contains msg if {
+      not input.gates.gate5.passed
+      msg := "Gate 5 (Policy Validation) 未通過"
+    }
+    
+    # 檢查安全漏洞
+    violations contains msg if {
+      count(input.security.critical_vulnerabilities) > 0
+      msg := sprintf("發現 %d 個嚴重安全漏洞", [count(input.security.critical_vulnerabilities)])
+    }
+    
+    # 檢查敏感信息洩露
+    violations contains msg if {
+      count(input.security.secrets_found) > 0
+      msg := sprintf("發現 %d 個敏感信息洩露", [count(input.security.secrets_found)])
+    }
+    
+  deployment-policy.rego: |
+    package deployment
+    
+    import future.keywords.if
+    import future.keywords.in
+    
+    default allow_deploy = false
+    
+    # 允許部署的條件
+    allow_deploy if {
+      input.attestation_verified
+      input.all_gates_passed
+      input.environment in allowed_environments
+      check_resource_limits
+    }
+    
+    # 允許的環境
+    allowed_environments := {"staging", "production"}
+    
+    # 檢查資源限制
+    check_resource_limits if {
+      input.resources.cpu_limit <= "2000m"
+      input.resources.memory_limit <= "2Gi"
+    }
+    
+    # Staging環境的額外檢查
+    staging_checks if {
+      input.environment == "staging"
+      input.replicas <= 3
+    }
+    
+    # Production環境的額外檢查
+    production_checks if {
+      input.environment == "production"
+      input.approval_received
+      input.replicas >= 2
+      input.health_check_enabled
+    }
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pr-automation-secrets
+  namespace: pr-automation
+type: Opaque
+stringData:
+  # 這些應該通過外部secrets管理系統注入
+  github-token: "placeholder-token"
+  slack-webhook: "placeholder-webhook"
+  registry-token: "placeholder-registry-token"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pr-automation-controller
+  namespace: pr-automation
+  labels:
+    app: pr-automation
+    component: controller
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pr-automation
+      component: controller
+  template:
+    metadata:
+      labels:
+        app: pr-automation
+        component: controller
+    spec:
+      serviceAccountName: pr-automation-sa
+      containers:
+        - name: controller
+          image: pr-automation-controller:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: ENVIRONMENT
+              value: "production"
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: pr-automation-secrets
+                  key: github-token
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: policies
+              mountPath: /policies
+      volumes:
+        - name: config
+          configMap:
+            name: pr-automation-config
+        - name: policies
+          configMap:
+            name: opa-policies
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pr-automation-controller
+  namespace: pr-automation
+spec:
+  selector:
+    app: pr-automation
+    component: controller
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
+      name: http
+  type: ClusterIP
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: evidence-cleanup
+  namespace: pr-automation
+spec:
+  schedule: "0 2 * * *"  # 每天凌晨2點執行
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: pr-automation-sa
+          containers:
+            - name: cleanup
+              image: busybox:latest
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  echo "清理30天前的證據文件..."
+                  # 實際清理邏輯
+          restartPolicy: OnFailure

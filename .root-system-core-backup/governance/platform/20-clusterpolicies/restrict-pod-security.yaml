@@ -1,0 +1,24 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-pod-security
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+  - name: require-security-context
+    match:
+      resources:
+        kinds:
+        - Pod
+    validate:
+      message: "Pods must have security context configured"
+      pattern:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+          containers:
+          - =(securityContext):
+              =(capabilities):
+                drop:
+                - ALL

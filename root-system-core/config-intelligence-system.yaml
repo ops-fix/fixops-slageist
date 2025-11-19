@@ -1,0 +1,225 @@
+# Intelligence System Configuration
+# Converted from: intelligence/*.ts
+# Purpose: Configuration for AI intelligence and semantic engine
+
+type: intelligence-system-config
+version: 1.0.0
+description: |
+  智能系統配置，包含 AI 模型、語義引擎與智能生成功能
+  整合 prompt 系統、智能圖譜與驗證器生成
+
+# System Information
+intelligence:
+  name: "Intelligence System"
+  version: "1.0.0"
+  namespace: "gov.intelligence"
+
+# AI Model Configuration
+ai_models:
+  default_model: "gpt-4"
+  models:
+    gpt-4:
+      provider: "openai"
+      version: "gpt-4"
+      max_tokens: 8192
+      temperature: 0.7
+      
+    gpt-3.5-turbo:
+      provider: "openai"
+      version: "gpt-3.5-turbo"
+      max_tokens: 4096
+      temperature: 0.5
+      
+    claude-3:
+      provider: "anthropic"
+      version: "claude-3-opus"
+      max_tokens: 4096
+      temperature: 0.7
+
+# Semantic Engine Configuration
+semantic_engine:
+  enabled: true
+  graph_storage: "intelligence/graph/"
+  
+  # Semantic Analysis
+  analysis:
+    enable_entity_extraction: true
+    enable_relationship_mapping: true
+    enable_context_understanding: true
+    
+  # Knowledge Graph
+  knowledge_graph:
+    enabled: true
+    max_nodes: 10000
+    max_edges: 50000
+    storage_format: "json"
+    
+  # Embedding
+  embeddings:
+    model: "text-embedding-ada-002"
+    dimensions: 1536
+    cache_enabled: true
+
+# Prompt System Configuration
+prompt_system:
+  enabled: true
+  config_path: "intelligence/config/promptSystemConfig.yaml"
+  
+  # Prompt Templates
+  templates:
+    code_review:
+      path: "templates/code-review.txt"
+      variables:
+        - code
+        - language
+        - context
+        
+    governance_check:
+      path: "templates/governance-check.txt"
+      variables:
+        - policy
+        - changes
+        - severity
+        
+    architecture_review:
+      path: "templates/architecture-review.txt"
+      variables:
+        - diagram
+        - components
+        - patterns
+  
+  # Prompt Tracking
+  tracking:
+    enabled: true
+    log_prompts: true
+    log_responses: true
+    storage: "intelligence/prompt-logs/"
+
+# Validator Generator Configuration
+validator_generator:
+  enabled: true
+  output_path: "intelligence/validators/"
+  
+  # Schema Generation
+  schema:
+    format: "json-schema"
+    validation_level: "strict"
+    auto_generate: true
+    
+  # Validator Types
+  types:
+    - json-schema
+    - typescript-interface
+    - python-dataclass
+    - go-struct
+    - regex-pattern
+
+# Intelligence Graph Configuration
+intelligence_graph:
+  enabled: true
+  storage: "intelligence/graph/intelligence-graph.json"
+  
+  # Node Types
+  node_types:
+    - module
+    - component
+    - service
+    - policy
+    - rule
+    - event
+    
+  # Edge Types
+  edge_types:
+    - depends_on
+    - implements
+    - validates
+    - triggers
+    - references
+
+# Intelligence Generator Configuration
+intelligence_generator:
+  enabled: true
+  
+  # Generation Types
+  generators:
+    policy:
+      enabled: true
+      template: "templates/policy-generator.txt"
+      
+    validator:
+      enabled: true
+      template: "templates/validator-generator.txt"
+      
+    test:
+      enabled: true
+      template: "templates/test-generator.txt"
+      
+    documentation:
+      enabled: true
+      template: "templates/doc-generator.txt"
+
+# Integration Settings
+integrations:
+  governance:
+    enabled: true
+    namespace: "gov.core.governance"
+    
+  observability:
+    enabled: true
+    logger: "governance-logger"
+    
+  supplychain:
+    enabled: true
+    sbom_generation: true
+
+# Performance Settings
+performance:
+  cache_enabled: true
+  cache_ttl_seconds: 600
+  max_concurrent_requests: 5
+  request_timeout_seconds: 30
+  
+# Rate Limiting
+rate_limiting:
+  enabled: true
+  requests_per_minute: 60
+  burst_size: 10
+
+# Error Handling
+error_handling:
+  retry_enabled: true
+  max_retries: 3
+  retry_delay_ms: 1000
+  fallback_model: "gpt-3.5-turbo"
+
+# Monitoring
+monitoring:
+  enabled: true
+  metrics:
+    - request_count
+    - response_time
+    - error_rate
+    - token_usage
+    
+# Privacy & Security
+security:
+  mask_sensitive_data: true
+  log_prompts: false
+  encrypt_storage: false
+
+# NOTE: This is a reference-only configuration
+# For active usage, move to an active source location outside root-system-core
+migration_note: |
+  此配置檔案位於 root-system-core（參考專區）
+  如需在工作流中使用，請將此配置移至活躍來源位置
+  建議位置: /config/intelligence-system.yaml
+
+# Version and Lifecycle
+version_info:
+  config_version: "1.0.0"
+  created: "2025-11-07"
+  deprecation_timeline:
+    review_date: "2026-02-07"  # 3 months from creation
+    sunset_date: "2026-05-07"  # 6 months from creation
+  migration_status: "pending"
+  migration_required: true
