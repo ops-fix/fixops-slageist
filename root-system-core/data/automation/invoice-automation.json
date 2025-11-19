@@ -1,0 +1,12 @@
+{
+  "name": "invoice-automation",
+  "version": "1.0.0",
+  "description": "自动化流程",
+  "triggers": [],
+  "steps": [],
+  "variables": {},
+  "metadata": {
+    "created": "2025-11-01T19:32:45.326Z",
+    "author": "automation-cli"
+  }
+}

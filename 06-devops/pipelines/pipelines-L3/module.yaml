@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: pipelines
+  tier: L3
+  description: Enterprise pipelines with approval gates
+  owner: devops-team@ops-core.io
+  tags:
+    - domain:devops
+    - component:pipelines
+    - tier:L3
+spec:
+  moduleId: devops.pipelines@L3
+  version: 1.0.0
+  stability: stable
+  riskLevel: medium-high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - pipeline_orchestration
+      - workflow_automation
+      - deployment_automation
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3062
+    healthCheck: /health
+    readinessCheck: /ready
