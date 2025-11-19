@@ -1,0 +1,434 @@
+# Architect 完整監控指標定義
+# 涵蓋 L1-L5 所有級別的關鍵指標
+
+# ==============================================================================
+# L1 (Embryonic) 指標
+# ==============================================================================
+
+# 策略執行指標
+- name: architect_l1_policy_evaluations_total
+  type: counter
+  help: 'Total number of policy evaluations'
+  labels:
+    - policy_name
+    - result # allow, deny, error
+
+- name: architect_l1_policy_violations_total
+  type: counter
+  help: 'Total number of policy violations'
+  labels:
+    - policy_name
+    - namespace
+    - resource_type
+
+- name: architect_l1_policy_evaluation_duration_seconds
+  type: histogram
+  help: 'Policy evaluation duration in seconds'
+  labels:
+    - policy_name
+  buckets: [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0]
+
+# Admission Webhook 指標
+- name: architect_l1_admission_requests_total
+  type: counter
+  help: 'Total admission requests'
+  labels:
+    - operation # CREATE, UPDATE, DELETE
+    - resource
+    - result
+
+- name: architect_l1_admission_latency_seconds
+  type: histogram
+  help: 'Admission request latency'
+  buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0]
+
+# ==============================================================================
+# L2 (Juvenile) 指標
+# ==============================================================================
+
+# 四細胞架構指標
+- name: architect_l2_sensor_events_total
+  type: counter
+  help: 'Total events collected by Sensor Cell'
+  labels:
+    - event_type
+    - source
+
+- name: architect_l2_reflex_actions_total
+  type: counter
+  help: 'Total reflex actions executed'
+  labels:
+    - action_type
+    - result
+
+- name: architect_l2_memory_operations_total
+  type: counter
+  help: 'Total memory operations'
+  labels:
+    - operation # read, write, delete
+
+- name: architect_l2_learning_patterns_discovered
+  type: gauge
+  help: 'Number of patterns discovered by Learning Cell'
+  labels:
+    - pattern_type
+
+# 自動修復指標
+- name: architect_l2_healing_actions_total
+  type: counter
+  help: 'Total self-healing actions'
+  labels:
+    - issue_type
+    - action
+    - success
+
+- name: architect_l2_healing_duration_seconds
+  type: histogram
+  help: 'Self-healing action duration'
+  labels:
+    - issue_type
+  buckets: [1, 5, 10, 30, 60, 120, 300, 600]
+
+# 智能學習指標
+- name: architect_l2_learning_accuracy
+  type: gauge
+  help: 'Learning accuracy (0-1)'
+  labels:
+    - model_type
+
+- name: architect_l2_predictions_total
+  type: counter
+  help: 'Total predictions made'
+  labels:
+    - prediction_type
+    - correct # true, false
+
+# ==============================================================================
+# L3 (Adolescent) 指標
+# ==============================================================================
+
+# 預測性分析指標
+- name: architect_l3_predictions_total
+  type: counter
+  help: 'Total predictions made by predictive engine'
+  labels:
+    - failure_type
+    - lead_time_range # 0-2h, 2-6h, 6-24h
+
+- name: architect_l3_prediction_accuracy
+  type: gauge
+  help: 'Prediction accuracy by failure type (0-1)'
+  labels:
+    - failure_type
+
+- name: architect_l3_predictions_confidence
+  type: histogram
+  help: 'Confidence distribution of predictions'
+  labels:
+    - failure_type
+  buckets: [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0]
+
+- name: architect_l3_prevented_incidents_total
+  type: counter
+  help: 'Total incidents prevented by predictive actions'
+  labels:
+    - incident_type
+    - prevention_method
+
+# 多集群聯邦指標
+- name: architect_l3_federated_clusters_total
+  type: gauge
+  help: 'Number of federated clusters'
+  labels:
+    - cloud_provider
+
+- name: architect_l3_cluster_health_status
+  type: gauge
+  help: 'Cluster health status (1=healthy, 0=unhealthy)'
+  labels:
+    - cluster_name
+    - region
+
+- name: architect_l3_cross_cluster_operations_total
+  type: counter
+  help: 'Cross-cluster operations'
+  labels:
+    - operation_type
+    - source_cluster
+    - target_cluster
+
+- name: architect_l3_failover_events_total
+  type: counter
+  help: 'Cluster failover events'
+  labels:
+    - from_cluster
+    - to_cluster
+    - reason
+
+- name: architect_l3_failover_duration_seconds
+  type: histogram
+  help: 'Failover duration'
+  buckets: [10, 30, 60, 120, 300, 600]
+
+# 容量規劃指標
+- name: architect_l3_capacity_forecast_cpu_cores
+  type: gauge
+  help: 'Forecasted CPU cores needed'
+  labels:
+    - forecast_window # 7d, 14d, 30d, 90d
+
+- name: architect_l3_capacity_forecast_memory_gi
+  type: gauge
+  help: 'Forecasted memory in GiB'
+  labels:
+    - forecast_window
+
+- name: architect_l3_capacity_recommendations_total
+  type: counter
+  help: 'Capacity recommendations generated'
+  labels:
+    - recommendation_type
+    - urgency
+
+# ==============================================================================
+# L4 (Mature) 指標
+# ==============================================================================
+
+# 多雲抽象指標
+- name: architect_l4_cloud_providers_connected
+  type: gauge
+  help: 'Number of connected cloud providers'
+  labels:
+    - provider # aws, gcp, azure
+
+- name: architect_l4_cloud_operations_total
+  type: counter
+  help: 'Cloud operations executed'
+  labels:
+    - provider
+    - operation
+    - result
+
+- name: architect_l4_cloud_operation_latency_seconds
+  type: histogram
+  help: 'Cloud operation latency'
+  labels:
+    - provider
+    - operation
+  buckets: [0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0]
+
+- name: architect_l4_cross_cloud_workloads_total
+  type: gauge
+  help: 'Workloads running across clouds'
+  labels:
+    - primary_cloud
+    - backup_cloud
+
+# 後量子加密指標
+- name: architect_l4_quantum_crypto_operations_total
+  type: counter
+  help: 'Post-quantum crypto operations'
+  labels:
+    - operation # key_exchange, sign, verify, encrypt, decrypt
+    - algorithm # kyber, dilithium
+
+- name: architect_l4_quantum_crypto_latency_seconds
+  type: histogram
+  help: 'Quantum crypto operation latency'
+  labels:
+    - operation
+  buckets: [0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1]
+
+- name: architect_l4_hybrid_encryption_enabled
+  type: gauge
+  help: 'Hybrid encryption status (1=enabled, 0=disabled)'
+
+# 災難恢復指標
+- name: architect_l4_backup_operations_total
+  type: counter
+  help: 'Backup operations'
+  labels:
+    - backup_type # snapshot, continuous
+    - destination
+    - result
+
+- name: architect_l4_rto_seconds
+  type: gauge
+  help: 'Current Recovery Time Objective'
+
+- name: architect_l4_rpo_seconds
+  type: gauge
+  help: 'Current Recovery Point Objective'
+
+- name: architect_l4_dr_drills_total
+  type: counter
+  help: 'Disaster recovery drills executed'
+  labels:
+    - result # success, failure
+
+- name: architect_l4_actual_recovery_time_seconds
+  type: histogram
+  help: 'Actual recovery time in drills'
+  buckets: [30, 60, 120, 300, 600, 1800, 3600]
+
+# 成本優化指標
+- name: architect_l4_monthly_cost_usd
+  type: gauge
+  help: 'Current monthly cost in USD'
+  labels:
+    - cloud_provider
+
+- name: architect_l4_cost_savings_usd
+  type: counter
+  help: 'Cumulative cost savings'
+  labels:
+    - optimization_type # spot, reserved, rightsizing, cross_cloud
+
+- name: architect_l4_spot_instances_ratio
+  type: gauge
+  help: 'Ratio of workloads on spot instances (0-1)'
+
+- name: architect_l4_cost_optimization_recommendations_total
+  type: counter
+  help: 'Cost optimization recommendations'
+  labels:
+    - recommendation_type
+
+# ==============================================================================
+# L5 (Transcendent) 指標
+# ==============================================================================
+
+# 自我意識指標
+- name: architect_l5_consciousness_level
+  type: gauge
+  help: 'System consciousness level (0-1)'
+
+- name: architect_l5_self_reflections_total
+  type: counter
+  help: 'Self-reflection cycles completed'
+
+- name: architect_l5_goals_active
+  type: gauge
+  help: 'Number of active autonomous goals'
+
+- name: architect_l5_goal_progress
+  type: gauge
+  help: 'Progress towards goals (0-1)'
+  labels:
+    - goal_id
+    - goal_type
+
+- name: architect_l5_achievements_unlocked_total
+  type: counter
+  help: 'Achievements unlocked'
+  labels:
+    - achievement_type
+
+# 自主決策指標
+- name: architect_l5_autonomous_decisions_total
+  type: counter
+  help: 'Autonomous decisions made'
+  labels:
+    - decision_type
+    - confidence_range # 0.5-0.7, 0.7-0.8, 0.8-0.9, 0.9-1.0
+
+- name: architect_l5_decision_accuracy
+  type: gauge
+  help: 'Decision accuracy over time (0-1)'
+
+- name: architect_l5_ethical_constraints_applied_total
+  type: counter
+  help: 'Ethical constraints applied in decisions'
+  labels:
+    - principle # do_no_harm, efficiency, autonomy, transparency
+
+- name: architect_l5_human_override_requests_total
+  type: counter
+  help: 'Decisions requiring human override'
+  labels:
+    - reason
+
+# 自主學習指標
+- name: architect_l5_learning_cycles_total
+  type: counter
+  help: 'Learning cycles completed'
+
+- name: architect_l5_capabilities_count
+  type: gauge
+  help: 'Number of capabilities learned'
+
+- name: architect_l5_capability_level
+  type: gauge
+  help: 'Level of specific capabilities (0-1)'
+  labels:
+    - capability_name
+
+- name: architect_l5_patterns_discovered_total
+  type: counter
+  help: 'New patterns discovered'
+  labels:
+    - pattern_category
+
+# 生態系統指標
+- name: architect_l5_ecosystem_participants_total
+  type: gauge
+  help: 'Active ecosystem participants'
+  labels:
+    - participant_type # provider, consumer, peer
+
+- name: architect_l5_shared_resources_cpu_cores
+  type: gauge
+  help: 'CPU cores in shared resource pool'
+
+- name: architect_l5_shared_resources_memory_gi
+  type: gauge
+  help: 'Memory in GiB in shared pool'
+
+- name: architect_l5_resource_utilization_ratio
+  type: gauge
+  help: 'Resource pool utilization (0-1)'
+
+- name: architect_l5_knowledge_base_entries
+  type: gauge
+  help: 'Entries in collective knowledge base'
+  labels:
+    - entry_type # policy, best_practice, lesson_learned
+
+- name: architect_l5_reputation_score
+  type: gauge
+  help: 'Participant reputation scores'
+  labels:
+    - participant_id
+    - participant_type
+
+- name: architect_l5_governance_proposals_total
+  type: counter
+  help: 'Governance proposals'
+  labels:
+    - status # pending, approved, rejected
+
+- name: architect_l5_collective_insights_total
+  type: counter
+  help: 'Collective insights generated'
+  labels:
+    - impact # high, medium, low
+
+# ==============================================================================
+# 系統級別指標
+# ==============================================================================
+
+- name: architect_system_level
+  type: gauge
+  help: 'Current system evolutionary level (1-5)'
+
+- name: architect_uptime_seconds
+  type: counter
+  help: 'System uptime in seconds'
+
+- name: architect_total_events_processed
+  type: counter
+  help: 'Total events processed across all levels'
+
+- name: architect_system_health_score
+  type: gauge
+  help: 'Overall system health score (0-1)'

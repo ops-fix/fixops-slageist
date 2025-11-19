@@ -1,0 +1,190 @@
+# Identity Service L4 Policies - Production & Multi-Cloud
+# L4 (Multi-Cloud) policies include HA, security scanning, SBOM validation
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: identity-production-security
+  annotations:
+    policies.kyverno.io/title: Identity Production Security
+    policies.kyverno.io/category: Security, Production
+    policies.kyverno.io/severity: critical
+    policies.kyverno.io/description: >-
+      Production-grade security policies for Identity service including
+      image scanning, SBOM validation, and supply chain security.
+spec:
+  validationFailureAction: enforce
+  background: true
+  rules:
+    - name: require-image-scanning
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'identity'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Identity image must have passed security scanning'
+        pattern:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: identity
+                    image: '*'
+              metadata:
+                annotations:
+                  'security.ops-core.io/scanned': 'true'
+                  'security.ops-core.io/scan-date': '*'
+                  'security.ops-core.io/vulnerabilities': 'low'
+
+    - name: require-sbom-attestation
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'identity'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Identity image must have SBOM attestation'
+        pattern:
+          spec:
+            template:
+              metadata:
+                annotations:
+                  'sbom.ops-core.io/attestation': 'true'
+                  'sbom.ops-core.io/format': 'spdx-json'
+                  'sbom.ops-core.io/signature-verified': 'true'
+
+    - name: require-high-availability
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+              names:
+                - 'identity'
+              namespaces:
+                - 'ops-core'
+      validate:
+        message: 'Identity service must be configured for high availability'
+        pattern:
+          spec:
+            replicas: '>=3'
+            strategy:
+              type: RollingUpdate
+              rollingUpdate:
+                maxUnavailable: 1
+            template:
+              spec:
+                affinity:
+                  podAntiAffinity:
+                    preferredDuringSchedulingIgnoredDuringExecution:
+                      - weight: 100
+                        podAffinityTerm:
+                          labelSelector:
+                            matchExpressions:
+                              - key: app
+                                operator: In
+                                values: ['identity']
+                          topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: identitysupplychainsecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: IdentitySupplyChainSecurity
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            allowedRegistries:
+              type: array
+              items:
+                type: string
+            requireSignedImages:
+              type: boolean
+            maxVulnerabilityLevel:
+              type: string
+              enum: ['none', 'low', 'medium', 'high', 'critical']
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package identity.l4.supplychain
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "identity"
+          
+          container := input.review.object.spec.template.spec.containers[_]
+          container.name == "identity"
+          
+          # Check allowed registries
+          registry_allowed := false
+          allowed_registry := input.parameters.allowedRegistries[_]
+          startswith(container.image, allowed_registry)
+          registry_allowed := true
+          
+          not registry_allowed
+          msg := sprintf("Identity container uses unauthorized registry. Image: %v, Allowed: %v", 
+            [container.image, input.parameters.allowedRegistries])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "identity"
+          input.parameters.requireSignedImages == true
+          
+          annotations := object.get(input.review.object.spec.template.metadata, "annotations", {})
+          not annotations["cosign.sigstore.dev/signature"]
+          
+          msg := "Identity image must be cryptographically signed"
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "Deployment"
+          input.review.object.metadata.name == "identity"
+          
+          annotations := object.get(input.review.object.spec.template.metadata, "annotations", {})
+          vuln_level := object.get(annotations, "security.ops-core.io/vulnerabilities", "unknown")
+          max_level := input.parameters.maxVulnerabilityLevel
+          
+          severity_order := ["none", "low", "medium", "high", "critical"]
+          vuln_index := indexof(severity_order, vuln_level)
+          max_index := indexof(severity_order, max_level)
+          
+          vuln_index > max_index
+          msg := sprintf("Identity image vulnerability level '%v' exceeds maximum allowed '%v'", 
+            [vuln_level, max_level])
+        }
+
+        indexof(arr, item) = i {
+          arr[i] == item
+        }
+
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: IdentitySupplyChainSecurity
+metadata:
+  name: identity-supply-chain-l4
+spec:
+  match:
+    kinds:
+      - apiGroups: ['apps']
+        kinds: ['Deployment']
+    namespaces: ['ops-core']
+  parameters:
+    allowedRegistries: ['ghcr.io/root-gov-dev/', 'ops-core-registry.io/']
+    requireSignedImages: true
+    maxVulnerabilityLevel: 'low'

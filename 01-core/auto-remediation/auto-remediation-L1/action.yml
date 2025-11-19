@@ -1,0 +1,42 @@
+name: 'Auto-Remediation Engine'
+description: 'Autonomous self-healing system that detects CI failures and creates fix PRs automatically - Zero AI agent costs'
+author: 'Platform Core Team'
+
+branding:
+  icon: 'zap'
+  color: 'purple'
+
+inputs:
+  github-token:
+    description: 'GitHub token for API access (use secrets.GITHUB_TOKEN)'
+    required: true
+  automation-level:
+    description: 'Automation level: A (conservative), B (balanced), C (aggressive)'
+    required: false
+    default: 'B'
+  confidence-threshold:
+    description: 'Minimum confidence score to apply fixes (0.0-1.0)'
+    required: false
+    default: '0.85'
+  auto-merge-enabled:
+    description: 'Enable auto-merge for PRs (requires branch protection rules)'
+    required: false
+    default: 'false'
+  dry-run:
+    description: 'Run in dry-run mode (no actual changes)'
+    required: false
+    default: 'false'
+
+outputs:
+  total-remediations:
+    description: 'Total number of remediations attempted'
+  successful-remediations:
+    description: 'Number of successful remediations'
+  prs-created:
+    description: 'Number of PRs created'
+  cost-savings:
+    description: 'Estimated cost savings (vs AI agents)'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'

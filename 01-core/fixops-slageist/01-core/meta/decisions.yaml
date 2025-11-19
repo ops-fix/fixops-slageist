@@ -1,0 +1,268 @@
+# ╔═══════════════════════════════════════════════════════════════════════╗
+# ║ fixops-slageist v1.0                                                  ║
+# ║ 決策記憶系統 (Decision Memory System)                                  ║
+# ║ 所有自動化決策與修復操作的完整審計日誌                                ║
+# ╚═══════════════════════════════════════════════════════════════════════╝
+
+schema_version: '1.0.0'
+system_name: 'fixops-slageist'
+purpose: 'SLA治理 + 自動修復的決策記憶'
+
+# ═══════════════════════════════════════════════════════════════════════
+# 決策記錄結構（Decision Record）
+# ═══════════════════════════════════════════════════════════════════════
+
+decisions:
+  # ─── 範例 1：SLA 違規 → 自動擴容 ───────────────────────────────────
+  - decision_id: 'dec-2025-01-15-001'
+    timestamp: '2025-01-15T14:23:45Z'
+
+    # 什麼觸發了這個決策？
+    trigger:
+      type: 'sla_breach'
+      metric: 'p95_latency_ms'
+      threshold: 50
+      actual_value: 156
+      duration_seconds: 180
+      severity: 'critical'
+
+    # 決策的意圖是什麼？
+    intent:
+      action: 'auto_scale_up'
+      reason: 'P95 latency 156ms > threshold 50ms for 3 min'
+      target_system: 'api-server-prod'
+      confidence_score: 0.98
+
+    # 執行了什麼操作？
+    execution:
+      status: 'success'
+      command: 'kubectl scale deployment api-server-prod --replicas=5'
+      executed_at: '2025-01-15T14:24:12Z'
+      execution_time_ms: 8500
+      output_log: 'evidence/dec-2025-01-15-001__execution.log'
+
+    # 效果如何？
+    outcome:
+      pre_metrics:
+        p95_latency_ms: 156
+        cpu_utilization_pct: 92
+        replicas: 3
+      post_metrics:
+        p95_latency_ms: 48
+        cpu_utilization_pct: 65
+        replicas: 5
+      result: 'sla_restored'
+      resolution_time_ms: 27000
+
+    # 成本多少？
+    cost_analysis:
+      action_type: 'resource_increase'
+      additional_cost_per_hour: 45.60
+      sla_breach_cost_avoided: 2500.00
+      net_benefit: 2454.40
+      roi_factor: 53.7
+
+    # 證據鏈（Attestation）
+    attestation:
+      decision_hash: 'sha3-512:a3f4e8b2c9d1f6e4a8b3c7d9e1f4a8b3c7d9e1f4a8b3c7d9e1f4a8b3c7d9e1'
+      evidence_refs:
+        - 'prometheus-query:p95-latency-2025-01-15'
+        - 'kubectl-logs:api-server-prod-scaleup'
+        - 'cost-tracker:aws-billing-delta'
+      validated_by: 'attestation-engine'
+      validation_timestamp: '2025-01-15T14:25:00Z'
+
+    # 下一步是什麼？
+    follow_up:
+      check_interval_seconds: 300
+      expected_state: 'sla_healthy'
+      rollback_condition: 'if p95_latency_ms > 200 after 10 min'
+      rollback_action: 'manual_review_required'
+
+    # 相關的標籤和分類
+    metadata:
+      category: 'auto_remediation'
+      impact_level: 'high'
+      automation_level: 'full'
+      reviewer: 'none' # 完全自動化，無需人工審查
+      tags: ['latency', 'scaling', 'prod', 'critical']
+
+  # ─── 範例 2：文件格式檢查 → 自動修復 ────────────────────────────
+  - decision_id: 'dec-2025-01-15-002'
+    timestamp: '2025-01-15T15:10:33Z'
+
+    trigger:
+      type: 'format_violation'
+      check_type: 'file_naming_convention'
+      violation: "File 'legacy_service.yaml' uses slash notation, should be 'legacy__service.yaml.txt'"
+      severity: 'medium'
+
+    intent:
+      action: 'auto_fix_format'
+      reason: 'Naming convention violation detected in CI pipeline'
+      target_file: 'services/legacy_service.yaml'
+      confidence_score: 0.99
+
+    execution:
+      status: 'success'
+      command: 'mv services/legacy_service.yaml services/legacy__service.yaml.txt'
+      executed_at: '2025-01-15T15:10:45Z'
+      execution_time_ms: 145
+
+    outcome:
+      pre_state: 'naming_violation'
+      post_state: 'compliant'
+      result: 'format_fixed'
+      resolution_time_ms: 12
+
+    cost_analysis:
+      action_type: 'metadata_only'
+      cost: 0.00
+      ci_pipeline_delays_avoided: 180000 # 3 minutes
+
+    attestation:
+      decision_hash: 'sha3-512:b4f5e9c3d0e2f5a1b8c4d6e8f0a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0e2f4a6'
+      evidence_refs:
+        - 'git-commit:abc123def456'
+        - 'file-checksum:blake3:xyz789...'
+      validated_by: 'format-checker'
+      validation_timestamp: '2025-01-15T15:10:47Z'
+
+    follow_up:
+      check_interval_seconds: 0 # 一次性修復
+      expected_state: 'compliant'
+
+    metadata:
+      category: 'governance_enforcement'
+      impact_level: 'low'
+      automation_level: 'full'
+      tags: ['format', 'governance', 'ci', 'non-disruptive']
+
+  # ─── 範例 3：修復失敗 → 回滾 + 通知 ───────────────────────────────
+  - decision_id: 'dec-2025-01-15-003'
+    timestamp: '2025-01-15T16:45:22Z'
+
+    trigger:
+      type: 'error_recovery'
+      error: 'Database replica out of sync'
+      error_code: 'db_replication_lag_300s'
+      severity: 'critical'
+
+    intent:
+      action: 'trigger_rollback_and_escalate'
+      reason: 'Automated remediation failed, human intervention needed'
+      target_system: 'database-prod'
+      confidence_score: 0.45 # 低信心 → 不自動執行
+
+    execution:
+      status: 'escalated_to_human'
+      command: 'none' # 沒有執行自動操作
+      executed_at: '2025-01-15T16:45:30Z'
+      alert_sent_to: 'incident-channel@slack.com'
+      pagerduty_incident: 'https://pagerduty.com/incidents/P123456789'
+
+    outcome:
+      pre_state: 'replication_lag_detected'
+      post_state: 'awaiting_manual_intervention'
+      result: 'decision_escalated'
+      resolution_time_ms: 0 # 待人工處理
+
+    cost_analysis:
+      action_type: 'escalation'
+      investigation_cost_estimate: 500.00
+      downtime_risk_if_not_fixed: 50000.00
+
+    attestation:
+      decision_hash: 'sha3-512:c5f6e0d4a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c'
+      evidence_refs:
+        - 'db-metrics:replication-lag-history'
+        - 'previous-remediation-attempt:dec-2025-01-15-002b'
+      validated_by: 'remediation-validator'
+      validation_timestamp: '2025-01-15T16:45:35Z'
+
+    follow_up:
+      escalation_level: 2
+      assigned_to: 'oncall_dba'
+      sla_for_response: 900 # 15 分鐘
+
+    metadata:
+      category: 'escalation'
+      impact_level: 'critical'
+      automation_level: 'decision_only'
+      requires_approval: true
+      tags: ['database', 'replication', 'critical', 'escalated']
+
+# ═══════════════════════════════════════════════════════════════════════
+# 決策統計（Decision Statistics）
+# ═══════════════════════════════════════════════════════════════════════
+
+statistics:
+  total_decisions: 3
+  period: '2025-01-15'
+
+  by_category:
+    auto_remediation: 1
+    governance_enforcement: 1
+    escalation: 1
+
+  by_outcome:
+    success: 2
+    escalated: 1
+    failed: 0
+
+  by_severity:
+    critical: 2
+    medium: 1
+
+  automation_efficiency:
+    fully_automated: 2
+    manual_escalation: 1
+    success_rate_pct: 100
+    mean_resolution_time_ms: 19506
+
+  cost_impact:
+    total_cost_incurred: 45.60
+    total_cost_avoided: 52454.40
+    net_benefit: 52408.80
+    roi: 1148
+
+# ═══════════════════════════════════════════════════════════════════════
+# 聚合視圖（Aggregate View）
+# ═══════════════════════════════════════════════════════════════════════
+
+aggregate:
+  last_updated: '2025-01-15T16:45:35Z'
+
+  sla_health:
+    current_status: 'healthy'
+    violations_today: 1
+    violations_resolved: 1
+    violations_escalated: 0
+
+  system_reliability:
+    mttf_hours: 1200 # Mean Time To Failure
+    mttr_minutes: 0.42 # Mean Time To Recovery
+    availability_pct: 99.97
+
+  governance_compliance:
+    policies_checked_today: 150
+    violations_found: 3
+    violations_auto_fixed: 2
+    violations_manual_review: 1
+    compliance_rate_pct: 98.7
+
+  cost_optimization:
+    unnecessary_resource_waste_avoided_today: 2454.40
+    efficient_decision_count: 2
+    escalation_count: 1
+# ═══════════════════════════════════════════════════════════════════════
+# 注意事項
+# ═══════════════════════════════════════════════════════════════════════
+#
+# 1. 所有 timestamp 使用 ISO 8601 格式（UTC）
+# 2. 所有 hash 使用 SHA3-512 或 BLAKE3（不用 SHA256）
+# 3. 每個決策都是不可變的（immutable） - 建立後不修改
+# 4. 新決策追加到此文件末尾，不替換舊決策
+# 5. cost_analysis 幫助決定是否自動執行（ROI > 1 才執行）
+# 6. 低信心決策（< 0.7）應該 escalate，不自動執行
+# 7. 每個決策必須有 attestation，確保審計鏈可追蹤
