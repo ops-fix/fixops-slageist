@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://platform-governance/schemas/namespace-naming/v1.0.0",
+  "title": "命名空间命名验证架构",
+  "description": "验证Kubernetes命名空间命名规范",
+  "type": "object",
+  "properties": {
+    "NAMESPACE_PATTERN": {
+      "type": "string",
+      "format": "regex",
+      "description": "Kubernetes命名空间命名模式"
+    },
+    "NAMESPACE_MAX_LENGTH": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 63,
+      "description": "命名空间名称最大长度"
+    },
+    "NAMESPACE_TEAM_PREFIX": {
+      "type": "string",
+      "enum": ["team"],
+      "description": "团队命名空间前缀"
+    },
+    "NAMESPACE_TENANT_PREFIX": {
+      "type": "string", 
+      "enum": ["tenant"],
+      "description": "租户命名空间前缀"
+    },
+    "NAMESPACE_FEATURE_PREFIX": {
+      "type": "string",
+      "enum": ["feature"],
+      "description": "功能命名空间前缀"
+    }
+  },
+  "required": [
+    "NAMESPACE_PATTERN",
+    "NAMESPACE_MAX_LENGTH"
+  ],
+  "additionalProperties": false
+}

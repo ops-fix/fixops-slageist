@@ -1,0 +1,237 @@
+# 治理平台自动化SBOM配置
+# 全自动化软件物料清单管理与供应链安全配置 - 架构者基座
+
+# SBOM生成配置
+generation:
+  # 输出格式
+  format: "CycloneDX"
+  # 版本
+  version: "1.4"
+  # 包含开发依赖
+  includeDevDependencies: false
+  # 包含哈希值
+  includeHashes: true
+  # 扫描深度
+  depth: "complete" # shallow | deep | complete
+  # 输出格式列表
+  outputFormats:
+    - "json"
+    - "xml"
+    - "spdx"
+
+# 安全扫描配置
+security:
+  # 漏洞扫描
+  vulnerabilityScan:
+    enabled: true
+    # 扫描源
+    sources:
+      - "NVD"
+      - "OSV"
+      - "GHSA"
+    # 扫描频率 (分钟)
+    scanInterval: 1440 # 24小时
+    # 严重性阈值
+    severityThreshold: "medium" # low | medium | high | critical
+
+  # 许可证合规性
+  licenseCompliance:
+    enabled: true
+    # 允许的许可证
+    allowedLicenses:
+      - "MIT"
+      - "Apache-2.0"
+      - "BSD-3-Clause"
+      - "ISC"
+      - "BSD-2-Clause"
+    # 需要审查的许可证
+    reviewRequired:
+      - "GPL-*"
+      - "LGPL-*"
+      - "AGPL-*"
+    # 禁止的许可证
+    forbiddenLicenses:
+      - "SSPL"
+      - "BUSL-1.1"
+
+# 哈希计算配置
+hashing:
+  # 使用的哈希算法
+  algorithms:
+    - "sha256"
+    - "sha512"
+  # 默认算法
+  defaultAlgorithm: "sha256"
+  # 哈希验证
+  verification:
+    enabled: true
+    # 验证失败时的行为
+    onFailure: "block" # warn | block | quarantine
+
+# 事件处理配置
+events:
+  # 自动生成触发条件
+  autoGeneration:
+    enabled: true
+    triggers:
+      - "build_completion"
+      - "dependency_update"
+      - "release_creation"
+      - "security_scan"
+
+  # 事件处理器配置
+  handlers:
+    sbom_generated:
+      enabled: true
+      actions:
+        - "vulnerability_scan"
+        - "license_check"
+        - "audit_log"
+
+    vulnerability_detected:
+      enabled: true
+      severityThreshold: "medium"
+      actions:
+        - "alert_team"
+        - "block_deployment"
+        - "create_ticket"
+
+    license_violation:
+      enabled: true
+      actions:
+        - "alert_legal"
+        - "block_deployment"
+        - "require_approval"
+
+# 供应链安全配置
+supplyChain:
+  # 组件来源验证
+  provenance:
+    enabled: true
+    # 要求签名验证
+    requireSignatures: true
+    # 允许的注册表
+    allowedRegistries:
+      - "registry.npmjs.org"
+      - "registry.yarnpkg.com"
+      - "docker.io"
+      - "ghcr.io"
+
+  # 依赖关系分析
+  dependencyAnalysis:
+    enabled: true
+    # 分析深度
+    maxDepth: 10
+    # 忽略的依赖
+    excludePatterns:
+      - "test-*"
+      - "*-test"
+      - "dev-*"
+
+# 集成配置
+integrations:
+  # CI/CD集成
+  cicd:
+    enabled: true
+    # 构建时生成SBOM
+    generateOnBuild: true
+    # 部署前验证
+    verifyBeforeDeploy: true
+
+  # 安全工具集成
+  securityTools:
+    # Snyk集成
+    snyk:
+      enabled: false
+      apiKey: "${SNYK_API_KEY}"
+
+    # Trivy集成
+    trivy:
+      enabled: false
+
+    # OSS Index集成
+    ossIndex:
+      enabled: false
+
+  # 监控系统集成
+  monitoring:
+    # Prometheus指标
+    prometheus:
+      enabled: true
+
+    # 审计日志
+    auditLog:
+      enabled: true
+
+# 报告配置
+reporting:
+  # 自动报告生成
+  autoReports:
+    enabled: true
+    # 报告频率
+    schedule: "daily" # hourly | daily | weekly | monthly
+    # 报告格式
+    formats:
+      - "pdf"
+      - "html"
+      - "json"
+
+  # 告警配置
+  alerts:
+    # 电子邮件告警
+    email:
+      enabled: false
+      recipients: []
+
+    # Slack集成
+    slack:
+      enabled: false
+      webhookUrl: "${SLACK_WEBHOOK_URL}"
+
+    # Webhook集成
+    webhook:
+      enabled: false
+      endpoints: []
+
+# 保留策略
+retention:
+  # SBOM文档保留
+  documents:
+    enabled: true
+    # 保留天数
+    days: 365
+    # 自动清理
+    autoCleanup: true
+
+  # 扫描结果保留
+  scanResults:
+    enabled: true
+    days: 90
+
+  # 事件日志保留
+  eventLogs:
+    enabled: true
+    days: 180
+
+# 性能配置
+performance:
+  # 并行处理
+  parallelProcessing:
+    enabled: true
+    # 最大并发数
+    maxConcurrent: 5
+
+  # 缓存配置
+  cache:
+    enabled: true
+    # 缓存有效期 (分钟)
+    ttl: 60
+
+# 调试配置
+debug:
+  # 详细日志
+  verboseLogging: false
+  # 保存临时文件
+  saveTempFiles: false
+  # 性能分析
+  profiling: false

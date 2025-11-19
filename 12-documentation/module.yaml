@@ -1,0 +1,87 @@
+name: documentation
+version: 1.0.0
+owner: documentation-team
+language: markdown
+type: documentation-module
+
+description: |
+  Comprehensive documentation including docs site, design decisions,
+  changelogs, and governance maps.
+
+components:
+  docs-site:
+    type: static-site
+    path: docs-site/
+    enabled: true
+    description: "Main documentation website"
+    framework: mkdocs
+    
+  design-decisions:
+    type: adr
+    path: design-decisions/
+    enabled: true
+    description: "Architecture Decision Records (ADRs)"
+    format: markdown
+    
+  changelogs:
+    type: versioning
+    path: changelogs/
+    enabled: true
+    description: "Version changelogs and release notes"
+    format: keep-a-changelog
+    
+  governance-maps:
+    type: diagrams
+    path: governance-maps/
+    enabled: true
+    description: "Governance architecture and flow diagrams"
+    tools:
+      - mermaid
+      - plantuml
+      - graphviz
+
+dependencies:
+  - name: "mkdocs"
+    version: "1.5.0"
+    ecosystem: pip
+  - name: "mkdocs-material"
+    version: "9.4.0"
+    ecosystem: pip
+
+governance-policies:
+  - policy: documentation-completeness
+    enforcement: audit
+    severity: medium
+  - policy: link-validation
+    enforcement: audit
+    severity: low
+
+sbom-enabled: false
+security-level: low
+
+validation:
+  lint: true
+  link-check: true
+  spell-check: true
+
+build:
+  command: "mkdocs build"
+  artifacts:
+    - docs-site/site/
+
+testing:
+  link-tests: docs-site/tests/
+  
+ci-workflow: ../06-devops/pipelines/documentation-ci.yml
+
+metadata:
+  created_at: "2025-11-06T18:00:00Z"
+  updated_at: "2025-11-06T18:00:00Z"
+  maintained_by: documentation-team
+  contacts:
+    - docs@ai-architect-platform.com
+  tags:
+    - documentation
+    - mkdocs
+    - adr
+    - changelog
