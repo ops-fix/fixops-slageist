@@ -1,0 +1,172 @@
+# Regulatory Agency Proxy - Kubernetes Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: regulatory-agency-proxy
+  namespace: governance
+  labels:
+    app: regulatory-agency-proxy
+    component: control-plane
+    tier: governance
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: regulatory-agency-proxy
+  template:
+    metadata:
+      labels:
+        app: regulatory-agency-proxy
+        component: control-plane
+        tier: governance
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '9090'
+        prometheus.io/path: '/metrics'
+    spec:
+      serviceAccountName: regulatory-proxy-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: proxy
+          image: regulatory-proxy:1.0.0
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+
+          env:
+            - name: NODE_ENV
+              value: 'production'
+            - name: LOG_LEVEL
+              value: 'info'
+            - name: ENFORCEMENT_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: regulatory-proxy-config
+                  key: enforcement_mode
+            - name: AUDIT_ENABLED
+              value: 'true'
+            - name: AUDIT_RETENTION_DAYS
+              value: '2555'
+
+          envFrom:
+            - secretRef:
+                name: regulatory-proxy-secrets
+
+          resources:
+            requests:
+              memory: '512Mi'
+              cpu: '250m'
+            limits:
+              memory: '1Gi'
+              cpu: '1000m'
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 0
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 30
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: policies
+              mountPath: /app/policies
+              readOnly: true
+            - name: certs
+              mountPath: /app/certs
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /app/cache
+
+      volumes:
+        - name: config
+          configMap:
+            name: regulatory-proxy-config
+        - name: policies
+          configMap:
+            name: regulatory-proxy-policies
+        - name: certs
+          secret:
+            secretName: regulatory-proxy-certs
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir:
+            sizeLimit: 1Gi
+
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - regulatory-agency-proxy
+                topologyKey: kubernetes.io/hostname
+
+      tolerations:
+        - key: 'governance'
+          operator: 'Equal'
+          value: 'true'
+          effect: 'NoSchedule'

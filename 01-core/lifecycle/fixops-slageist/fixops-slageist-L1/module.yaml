@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: fixops-slageist
+  tier: L1
+  description: Basic SLA monitoring and consciousness tracking for lifecycle management
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:lifecycle
+    - subcomponent:fixops-slageist
+    - tier:L1
+    - sla:monitoring
+    - consciousness:tracking
+spec:
+  moduleId: lifecycle.fixops-slageist@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - contract-validate
+
+  capabilities:
+    - sla_monitoring
+    - basic_metrics_collection
+    - health_tracking
+    - consciousness_state_tracking
+    - simple_alerting
+
+  dependencies:
+    - core.lifecycle@L1
+    - core.eventing@L1
+
+  provides:
+    api:
+      - sla_metrics_api
+      - consciousness_endpoint
+      - health_endpoint
+    events:
+      - lifecycle.sla.threshold_exceeded
+      - lifecycle.consciousness.state_changed
+    metrics:
+      - sla_uptime
+      - sla_response_time
+      - consciousness_level
+
+  deployment:
+    runtime: nodejs
+    port: 3010
+    replicas: 1
+    healthCheck: /health
+    readinessCheck: /ready
+    consciousnessCheck: /consciousness
