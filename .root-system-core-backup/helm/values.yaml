@@ -1,0 +1,310 @@
+# Default values for governance-core
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Global configuration
+global:
+  namespace: governance-core-system
+  imageRegistry: ghcr.io
+  imagePullSecrets: []
+
+# Core Governance Engine
+governance:
+  enabled: true
+  
+  image:
+    repository: ghcr.io/root-gov-dev/governance-core
+    tag: v2.0.0
+    pullPolicy: IfNotPresent
+  
+  replicas: 2
+  
+  # Auto-evolution settings
+  evolution:
+    enabled: true
+    checkInterval: 60s
+    autoRepair: true
+  
+  # Event-driven configuration
+  events:
+    enabled: true
+    channels:
+      - websocket
+      - sse
+      - rest
+  
+  # Self-healing configuration
+  selfHealing:
+    enabled: true
+    detectionInterval: 30s
+    maxRetries: 3
+  
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+  
+  serviceAccount:
+    create: true
+    name: governance-core
+    annotations: {}
+
+# Intelligence Layer
+intelligence:
+  enabled: true
+  
+  # Semantic engine
+  semantic:
+    enabled: true
+  
+  # Validator generation
+  validatorGenerator:
+    enabled: true
+    autoGenerate: true
+  
+  # Prompt tracking
+  promptTracker:
+    enabled: true
+
+# Policy Engine (Kyverno)
+kyverno:
+  enabled: true
+  replicas: 3
+  
+  admissionController:
+    replicas: 3
+  
+  backgroundController:
+    enabled: true
+  
+  cleanupController:
+    enabled: true
+  
+  reportsController:
+    enabled: true
+
+# Governance Modules
+modules:
+  # Audit logging
+  audit:
+    enabled: true
+    retention: 90d
+  
+  # Compliance scanning
+  compliance:
+    enabled: true
+    scanInterval: 1h
+  
+  # Orchestration
+  orchestrator:
+    enabled: true
+    conflictDetection: true
+    policyOverride: true
+  
+  # Supply chain
+  supplyChain:
+    enabled: true
+    sbom:
+      enabled: true
+      format: spdx-json
+    attestation:
+      enabled: true
+      cosign: true
+      rekor: true
+    vulnerability:
+      enabled: true
+      scanner: grype
+      maxCritical: 0
+      maxHigh: 5
+
+# Observability
+observability:
+  enabled: true
+  
+  # Logging
+  logging:
+    enabled: true
+    level: info
+    format: json
+  
+  # Tracing
+  tracing:
+    enabled: true
+    jaeger:
+      endpoint: http://jaeger-collector:14268/api/traces
+  
+  # Metrics
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+
+# Monitoring
+monitoring:
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  
+  grafana:
+    enabled: true
+    adminPassword: changeme
+    dashboards:
+      enabled: true
+
+# GitOps Integration
+gitops:
+  enabled: true
+  provider: argocd  # or flux
+  
+  argocd:
+    namespace: argocd
+    applicationSet:
+      enabled: true
+  
+  flux:
+    namespace: flux-system
+
+# RBAC Configuration
+rbac:
+  create: true
+  
+  # Cluster-wide permissions
+  clusterRole:
+    create: true
+    rules:
+      - apiGroups: ["*"]
+        resources: ["*"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["governance.ai-architect.dev"]
+        resources: ["*"]
+        verbs: ["*"]
+      - apiGroups: ["kyverno.io"]
+        resources: ["*"]
+        verbs: ["*"]
+
+# Service Account
+serviceAccount:
+  create: true
+  name: governance-core
+  annotations: {}
+
+# Pod Security Context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+# Container Security Context
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Service Configuration
+service:
+  type: ClusterIP
+  ports:
+    api:
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+    metrics:
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+    health:
+      port: 8081
+      targetPort: 8081
+      protocol: TCP
+  annotations: {}
+
+# Ingress Configuration
+ingress:
+  enabled: false
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: governance.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: governance-core
+              port:
+                number: 8080
+  tls:
+    - secretName: governance-core-tls
+      hosts:
+        - governance.example.com
+
+# Horizontal Pod Autoscaler
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# Node Selection
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - governance-core
+          topologyKey: kubernetes.io/hostname
+
+# Persistence
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  annotations: {}
+
+# ConfigMap Data
+config:
+  # Governance configuration
+  governance:
+    autoEvolution: true
+    eventDriven: true
+    selfHealing: true
+  
+  # Intelligence configuration
+  intelligence:
+    semanticAnalysis: true
+    patternRecognition: true
+  
+  # Channel configuration
+  channels:
+    websocket:
+      enabled: true
+      port: 8080
+    sse:
+      enabled: true
+      port: 8080
+    rest:
+      enabled: true
+      port: 8080

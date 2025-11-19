@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://architect.gov.dev/schemas/fitness-config.json",
+  "title": "Fitness Configuration Schema",
+  "description": "Schema for fitness metrics, weights, and thresholds",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^architect\\.gov\\.dev/v[0-9]+([a-z]+[0-9]+)?$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["FitnessConfig"]
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["metrics", "thresholds"],
+      "properties": {
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "type", "weight"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["performance", "reliability", "security", "cost", "quality"]
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["prometheus", "cloudwatch", "datadog", "custom"]
+                  },
+                  "query": {
+                    "type": "string"
+                  },
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
+              "aggregation": {
+                "type": "string",
+                "enum": ["avg", "sum", "min", "max", "p95", "p99"]
+              }
+            }
+          }
+        },
+        "thresholds": {
+          "type": "object",
+          "required": ["healthy", "degraded", "unhealthy"],
+          "properties": {
+            "healthy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fitness score above this is considered healthy"
+            },
+            "degraded": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fitness score above this but below healthy is degraded"
+            },
+            "unhealthy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fitness score below this is unhealthy"
+            }
+          }
+        },
+        "actions": {
+          "type": "object",
+          "properties": {
+            "onDegraded": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["alert", "log", "scale", "rollback", "pause"]
+              }
+            },
+            "onUnhealthy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["alert", "log", "scale", "rollback", "pause", "circuit-break"]
+              }
+            }
+          }
+        },
+        "evaluationInterval": {
+          "type": "string",
+          "pattern": "^[0-9]+(s|m|h)$",
+          "default": "30s"
+        }
+      }
+    }
+  }
+}

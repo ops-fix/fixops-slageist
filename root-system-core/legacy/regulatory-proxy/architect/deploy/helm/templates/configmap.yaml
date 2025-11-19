@@ -1,0 +1,60 @@
+{{- if .Values.gates.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.gates.gatesMap.configMapName }}
+  namespace: {{ .Values.namespaces.system }}
+  labels:
+    {{- include "architect.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gates
+data:
+  gates-map.yaml: |
+    {{- .Files.Get "globals/.architect.gates.map.yaml" | nindent 4 }}
+{{- end }}
+---
+{{- if .Values.observability.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "architect.fullname" . }}-config
+  namespace: {{ .Values.namespaces.system }}
+  labels:
+    {{- include "architect.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    observability:
+      tracing:
+        enabled: {{ .Values.observability.tracing.enabled }}
+        {{- if .Values.observability.tracing.enabled }}
+        jaeger:
+          endpoint: {{ .Values.observability.tracing.jaeger.endpoint }}
+        {{- end }}
+      logging:
+        enabled: {{ .Values.observability.logging.enabled }}
+        level: {{ .Values.observability.logging.level }}
+        format: {{ .Values.observability.logging.format }}
+    
+    fitness:
+      enabled: {{ .Values.fitness.enabled }}
+      evaluationInterval: {{ .Values.fitness.evaluationInterval }}
+    
+    risk:
+      enabled: {{ .Values.risk.enabled }}
+    
+    supplyChain:
+      enabled: {{ .Values.supplyChain.enabled }}
+      {{- if .Values.supplyChain.enabled }}
+      attestation:
+        enabled: {{ .Values.supplyChain.attestation.enabled }}
+        cosignEnabled: {{ .Values.supplyChain.attestation.cosignEnabled }}
+        rekorEnabled: {{ .Values.supplyChain.attestation.rekorEnabled }}
+      sbom:
+        enabled: {{ .Values.supplyChain.sbom.enabled }}
+        format: {{ .Values.supplyChain.sbom.format }}
+      vulnerability:
+        enabled: {{ .Values.supplyChain.vulnerability.enabled }}
+        scanner: {{ .Values.supplyChain.vulnerability.scanner }}
+        maxCritical: {{ .Values.supplyChain.vulnerability.maxCritical }}
+        maxHigh: {{ .Values.supplyChain.vulnerability.maxHigh }}
+      {{- end }}
+{{- end }}
