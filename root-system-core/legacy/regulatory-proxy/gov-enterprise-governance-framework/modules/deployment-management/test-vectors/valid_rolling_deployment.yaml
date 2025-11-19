@@ -1,0 +1,12 @@
+name: valid_rolling_deployment
+description: '验证有效的滚动部署配置'
+data:
+  DEPLOYMENT_STRATEGY: 'rolling'
+  ROLLBACK_ENABLED: true
+  MIN_REPLICAS: 2
+  MAX_REPLICAS: 10
+valid: true
+metadata:
+  test_id: 'DEPLOYMENT-001'
+  severity: 'critical'
+  tags: ['deployment', 'validation']

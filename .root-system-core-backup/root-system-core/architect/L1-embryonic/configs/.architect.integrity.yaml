@@ -1,0 +1,41 @@
+---
+# 完整性校驗與哈希鎖策略
+apiVersion: architect.platform/v1alpha1
+kind: IntegrityConfig
+metadata:
+  name: production-integrity
+  environment: production
+
+spec:
+  hash_lock:
+    enabled: true
+    algorithm: 'SHA3-512'
+    enforcement: 'strict'
+
+  content_addressability:
+    enabled: true
+    immutable_storage: true
+
+  integrity_checks:
+    - type: 'artifact_hash'
+      frequency: 'on_admission'
+      action_on_failure: 'reject'
+
+    - type: 'configuration_hash'
+      frequency: 'hourly'
+      action_on_failure: 'alert_and_rollback'
+
+    - type: 'policy_bundle_hash'
+      frequency: 'on_update'
+      action_on_failure: 'reject'
+
+  tamper_detection:
+    enabled: true
+    continuous_monitoring: true
+    alert_on_mismatch: true
+    automatic_remediation: true
+
+  validation:
+    pre_deployment: true
+    runtime: true
+    scheduled: 'daily'

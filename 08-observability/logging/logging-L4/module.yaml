@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: logging
+  tier: L4
+  description: Multi-cloud logging with unified search
+  owner: observability-team@ops-core.io
+  tags:
+    - domain:observability
+    - component:logging
+    - tier:L4
+spec:
+  moduleId: observability.logging@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+
+  capabilities:
+    - log_collection
+      - log_aggregation
+      - log_analysis
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3081
+    healthCheck: /health
+    readinessCheck: /ready
