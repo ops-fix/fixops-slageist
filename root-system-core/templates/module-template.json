@@ -1,0 +1,114 @@
+{
+  "$schema": "../registry/schema/module-schema.json",
+  "id": "${MODULE_ID}",
+  "name": "${MODULE_NAME}",
+  "namespace": "${MODULE_NAMESPACE}",
+  "version": "1.0.0",
+  "description": "${MODULE_DESCRIPTION}",
+  "identity": {
+    "type": "module",
+    "provider": "internal",
+    "signature": "",
+    "verified": false
+  },
+  "ownership": {
+    "owner": "${OWNER}",
+    "team": "${TEAM}",
+    "maintainers": [],
+    "contact": "${CONTACT_EMAIL}"
+  },
+  "metadata": {
+    "category": "${CATEGORY}",
+    "tags": [],
+    "stability": "experimental",
+    "maturity": "development",
+    "documentation": "",
+    "repository": "",
+    "license": "Apache-2.0"
+  },
+  "dependencies": [],
+  "contracts": {
+    "api": {
+      "version": "v1",
+      "endpoints": []
+    },
+    "events": {
+      "publishes": [],
+      "subscribes": []
+    },
+    "data": {
+      "schemas": [],
+      "formats": []
+    }
+  },
+  "configuration": {
+    "required": [],
+    "optional": [],
+    "defaults": {}
+  },
+  "resources": {
+    "cpu": {
+      "request": "100m",
+      "limit": "500m"
+    },
+    "memory": {
+      "request": "128Mi",
+      "limit": "512Mi"
+    }
+  },
+  "healthChecks": {
+    "liveness": {
+      "enabled": true,
+      "path": "/health/live",
+      "initialDelaySeconds": 10,
+      "periodSeconds": 30
+    },
+    "readiness": {
+      "enabled": true,
+      "path": "/health/ready",
+      "initialDelaySeconds": 5,
+      "periodSeconds": 10
+    }
+  },
+  "security": {
+    "authentication": {
+      "required": false,
+      "methods": []
+    },
+    "authorization": {
+      "required": false,
+      "roles": []
+    },
+    "encryption": {
+      "atRest": false,
+      "inTransit": true
+    }
+  },
+  "observability": {
+    "metrics": {
+      "enabled": true,
+      "port": 9090,
+      "path": "/metrics"
+    },
+    "logging": {
+      "level": "info",
+      "format": "json"
+    },
+    "tracing": {
+      "enabled": false,
+      "samplingRate": 0.1
+    }
+  },
+  "deployment": {
+    "strategy": "RollingUpdate",
+    "replicas": 1,
+    "maxUnavailable": 0,
+    "maxSurge": 1
+  },
+  "evolution": {
+    "strategy": "progressive",
+    "canaryEnabled": false,
+    "rollbackEnabled": true,
+    "healthCheckRequired": true
+  }
+}

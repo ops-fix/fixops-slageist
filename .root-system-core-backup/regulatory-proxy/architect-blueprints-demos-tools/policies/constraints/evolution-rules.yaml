@@ -1,0 +1,54 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedEvolution
+metadata:
+  name: evolution-boundaries
+spec:
+  match:
+    kinds:
+      - apiGroups: ['architect.gov.dev']
+        kinds: ['Cell', 'EvolutionRequest']
+  parameters:
+    allowedEvolutionTypes:
+      - scale_horizontal
+      - scale_vertical
+      - feature_toggle
+      - config_drift
+    maxReplicasWithoutApproval: 10
+    maxCpuWithoutApproval: '2000m'
+    maxMemoryWithoutApproval: '4Gi'
+    requiresApprovalFor:
+      - architecture_change
+      - breaking_change
+      - high_risk_change
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sEvolutionRate
+metadata:
+  name: evolution-rate-limit
+spec:
+  match:
+    kinds:
+      - apiGroups: ['architect.gov.dev']
+        kinds: ['Cell']
+  parameters:
+    maxDivisionsPerMinute: 5
+    maxMergesPerMinute: 3
+    cooldownPeriod: '5m'
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sTopologyConstraints
+metadata:
+  name: topology-distribution
+spec:
+  match:
+    kinds:
+      - apiGroups: ['architect.gov.dev']
+        kinds: ['Cell']
+  parameters:
+    requireMultiAZ: true
+    minAZs: 2
+    maxCellsPerZone: 5
+    allowedZones:
+      - us-east-1a
+      - us-east-1b
+      - us-east-1c

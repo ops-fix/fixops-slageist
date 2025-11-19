@@ -1,0 +1,198 @@
+# Regulatory Agency Proxy - Prometheus Alert Rules
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: regulatory-proxy-alert-rules
+  namespace: governance
+  labels:
+    app: regulatory-agency-proxy
+    component: monitoring
+data:
+  regulatory-proxy-alerts.yml: |
+    groups:
+    - name: regulatory_proxy_alerts
+      interval: 30s
+      rules:
+      
+      # High Error Rate
+      - alert: RegulatoryProxyHighErrorRate
+        expr: |
+          (
+            sum(rate(regulatory_proxy_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(regulatory_proxy_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          component: regulatory-proxy
+        annotations:
+          summary: "High error rate detected in Regulatory Agency Proxy"
+          description: "Error rate is {{ $value | humanizePercentage }} (threshold: 5%)"
+          runbook: "https://docs.company.com/runbooks/regulatory-proxy-errors"
+      
+      # Agency Integration Failures
+      - alert: RegulatoryProxyAgencyFailure
+        expr: |
+          sum(rate(regulatory_proxy_agency_errors_total[5m])) by (agency) > 5
+        for: 2m
+        labels:
+          severity: high
+          component: regulatory-proxy
+        annotations:
+          summary: "High failure rate for agency {{ $labels.agency }}"
+          description: "Agency {{ $labels.agency }} is experiencing {{ $value }} errors/sec"
+          runbook: "https://docs.company.com/runbooks/agency-integration-failures"
+      
+      # Compliance Violation Detected
+      - alert: RegulatoryProxyComplianceViolation
+        expr: |
+          sum(increase(regulatory_proxy_compliance_violations_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          component: regulatory-proxy
+        annotations:
+          summary: "Compliance violation detected"
+          description: "{{ $value }} compliance violations detected in the last 5 minutes"
+          runbook: "https://docs.company.com/runbooks/compliance-violations"
+      
+      # High Response Time
+      - alert: RegulatoryProxyHighLatency
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(regulatory_proxy_requests_duration_seconds_bucket[5m])) by (le)
+          ) > 5
+        for: 5m
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "High latency detected in Regulatory Agency Proxy"
+          description: "99th percentile latency is {{ $value }}s (threshold: 5s)"
+          runbook: "https://docs.company.com/runbooks/high-latency"
+      
+      # Certificate Expiring Soon
+      - alert: RegulatoryProxyCertificateExpiringSoon
+        expr: |
+          regulatory_proxy_certificate_expiry_days < 30
+        for: 1h
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "SSL/TLS certificate expiring soon"
+          description: "Certificate for {{ $labels.name }} expires in {{ $value }} days"
+          runbook: "https://docs.company.com/runbooks/certificate-renewal"
+      
+      # Certificate Expired
+      - alert: RegulatoryProxyCertificateExpired
+        expr: |
+          regulatory_proxy_certificate_expiry_days <= 0
+        for: 1m
+        labels:
+          severity: critical
+          component: regulatory-proxy
+        annotations:
+          summary: "SSL/TLS certificate has expired"
+          description: "Certificate for {{ $labels.name }} has expired"
+          runbook: "https://docs.company.com/runbooks/certificate-expired"
+      
+      # Service Down
+      - alert: RegulatoryProxyDown
+        expr: |
+          up{job="regulatory-agency-proxy"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: regulatory-proxy
+        annotations:
+          summary: "Regulatory Agency Proxy is down"
+          description: "Regulatory Agency Proxy instance {{ $labels.instance }} is down"
+          runbook: "https://docs.company.com/runbooks/service-down"
+      
+      # High Memory Usage
+      - alert: RegulatoryProxyHighMemory
+        expr: |
+          (
+            container_memory_usage_bytes{pod=~"regulatory-agency-proxy-.*"}
+            /
+            container_spec_memory_limit_bytes{pod=~"regulatory-agency-proxy-.*"}
+          ) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "High memory usage"
+          description: "Pod {{ $labels.pod }} is using {{ $value | humanizePercentage }} of memory limit"
+          runbook: "https://docs.company.com/runbooks/high-memory"
+      
+      # High CPU Usage
+      - alert: RegulatoryProxyHighCPU
+        expr: |
+          (
+            rate(container_cpu_usage_seconds_total{pod=~"regulatory-agency-proxy-.*"}[5m])
+            /
+            container_spec_cpu_quota{pod=~"regulatory-agency-proxy-.*"}
+          ) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "High CPU usage"
+          description: "Pod {{ $labels.pod }} is using {{ $value | humanizePercentage }} of CPU limit"
+          runbook: "https://docs.company.com/runbooks/high-cpu"
+      
+      # Audit Log Storage Full
+      - alert: RegulatoryProxyAuditStorageFull
+        expr: |
+          regulatory_proxy_audit_storage_used_percent > 90
+        for: 10m
+        labels:
+          severity: high
+          component: regulatory-proxy
+        annotations:
+          summary: "Audit log storage is nearly full"
+          description: "Audit storage is {{ $value }}% full"
+          runbook: "https://docs.company.com/runbooks/audit-storage-full"
+      
+      # Policy Evaluation Timeout
+      - alert: RegulatoryProxyPolicyTimeout
+        expr: |
+          sum(rate(regulatory_proxy_policy_timeout_total[5m])) > 1
+        for: 2m
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "Policy evaluation timeouts detected"
+          description: "{{ $value }} policy evaluation timeouts per second"
+          runbook: "https://docs.company.com/runbooks/policy-timeout"
+      
+      # Agency Connection Timeout
+      - alert: RegulatoryProxyAgencyTimeout
+        expr: |
+          sum(rate(regulatory_proxy_agency_timeout_total[5m])) by (agency) > 0.1
+        for: 2m
+        labels:
+          severity: high
+          component: regulatory-proxy
+        annotations:
+          summary: "Agency {{ $labels.agency }} connection timeouts"
+          description: "{{ $value }} timeouts per second for {{ $labels.agency }}"
+          runbook: "https://docs.company.com/runbooks/agency-timeout"
+      
+      # Restart Rate High
+      - alert: RegulatoryProxyHighRestartRate
+        expr: |
+          rate(kube_pod_container_status_restarts_total{pod=~"regulatory-agency-proxy-.*"}[15m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          component: regulatory-proxy
+        annotations:
+          summary: "High pod restart rate"
+          description: "Pod {{ $labels.pod }} is restarting frequently ({{ $value }}/sec)"
+          runbook: "https://docs.company.com/runbooks/high-restart-rate"

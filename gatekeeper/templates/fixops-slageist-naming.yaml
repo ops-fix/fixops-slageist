@@ -1,0 +1,59 @@
+apiVersion: templates.gatekeeper.sh/v1beta1
+kind: ConstraintTemplate
+metadata:
+  name: fixopsslageistnaming
+  annotations:
+    metadata.gatekeeper.sh/title: 'FixOps SLAgeist Naming'
+    metadata.gatekeeper.sh/version: 1.0.0
+    description: '確保 FixOps SLAgeist 相關資源遵循命名規範'
+spec:
+  crd:
+    spec:
+      names:
+        kind: FixOpsSLAgeistNaming
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            prefix:
+              description: 'Required prefix for FixOps SLAgeist resources'
+              type: string
+              default: 'ops-fixops-slageist'
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package fixopsslageistnaming
+
+        violation[{"msg": msg}] {
+          # 檢查 Deployment
+          input.review.kind.kind == "Deployment"
+          contains(input.review.object.metadata.name, "fixops")
+          contains(input.review.object.metadata.name, "slageist")
+          not startswith(input.review.object.metadata.name, input.parameters.prefix)
+          msg := sprintf("FixOps SLAgeist deployment '%v' must start with prefix '%v'", [input.review.object.metadata.name, input.parameters.prefix])
+        }
+
+        violation[{"msg": msg}] {
+          # 檢查 Service
+          input.review.kind.kind == "Service"
+          contains(input.review.object.metadata.name, "fixops")
+          contains(input.review.object.metadata.name, "slageist")
+          not startswith(input.review.object.metadata.name, input.parameters.prefix)
+          msg := sprintf("FixOps SLAgeist service '%v' must start with prefix '%v'", [input.review.object.metadata.name, input.parameters.prefix])
+        }
+
+        violation[{"msg": msg}] {
+          # 檢查必要標籤
+          input.review.kind.kind in ["Deployment", "Service"]
+          contains(input.review.object.metadata.name, "fixops-slageist")
+          not input.review.object.metadata.labels["app.kubernetes.io/name"]
+          msg := sprintf("FixOps SLAgeist %v '%v' must have 'app.kubernetes.io/name' label", [input.review.kind.kind, input.review.object.metadata.name])
+        }
+
+        violation[{"msg": msg}] {
+          # 檢查 tier 標籤
+          input.review.kind.kind in ["Deployment", "Service"]
+          contains(input.review.object.metadata.name, "fixops-slageist")
+          not input.review.object.metadata.labels["fixops.tier"]
+          msg := sprintf("FixOps SLAgeist %v '%v' must have 'fixops.tier' label (L1-L5)", [input.review.kind.kind, input.review.object.metadata.name])
+        }

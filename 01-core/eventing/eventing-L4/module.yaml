@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: eventing
+  tier: L4
+  description: Multi-cloud event orchestration with cross-region replication and disaster recovery
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:eventing
+    - tier:L4
+spec:
+  moduleId: core.eventing@L4
+  version: 1.0.0
+  stability: alpha
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - event-validate
+    - contract-tests
+    - e2e-tests
+    - policy-scan
+    - security-scan
+    - sbom-attestation
+    - chaos-tests
+
+  capabilities:
+    - multi_cloud_event_mesh
+    - cross_region_replication
+    - disaster_recovery
+    - event_federation
+    - advanced_routing
+    - event_transformation
+    - cloud_native_integration
+
+  dependencies:
+    - infrastructure.redis@L4
+    - core.metadata-schemas@L4
+    - observability.tracing@L4
+    - platform.multi-cloud-orchestrator@L4
+
+  provides:
+    api:
+      - event_bus_api
+      - publish_endpoint
+      - subscribe_endpoint
+      - replay_endpoint
+      - schema_registry_api
+      - audit_endpoint
+      - federation_api
+      - routing_api
+    events:
+      - system.event.published
+      - system.event.consumed
+      - system.event.failed
+      - system.event.traced
+      - system.event.audited
+      - system.event.replicated
+      - system.event.transformed
+
+  deployment:
+    runtime: nodejs
+    port: 3005
+    replicas: 5
+    healthCheck: /health
+    readinessCheck: /ready
+    resources:
+      limits:
+        memory: 2Gi
+        cpu: 2000m
+    multiCloud:
+      enabled: true
+      regions:
+        - us-east-1
+        - eu-west-1
+        - ap-southeast-1
