@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: intent-engine
+  tier: L1
+  description: Basic intent recognition with keyword-based pattern matching
+  owner: platform-team@ops-core.io
+  tags:
+    - domain:core
+    - component:intent-engine
+    - tier:L1
+spec:
+  moduleId: core.intent-engine@L1
+  version: 1.0.0
+  stability: stable
+  riskLevel: low
+
+  requiredChecks:
+    - schema-validate
+    - intent-validate
+
+  capabilities:
+    - keyword_matching
+    - basic_pattern_recognition
+    - simple_intent_classification
+
+  dependencies:
+    - core.identity@L1
+    - core.eventing@L1
+
+  provides:
+    api:
+      - intent_api
+      - classification_endpoint
+
+  deployment:
+    runtime: nodejs
+    port: 3500
+    healthCheck: /health
+    readinessCheck: /ready

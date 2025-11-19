@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: 'platform-apis'
+  owner: 'team@example.com'
+  description: 'Platform APIs and services'
+  tags: ['domain:platform', 'tiered:L1-L5']
+spec:
+  moduleIdBase: 'platform.platform-apis'
+  tiers:
+    - name: L1
+      moduleId: 'platform.platform-apis@L1'
+      path: 'platform-apis-L1'
+      stability: 'stable'
+      risk: 'low'
+      required_checks: ['schema-validate', 'contracts-validate']
+    - name: L2
+      moduleId: 'platform.platform-apis@L2'
+      path: 'platform-apis-L2'
+      stability: 'stable'
+      risk: 'medium'
+      required_checks: ['schema-validate', 'contracts-validate', 'contract-tests']
+    - name: L3
+      moduleId: 'platform.platform-apis@L3'
+      path: 'platform-apis-L3'
+      stability: 'beta'
+      risk: 'medium-high'
+      required_checks:
+        ['schema-validate', 'contracts-validate', 'contract-tests', 'e2e', 'policy-scan']
+    - name: L4
+      moduleId: 'platform.platform-apis@L4'
+      path: 'platform-apis-L4'
+      stability: 'alpha'
+      risk: 'high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+        ]
+    - name: L5
+      moduleId: 'platform.platform-apis@L5'
+      path: 'platform-apis-L5'
+      stability: 'alpha'
+      risk: 'very-high'
+      required_checks:
+        [
+          'schema-validate',
+          'contracts-validate',
+          'contract-tests',
+          'e2e',
+          'security-scan',
+          'sbom-attest',
+          'chaos',
+          'provenance-verify',
+          'dr-strategy',
+        ]

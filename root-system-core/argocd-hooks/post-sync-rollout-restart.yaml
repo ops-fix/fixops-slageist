@@ -1,0 +1,136 @@
+# ArgoCD PostSync Hook - 平台治理策略升级后自动重启工作负载
+# 确保所有受影响的部署符合最新的治理策略
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: post-governance-rollout-restart
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: "99"
+    argocd.argoproj.io/hook-delete-policy: OnSuccess
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      serviceAccountName: argocd-hooks-sa
+      automountServiceAccountToken: true
+      containers:
+        - name: kubectl
+          image: bitnami/kubectl:1.28
+          command: ["/bin/bash", "-c"]
+          env:
+            - name: TARGET_LABEL
+              value: "app.kubernetes.io/managed-by=argocd"
+            - name: POLICY_CHANGE_THRESHOLD
+              value: "1"
+          args:
+            - |
+              set -euo pipefail
+              
+              echo "🔍 检查平台治理策略变更..."
+              
+              # 检查是否有策略相关的文件变更
+              POLICY_FILES_CHANGED=$(find . -name "*.yaml" -o -name "*.yml" | \
+                grep -E "(clusterpolicies|policies|kyverno|gatekeeper)" | wc -l)
+              
+              echo "📊 检测到 $POLICY_FILES_CHANGED 个策略文件"
+              
+              if [ "$POLICY_FILES_CHANGED" -ge "$POLICY_CHANGE_THRESHOLD" ]; then
+                echo "🔄 检测到策略变更，开始滚动重启工作负载..."
+                
+                # 按命名空间分批重启，降低风险
+                NAMESPACES=("dev" "staging" "prod")
+                
+                for ns in "${NAMESPACES[@]}"; do
+                  echo "🎯 处理命名空间: $ns"
+                  
+                  # 检查命名空间是否存在
+                  if kubectl get namespace "$ns" &>/dev/null; then
+                    # 获取需要重启的部署数量
+                    DEPLOYMENT_COUNT=$(kubectl get deployments -n "$ns" -l "$TARGET_LABEL" -o name | wc -l)
+                    
+                    if [ "$DEPLOYMENT_COUNT" -gt 0 ]; then
+                      echo "🔄 重启 $ns 中的 $DEPLOYMENT_COUNT 个部署..."
+                      
+                      # 执行滚动重启
+                      kubectl rollout restart deployment -n "$ns" -l "$TARGET_LABEL"
+                      
+                      # 等待重启完成
+                      for deployment in $(kubectl get deployments -n "$ns" -l "$TARGET_LABEL" -o name); do
+                        echo "⏳ 等待 $deployment 就绪..."
+                        kubectl rollout status "$deployment" -n "$ns" --timeout=300s
+                        echo "✅ $deployment 重启完成"
+                      done
+                      
+                      echo "✅ $ns 命名空间重启完成"
+                    else
+                      echo "ℹ️ $ns 中没有找到需要重启的部署"
+                    fi
+                  else
+                    echo "⚠️ 命名空间 $ns 不存在，跳过"
+                  fi
+                  
+                  # 环境间等待时间
+                  if [ "$ns" != "prod" ]; then
+                    echo "⏸️ 等待30秒后继续下一个环境..."
+                    sleep 30
+                  fi
+                done
+                
+                echo "🎉 所有工作负载重启完成，新策略已生效"
+              else
+                echo "ℹ️ 未检测到策略变更，跳过重启步骤"
+              fi
+      restartPolicy: Never
+---
+# ServiceAccount for ArgoCD Hooks
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: argocd-hooks-sa
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+
+---
+# ClusterRole for rollout operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: argocd-rollout-role
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["namespaces", "pods"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/rollback"]
+    verbs: ["create"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/status"]
+    verbs: ["get", "watch"]
+
+---
+# ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: argocd-hooks-binding
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: argocd-rollout-role
+subjects:
+  - kind: ServiceAccount
+    name: argocd-hooks-sa
+    namespace: argocd
