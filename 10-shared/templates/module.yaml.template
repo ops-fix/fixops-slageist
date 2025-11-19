@@ -1,0 +1,55 @@
+# Module Template for AI-Governance Monorepo
+# This template should be copied and customized for each module
+# Version: 1.0.0
+
+name: "module-name"  # REQUIRED: Unique module identifier (lowercase, kebab-case)
+version: "1.0.0"  # REQUIRED: Semantic versioning
+owner: "team-name"  # REQUIRED: Responsible team or individual
+language: "typescript"  # REQUIRED: Primary language (typescript, python, go, etc.)
+
+description: "Brief description of module purpose and functionality"
+
+# Module dependencies
+dependencies:
+  internal: []  # Internal module dependencies (e.g., ["01-core/identity", "10-shared/libs"])
+  external: []  # External package dependencies (e.g., ["@radix-ui/react-dialog@^1.0.0"])
+
+# Governance policies applicable to this module
+governance-policies:
+  - "naming-conventions"
+  - "security-baseline"
+  - "supply-chain-integrity"
+
+# Supply chain configuration
+sbom-enabled: true
+security-level: "high"  # low | medium | high | critical
+
+# Migration metadata (if applicable)
+migration-source: null
+
+# AI-driven governance
+ai-governance:
+  auto-remediation: true
+  rag-enabled: true
+  automation-level: "B"  # A | B | C
+  confidence-threshold: 0.85
+
+# Build & Test configuration
+config:
+  build:
+    command: "npm run build"
+    output_dir: "dist"
+  test:
+    unit: "npm run test:unit"
+    integration: "npm run test:integration"
+  lint:
+    command: "npm run lint"
+    auto_fix: true
+
+# Metadata
+metadata:
+  created: "2025-01-01T00:00:00Z"
+  last_updated: "2025-01-01T00:00:00Z"
+  maintainers:
+    - name: "Maintainer Name"
+      email: "maintainer@example.com"

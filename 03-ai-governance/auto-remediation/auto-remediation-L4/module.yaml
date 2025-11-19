@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Module
+metadata:
+  name: auto-remediation
+  tier: L4
+  description: Multi-cloud auto-remediation with cross-cloud healing
+  owner: governance-team@ops-core.io
+  tags:
+    - domain:ai-governance
+    - component:auto-remediation
+    - tier:L4
+spec:
+  moduleId: ai-governance.auto-remediation@L4
+  version: 1.0.0
+  stability: stable
+  riskLevel: high
+
+  requiredChecks:
+    - schema-validate
+    - contract-tests
+    - policy-validate
+
+  capabilities:
+    - automated_healing
+      - incident_response
+      - self_correction
+
+  dependencies: []
+
+  provides:
+    api: []
+
+  deployment:
+    runtime: nodejs
+    port: 3030
+    healthCheck: /health
+    readinessCheck: /ready

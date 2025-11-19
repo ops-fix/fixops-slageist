@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "system_name": "fixops-slageist",
+  "purpose": "Immutable repair operation log",
+  "created_at": "2025-01-15T00:00:00Z",
+  "repairs": [],
+  "statistics": {
+    "total_repairs": 0,
+    "period": "2025-01-15",
+    "by_status": {
+      "completed": 0,
+      "partial": 0,
+      "failed": 0,
+      "rolled_back": 0
+    },
+    "effectiveness_metrics": {
+      "success_rate_pct": 0,
+      "mean_repair_time_seconds": 0,
+      "mean_improvement_pct": 0
+    },
+    "cost_efficiency": {
+      "total_operation_cost": 0,
+      "total_sla_breach_cost_avoided": 0,
+      "total_net_benefit": 0,
+      "mean_roi": 0,
+      "repairs_with_positive_roi": 0
+    }
+  }
+}
