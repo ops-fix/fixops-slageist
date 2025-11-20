@@ -9996,7 +9996,7 @@ __metadata:
     country-flag-emoji-polyfill: "npm:0.1.8"
     dayjs: "npm:^1.11.11"
     dexie: "npm:^4.0.8"
-    dexie-react-hooks: "npm:^1.1.7"
+    dexie-react-hooks: "npm:^4.2.0"
     diff: "npm:^8.0.2"
     docx: "npm:^9.0.2"
     dompurify: "npm:^3.2.6"
@@ -13152,14 +13152,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dexie-react-hooks@npm:^1.1.7":
-  version: 1.1.7
-  resolution: "dexie-react-hooks@npm:1.1.7"
+"dexie-react-hooks@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "dexie-react-hooks@npm:4.2.0"
   peerDependencies:
     "@types/react": ">=16"
-    dexie: ^3.2 || ^4.0.1-alpha
+    dexie: ">=4.2.0-alpha.1 <5.0.0"
     react: ">=16"
-  checksum: 10c0/3ff38e715a52bff9132b483963246ea5372a282d9257c8c2bf8891c522fa0d761d1e362bb352eb63386f49ea9a55c52e1bcc5cce2019deb1eceba40d8a88631d
+  checksum: 10c0/1d5270584088e8e1e693bb23c9b9b6b09530c55ab258a57e7ede25afe20e450539b40d912c1b81392f732adcadde2fe7d75b8faf65aa7c09702cf1128b249f82
   languageName: node
   linkType: hard
 
