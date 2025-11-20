@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",
-    "express": "^4.21.2",
+    "express": "^5.1.0",
     "redis": "^4.7.0"
   },
   "devDependencies": {
