@@ -25,7 +25,7 @@
     "@octokit/app": "^14.0.0",
     "@octokit/webhooks": "^12.0.0",
     "express": "^4.18.2",
-    "dotenv": "^16.3.1",
+    "dotenv": "^17.2.3",
     "winston": "^3.11.0",
     "openai": "^4.20.0",
     "eslint": "^8.54.0",
