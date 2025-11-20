@@ -405,7 +405,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Download failure artifacts
-        uses: actions/download-artifact@fa0a91b5026bd2e6f1878163d20a34ea4f78d760 # v4.1.8
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v4.1.8
         with:
           path: failure-reports/
         continue-on-error: true
