@@ -24,7 +24,7 @@
     "@devui-design/icons": "^1.4.0",
     "@floating-ui/dom": "^1.6.12",
     "@vue/shared": "^3.5.13",
-    "@vueuse/core": "^12.5.0",
+    "@vueuse/core": "^14.0.0",
     "clipboard-copy": "^4.0.1",
     "devui-theme": "^0.0.7",
     "highlight.js": "^11.11.0",
