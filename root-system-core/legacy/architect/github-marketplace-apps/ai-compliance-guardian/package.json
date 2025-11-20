@@ -51,7 +51,7 @@
     "langchain": "^0.2.19",
     "ioredis": "^5.3.2",
     "pg": "^8.11.3",
-    "bullmq": "^5.0.0"
+    "bullmq": "^5.63.2"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
