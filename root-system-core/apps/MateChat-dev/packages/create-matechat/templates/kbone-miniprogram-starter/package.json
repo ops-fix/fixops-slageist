@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@devui-design/icons": "^1.4.0",
-    "@matechat/core": "^1.8.0",
+    "@matechat/core": "^1.10.0",
     "dayjs": "^1.11.18",
     "devui-theme": "^0.1.0",
     "openai": "^5.23.1",
