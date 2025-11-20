@@ -6,7 +6,7 @@
 # ============================================
 # 階段 1: 建構環境
 # ============================================
-FROM node:18-alpine AS builder
+FROM node:25-alpine AS builder
 
 # 設定工作目錄
 WORKDIR /app
@@ -47,7 +47,7 @@ RUN npm run sbom || echo "SBOM generation skipped"
 # ============================================
 # 階段 2: 生產環境
 # ============================================
-FROM node:18-alpine AS production
+FROM node:25-alpine AS production
 
 # 安裝運行時依賴
 RUN apk add --no-cache \
@@ -111,7 +111,7 @@ CMD ["/docker-entrypoint.sh"]
 # ============================================
 # 階段 3: 開發環境 (可選)
 # ============================================
-FROM node:18-alpine AS development
+FROM node:25-alpine AS development
 
 # 安裝開發工具
 RUN apk add --no-cache git vim curl jq make
