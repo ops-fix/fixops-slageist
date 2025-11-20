@@ -53,6 +53,6 @@
     "@vscode/test-electron": "^2.5.2",
     "ts-loader": "^9.5.4",
     "tsdown": "^0.15.1",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.3"
   }
 }
