@@ -37,7 +37,7 @@
     "npm": ">=9.0.0"
   },
   "dependencies": {
-    "octokit": "^3.0.0",
+    "octokit": "^5.0.5",
     "@octokit/auth-app": "^6.0.0",
     "@octokit/rest": "^20.0.0",
     "@octokit/webhooks": "^12.0.0",
