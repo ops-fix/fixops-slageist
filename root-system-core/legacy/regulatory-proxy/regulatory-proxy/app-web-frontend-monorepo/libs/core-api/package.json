@@ -14,7 +14,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "^3.24.3"
+    "zod": "^4.2.1"
   },
   "peerDependencies": {
     "react": "^18.3.1"
